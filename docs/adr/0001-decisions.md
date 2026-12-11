@@ -16,8 +16,8 @@ ADRs may supersede individual entries.
 
 | Area | Decision |
 |---|---|
-| Runtime | JVM Clojure **1.12+**, **JDK 11+** (CI: 11/17/21). Pure-data namespaces are `.cljc` so a babashka target can be added later. |
-| HTTP | `java.net.http` (JDK 11+) behind a pluggable `HttpClient` protocol. |
+| Runtime | JVM Clojure **1.12+**, **JDK 17+** (CI: 17/21; raised from 11+, see note below). Pure-data namespaces are `.cljc` so a babashka target can be added later. |
+| HTTP | `java.net.http` (JDK 17+) behind a pluggable `HttpClient` protocol. |
 | Async | `CompletableFuture` at the core; sync = `.join`; optional `cloazure.async` core.async adapter. |
 | Identity | Pure Clojure credentials in v0, no MSAL4J. Client-secret, env, client-certificate and interactive/device-code are post-v0. The `identity-java` bridge wraps any Java `azure-identity` credential as the escape hatch. |
 | Spec input | **TypeSpec only.** `.tsp` is compiled by our TCGC-based emitter into one descriptor format, pre-generated in `jeremymeng/cloazure-descriptors`; direct `.tsp` loading for development. No OpenAPI/Swagger input; services without TypeSpec are out of scope. |
@@ -37,12 +37,21 @@ ADRs may supersede individual entries.
 | Naming | Project `cloazure`; Clojars group `io.github.jeremymeng`; descriptors repo `cloazure-descriptors`. |
 | License | MIT. |
 
+## Amendments
+
+- 2026-12-11: The runtime floor is raised from JDK 11 to **JDK 17**, and the
+  CI matrix drops 11 (now 17/21). On JDK 11–15, cancelling a
+  `java.net.http.HttpClient/sendAsync` future does not abort an exchange that
+  is still waiting for response headers (JDK-8245462, JDK-8252515; fixed in
+  JDK 16), so the W1.1 transport could not guarantee that token cancellation
+  releases the connection. JDK 17 is the oldest LTS release with the fix.
+
 ## Consequences
 
 - The Phase 0 scaffold pins Clojure 1.12.0 and the allowed third-party
   dependencies in each module's `deps.edn`; modules reference each other with
   `:local/root`, and `build.clj` rewrites those to Maven coordinates in poms.
-- PR CI runs lint, formatting, unit tests and jar builds on JDK 11/17/21 plus
+- PR CI runs lint, formatting, unit tests and jar builds on JDK 17/21 plus
   the emitter's `npm` lint/build/test. Live tests need the OIDC setup of plan
   item H3 and are added by W5.5; PR CI uses no secrets.
 - Out of scope for v0: ClojureScript, handwritten convenience models,

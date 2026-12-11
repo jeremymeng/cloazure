@@ -39,7 +39,7 @@ Design: `cloazure-architecture.md` (cited as **A§n**). Descriptor contract: `cl
 - **W0.1 deliverables.**
   - Layout per A§3, with an empty `src/test` and a smoke test per module, plus the `emitter/` npm skeleton (TypeScript, vitest, eslint).
   - Root `deps.edn` with aliases `:dev`, `:test` (kaocha with `:unit`/`:recorded`/`:live` focus metadata), `:build` (tools.build: `jar`, `install`, `deploy` per module) and `:lint`.
-  - CI: lint, cljfmt and unit+recorded tests on JDK 11/17/21; emitter `npm test`.
+  - CI: lint, cljfmt and unit+recorded tests on JDK 17/21; emitter `npm test`.
   - README, MIT LICENSE, CONTRIBUTING (= A§12), `docs/` (copies of the three docs), and `docs/adr/0001-decisions.md` (the A§2 table plus A§11 decisions).
   - Acceptance: CI green on `main`; `clojure -M:test`, `clojure -M:lint` and `clojure -T:build jar :module core` succeed locally.
 - **W0.2 deliverables.**
@@ -281,7 +281,7 @@ All decided, see A§11. The ones that shape work items:
 - Kebab-case keys.
 - `ex-info` with anomaly categories.
 - TypeSpec only, via `cloazure-descriptors`.
-- Clojure 1.12+/JDK 11+.
+- Clojure 1.12+/JDK 17+ (raised from 11 on 2026-12-11; ADR 0001).
 - No MSAL4J, `client-secret` or HMAC in v0.
 - Emitter not published to npm.
 - Agents run live tests via `az` login.
