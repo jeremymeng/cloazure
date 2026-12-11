@@ -1,0 +1,134 @@
+(ns cloazure.core.pipeline-test
+  (:refer-clojure :exclude [await])
+  (:require [cloazure.core.future :as future]
+            [cloazure.core.pipeline :as pipeline]
+            [cloazure.core.policies.request-id :as request-id]
+            [cloazure.core.policies.user-agent :as user-agent]
+            [cloazure.core.test-transport :as transport]
+            [clojure.test :refer [deftest is testing]])
+  (:import (clojure.lang ExceptionInfo)
+           (java.util UUID)
+           (java.util.concurrent CompletableFuture TimeUnit TimeoutException)))
+
+(set! *warn-on-reflection* true)
+
+(def ^:private request {:method :get :url "https://example.test/items"})
+
+(defn- await [^CompletableFuture stage]
+  (future/deref-unwrapped (.orTimeout stage 5 TimeUnit/SECONDS)))
+
+(defn- observed-error [f]
+  (try (f) nil (catch ExceptionInfo error error)))
+
+(defn- entry [policy-name policy]
+  {:name policy-name :position :per-call :policy policy})
+
+(defn- recording-policy [events label]
+  (fn [next]
+    (fn [req]
+      (swap! events conj [label :request])
+      (future/then (next req)
+                   (fn [response]
+                     (swap! events conj [label :response])
+                     response)))))
+
+(deftest ordered-composition-and-async-completion
+  (let [events (atom [])
+        pending (CompletableFuture.)
+        stub (transport/test-transport [(fn [_] (swap! events conj :transport) pending)])
+        send (pipeline/build-pipeline [(entry :a (recording-policy events :a))
+                                       (entry :b (recording-policy events :b))] stub)
+        result (send request)]
+    (is (instance? CompletableFuture result))
+    (is (not (.isDone ^CompletableFuture result)))
+    (is (= [[:a :request] [:b :request] :transport] @events))
+    (.complete pending {:status 200})
+    (is (= 200 (:status (await result))))
+    (is (= [[:a :request] [:b :request] :transport [:b :response] [:a :response]] @events)))
+  (testing "empty pipelines and function transports"
+    (is (= 204 (:status (await ((pipeline/build-pipeline [] (fn [_] (future/completed {:status 204})))
+                                request)))))))
+
+(deftest editing-and-retry-placement
+  (let [events (atom [])
+        retry-entry (entry :retry
+                           (fn [next]
+                             (fn [req]
+                               (future/then (next req)
+                                            (fn [response]
+                                              (if (= 503 (:status response)) (next req) response))))))
+        per-call (entry :call (recording-policy events :call))
+        per-retry (assoc (entry :attempt (recording-policy events :attempt)) :position :per-retry)
+        entries (-> [retry-entry]
+                    (pipeline/insert-before :retry per-call)
+                    (pipeline/insert-after :retry per-retry))
+        stub (transport/test-transport [{:status 503} {:status 200}])
+        send (pipeline/build-pipeline entries stub)]
+    (is (= [:call :retry :attempt] (mapv :name entries)))
+    (is (= 200 (:status (await (send request)))))
+    (is (= [[:call :request] [:attempt :request] [:attempt :response]
+            [:attempt :request] [:attempt :response] [:call :response]] @events))
+    (is (= 2 (count @stub)))
+    (is (= [:call :retry] (mapv :name (pipeline/remove-policy entries :attempt))))
+    (is (= [:call :retry :replacement]
+           (mapv :name (pipeline/replace-policy entries :attempt (entry :replacement identity)))))
+    (doseq [edit [#(pipeline/insert-before entries :absent per-call)
+                  #(pipeline/insert-after entries :retry per-call)
+                  #(pipeline/remove-policy entries :absent)
+                  #(pipeline/replace-policy entries :attempt per-call)
+                  #(pipeline/build-pipeline [(dissoc retry-entry :policy)] stub)
+                  #(pipeline/build-pipeline [retry-entry retry-entry] stub)]]
+      (is (= :cognitect.anomalies/incorrect
+             (:cognitect.anomalies/category (ex-data (observed-error edit))))))))
+
+(deftest telemetry-and-identifiers
+  (let [stub (transport/test-transport (repeat 4 {:status 200}))
+        retry-policy (fn [next] (fn [req] (future/then (next req) (fn [_] (next req)))))
+        send (pipeline/build-pipeline [(entry :request-id (request-id/request-id-policy))
+                                       (entry :user-agent (user-agent/user-agent-policy "core" "0.1.0"))
+                                       (entry :retry retry-policy)] stub)
+        context {:cancel :opaque-token :trace-ctx {:id 42}}]
+    (await (send (assoc request :cloazure/ctx context)))
+    (await (send (assoc request :headers {"x-ms-client-request-id" "caller-id"
+                                          "user-agent" "my-app/1.0"})))
+    (let [[first-attempt second-attempt supplied] @stub
+          generated (get-in first-attempt [:headers "x-ms-client-request-id"])
+          agent (get-in first-attempt [:headers "user-agent"])]
+      (is (= generated (str (UUID/fromString generated))))
+      (is (= generated (get-in second-attempt [:headers "x-ms-client-request-id"])))
+      (is (= "caller-id" (get-in supplied [:headers "x-ms-client-request-id"])))
+      (is (= context (:cloazure/ctx second-attempt)))
+      (is (re-matches #"azsdk-clj-core/0\.1\.0 \(Clojure [^;]+; JVM [^;]+; [^)]+\)" agent))
+      (is (= (str "my-app/1.0 " agent) (get-in supplied [:headers "user-agent"])))))
+  (testing "IDs differ across calls"
+    (let [stub (transport/test-transport (repeat 2 {:status 200}))
+          send (pipeline/build-pipeline [(entry :id (request-id/request-id-policy))] stub)]
+      (dotimes [_ 2] (await (send request)))
+      (is (apply not= (map #(get-in % [:headers "x-ms-client-request-id"]) @stub)))))
+  (doseq [[package version] [["core\r\nx" "1"] ["core" ""] ["core" "1/2"]]]
+    (is (= :cognitect.anomalies/incorrect
+           (:cognitect.anomalies/category
+            (ex-data (observed-error #(user-agent/user-agent-policy package version))))))))
+
+(deftest pipeline-failures-and-cancellation
+  (let [error (ex-info "script failure" {:cognitect.anomalies/category :cognitect.anomalies/unavailable})
+        send (pipeline/build-pipeline [] (transport/test-transport [error]))]
+    (is (identical? error (observed-error #(await (send request))))))
+  (doseq [send [(pipeline/build-pipeline [] (constantly :not-a-future))
+                (pipeline/build-pipeline [] (fn [_] (throw (IllegalStateException. "broken"))))]]
+    (is (instance? ExceptionInfo (observed-error #(await (send request))))))
+  (let [send (pipeline/build-pipeline [] (transport/test-transport [(TimeoutException. "timed out")]))]
+    (is (= :cognitect.anomalies/unavailable
+           (:cognitect.anomalies/category (ex-data (observed-error #(await (send request))))))))
+  (let [stub (transport/test-transport [])
+        send (pipeline/build-pipeline [] stub)]
+    (is (= :cognitect.anomalies/incorrect
+           (:cognitect.anomalies/category (ex-data (observed-error #(await (send {})))))))
+    (is (empty? @stub)))
+  (let [pending (CompletableFuture.)
+        send (pipeline/build-pipeline [] (transport/test-transport [pending]))
+        ^CompletableFuture result (send request)]
+    (is (.cancel result true))
+    (is (.isCancelled pending))
+    (is (= :cognitect.anomalies/interrupted
+           (:cognitect.anomalies/category (ex-data (observed-error #(await result))))))))
