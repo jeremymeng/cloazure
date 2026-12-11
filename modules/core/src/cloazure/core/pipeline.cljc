@@ -14,13 +14,62 @@
   (ex-info message {:cognitect.anomalies/category anomaly/incorrect
                     :cognitect.anomalies/message message}))
 
+(def positions
+  "Slots a user policy can name with :position."
+  #{:per-call :per-retry :before-transport})
+
+(def assembly-order
+  "Run order used by assemble. SDK slot names are filled from the SDK policy
+   map; position keywords are filled with user entries for that position."
+  [:user-agent :request-id :per-call :retry :redirect :per-retry :auth :logging
+   :before-transport])
+
+(def ^:private sdk-positions
+  {:user-agent :per-call
+   :request-id :per-call
+   :retry :per-call
+   :redirect :per-retry
+   :auth :per-retry
+   :logging :per-retry})
+
+(defn- entry? [entry]
+  (and (map? entry) (keyword? (:name entry))
+       (contains? positions (:position entry)) (ifn? (:policy entry))))
+
 (defn- check-entries [entries]
   (when-not (and (vector? entries)
-                 (every? #(and (map? %) (keyword? (:name %))
-                               (keyword? (:position %)) (ifn? (:policy %))) entries)
+                 (every? entry? entries)
                  (= (count entries) (count (set (map :name entries)))))
-    (throw (incorrect "Pipeline entries must be a vector of uniquely named {:name :position :policy} maps")))
+    (throw (incorrect (str "Pipeline entries must be a vector of uniquely named "
+                           "{:name :position :policy} maps with :position in "
+                           positions))))
   entries)
+
+(defn assemble
+  "Builds the entry vector once, at client creation, in assembly-order.
+   sdk-policies maps SDK slot names (:user-agent, :request-id, :retry,
+   :redirect, :auth, :logging) to entries; missing slots are skipped and each
+   entry's :position is set to the slot's fixed position. user-entries go into
+   the slot named by their :position, keeping their given order within a slot.
+   The result is a plain vector whose order is the run order."
+  [sdk-policies user-entries]
+  (when-not (and (map? sdk-policies)
+                 (every? #(contains? sdk-positions %) (keys sdk-policies))
+                 (sequential? user-entries))
+    (throw (incorrect (str "SDK policies must be keyed by " (set (keys sdk-positions))
+                           " and user policies must be a sequence"))))
+  (when-not (every? entry? user-entries)
+    (throw (incorrect (str "User policies must be {:name :position :policy} maps with :position in "
+                           positions))))
+  (let [by-position (group-by :position user-entries)]
+    (check-entries
+     (into []
+           (mapcat (fn [slot]
+                     (if (contains? positions slot)
+                       (get by-position slot)
+                       (when-let [entry (get sdk-policies slot)]
+                         [(assoc entry :position (sdk-positions slot))]))))
+           assembly-order))))
 
 (defn- entry-index [entries policy-name]
   (or (first (keep-indexed #(when (= policy-name (:name %2)) %1) entries))
@@ -31,7 +80,8 @@
 
 (defn insert-before
   "Inserts entry immediately before the uniquely named anchor. Missing anchors
-   and duplicate names are incorrect anomalies. Vector order is authoritative."
+   and duplicate names are incorrect anomalies. Vector order is authoritative:
+   the inserted entry's :position does not move it."
   [entries anchor-name entry]
   (check-entries entries)
   (insert-at entries (entry-index entries anchor-name) entry))
@@ -76,7 +126,8 @@
 
      (defn build-pipeline
        "Compiles a vector of entries around an HttpClient or async send function.
-   The first entry is outermost; :position is placement metadata, not a sort key.
+   The first entry is outermost. :position is used by assemble, not here: the
+   vector is never re-sorted.
    Returns a send function producing CompletableFuture<wire-response>.
    Cancelling it cancels the future returned by the outermost policy. Policies
    that compose futures must propagate cancellation to their downstream work."

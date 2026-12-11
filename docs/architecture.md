@@ -102,17 +102,21 @@ Response header names are lower-case strings. Multi-valued headers are joined wi
 ### 4.3 Pipeline
 A **policy** is middleware, `(fn [next] (fn [req] -> CompletableFuture<resp>))`. This is the same idea as Ring middleware, but async. The pipeline is plain data, a vector of `{:name kw :position pos :policy f}`, so users can `assoc`, remove, or reorder steps.
 
-Default order (matches the other Azure SDKs):
-1. `request-id` (x-ms-client-request-id)
-2. `user-agent` / telemetry (`azsdk-clj-<pkg>/<ver> (Clojure x; JVM y; OS)`)
-3. *per-call user policies*
-4. `retry` (exponential/fixed, `Retry-After` / `x-ms-retry-after-ms`, rewinds the body or fails if the body is not replayable)
+`:position` is `:per-call`, `:per-retry` or `:before-transport` (like .NET's `HttpPipelinePosition`). At client creation, `cloazure.core.pipeline/assemble` places each user policy from the client options in the slot its `:position` names. Within a slot, policies keep the order they were passed in. SDK policies have fixed places. The assembled vector's order is its run order. After that, `insert-before`, `insert-after`, `remove-policy` and `replace-policy` edit the vector directly, and `:position` no longer moves anything. There are no phases and no topological sort (ADR 0004).
+
+Assembled order (a slot is skipped while its policy doesn't exist yet):
+1. `user-agent` / telemetry (`azsdk-clj-<pkg>/<ver> (Clojure x; JVM y; OS)`)
+2. `request-id` (x-ms-client-request-id)
+3. *per-call user policies* (`:per-call`)
+4. `retry` (W1.3; exponential/fixed, `Retry-After` / `x-ms-retry-after-ms`, rewinds the body or fails if the body is not replayable)
 5. `redirect` (opt-in)
-6. *per-retry user policies*
-7. `auth` (bearer token, CAE/claims challenge; App Configuration HMAC, key and SAS credentials post-v0)
-8. `tracing` (OTel span per HTTP attempt; no-op without the otel module)
-9. `logging` (redacts headers/query params by allow-list)
+6. *per-retry user policies* (`:per-retry`)
+7. `auth` (W2.1; bearer token, CAE/claims challenge; App Configuration HMAC, key and SAS credentials post-v0)
+8. `logging` (W1.4; redacts headers/query params by allow-list)
+9. *before-transport user policies* (`:before-transport`)
 10. transport
+
+The OTel `tracing` policy (W6.2, optional module) has no fixed SDK slot in this order. Its placement is decided in W6.2 (see ADR 0004).
 
 Helpers: `cloazure.core.future/{then, catch, all, delay}` keep policy code readable without core.async.
 

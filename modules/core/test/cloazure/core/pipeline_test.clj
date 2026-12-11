@@ -49,6 +49,44 @@
     (is (= 204 (:status (await ((pipeline/build-pipeline [] (fn [_] (future/completed {:status 204})))
                                 request)))))))
 
+(deftest assembly-fills-fixed-slots
+  (let [events (atom [])
+        sdk (into {} (map (fn [slot] [slot {:name slot :position :per-call
+                                            :policy (recording-policy events slot)}]))
+                  [:user-agent :request-id :retry :redirect :auth :logging])
+        user (fn [policy-name position]
+               {:name policy-name :position position :policy (recording-policy events policy-name)})
+        entries (pipeline/assemble sdk [(user :wire-a :before-transport)
+                                        (user :call-a :per-call)
+                                        (user :retry-a :per-retry)
+                                        (user :call-b :per-call)
+                                        (user :wire-b :before-transport)
+                                        (user :retry-b :per-retry)])
+        expected [:user-agent :request-id :call-a :call-b :retry :redirect :retry-a :retry-b
+                  :auth :logging :wire-a :wire-b]]
+    (is (vector? entries))
+    (is (= expected (mapv :name entries)))
+    (is (= {:user-agent :per-call :request-id :per-call :retry :per-call :redirect :per-retry
+            :auth :per-retry :logging :per-retry}
+           (into {} (keep #(when (contains? sdk (:name %)) [(:name %) (:position %)])) entries)))
+    (await ((pipeline/build-pipeline entries (transport/test-transport [{:status 200}])) request))
+    (is (= expected (mapv first (filter #(= :request (second %)) @events))))
+    (testing "missing SDK slots are skipped and the vector stays editable"
+      (let [partial (pipeline/assemble {:request-id (:request-id sdk) :redirect (:redirect sdk)}
+                                       [(user :call-a :per-call) (user :wire-a :before-transport)])
+            edited (pipeline/insert-before partial :request-id (user :late :before-transport))]
+        (is (= [:request-id :call-a :redirect :wire-a] (mapv :name partial)))
+        (is (= [:late :request-id :call-a :redirect :wire-a] (mapv :name edited)))
+        (is (= [] (pipeline/assemble {} [])))))
+    (doseq [bad [#(pipeline/assemble {:tracing (:retry sdk)} [])
+                 #(pipeline/assemble sdk [(user :call-a :per-try)])
+                 #(pipeline/assemble sdk [(user :call-a :per-call) (user :call-a :per-retry)])
+                 #(pipeline/assemble sdk [(user :retry :per-call)])
+                 #(pipeline/assemble sdk {:name :x})
+                 #(pipeline/insert-after [(user :a :per-call)] :a (user :b :sdk))]]
+      (is (= :cognitect.anomalies/incorrect
+             (:cognitect.anomalies/category (ex-data (observed-error bad))))))))
+
 (deftest editing-and-retry-placement
   (let [events (atom [])
         retry-entry (entry :retry

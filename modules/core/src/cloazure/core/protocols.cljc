@@ -16,8 +16,8 @@
   A policy takes a send function and returns a send function:
     (fn [next] (fn [request] ...)) ; returns CompletableFuture<response>
   A pipeline is a vector of {:name keyword :position pos :policy policy}
-  entries. User policy positions are :per-call (before retry) and :per-retry
-  (inside retry)."
+  entries. Positions are :per-call (before retry), :per-retry (inside retry)
+  and :before-transport (after logging); see cloazure.core.pipeline/assemble."
   #?(:clj (:import (java.io InputStream)
                    (java.net URI URISyntaxException))))
 

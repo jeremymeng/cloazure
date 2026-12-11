@@ -1,6 +1,7 @@
 # ADR 0004: Pipeline assembly and redirect behavior
 
-- Status: proposed (user review)
+- Status: proposed (user review); the pipeline assembly and ordering section
+  was decided by the user on 2026-12-11
 - Date: 2026-12-11
 - Sources: [W1.2](https://github.com/jeremymeng/cloazure/issues/15),
   [architecture sections 4.1-4.5](../architecture.md),
@@ -9,21 +10,62 @@
 ## Context
 
 The shared contract defines middleware and named entries but not helper
-signatures, missing-name handling, or detailed redirect behavior. W1.2 needs
-explicit decisions without changing the existing wire maps or future helpers.
+signatures, missing-name handling, how `:position` is used, or detailed
+redirect behavior. W1.2 needs explicit decisions without changing the existing
+wire maps or future helpers.
 
-## Decisions proposed for review
+## Pipeline assembly and ordering (decided by the user)
+
+- `:position` is one of `:per-call`, `:per-retry` or `:before-transport`, like
+  .NET's `HttpPipelinePosition`. Entries with any other position are
+  `incorrect`.
+- `assemble` runs once, at client creation. It takes a map of SDK policies,
+  keyed by SDK slot, and the user policies from client options. User policies go
+  into the slot their `:position` names, and keep their given order within a
+  slot. The fixed order is: `user-agent`, `request-id`, *per-call slot*,
+  `retry`, `redirect`, *per-retry slot*, `auth`, `logging`,
+  *before-transport slot*, then the transport. A missing SDK policy leaves no
+  gap. That is how `retry` (W1.3), `auth` (W2.1) and `logging` (W1.4) plug in
+  later without changing the order. SDK entries get their slot's position:
+  per-call for `user-agent`, `request-id` and `retry`; per-retry for
+  `redirect`, `auth` and `logging`. Unknown SDK slot keys, malformed user
+  entries and duplicate names are `incorrect`.
+- This puts `user-agent` before `request-id`, the reverse of the earlier
+  architecture §4.3 list. The architecture document was updated to match.
+  §4.3 also had a `tracing` step between `auth` and `logging`. The chosen order
+  has no tracing slot, so W6.2 (the optional otel module) must decide where
+  tracing goes: a new fixed SDK slot, or a user-style position. **Open for the
+  user's review.**
+- The assembled result is a plain vector. Its order is the run order, first
+  entry outermost. `build-pipeline` never re-sorts it. `insert-before`,
+  `insert-after`, `remove-policy` and `replace-policy` edit it by unique entry
+  name. After assembly, an inserted entry's `:position` is checked but doesn't
+  move the entry. Missing names, duplicate names and malformed entries produce
+  `incorrect` anomalies rather than silently editing the wrong place.
+- There are no phases or before/after constraints, and no topological sort.
+
+### Comparison with other Azure SDKs
+
+| SDK | Placement model |
+|---|---|
+| JS (`core-rest-pipeline`) | A mutable pipeline object built up step by step by the client and the user. Policies name a phase (Serialize, Retry, Sign, …) and optional `afterPhase`, `beforePolicies` and `afterPolicies` constraints. Order is computed by a topological sort when the pipeline runs. |
+| .NET (`Azure.Core`) | `AddPolicy(policy, HttpPipelinePosition.PerCall/PerRetry/BeforeTransport)` on client options; the builder places each list at fixed spots. |
+| Java (`azure-core`) | Each policy reports `HttpPipelinePosition.PER_CALL` or `PER_RETRY`; client builders place them around SDK policies. |
+| Python, Go | Separate per-call and per-retry policy lists inserted at fixed spots. |
+| Rust | Separate per-call and per-try lists inserted at fixed spots. |
+
+Cloazure follows the fixed-slot model (.NET's three positions). The JS model
+needs a sort because its pipeline is a mutable object that the client and the
+user assemble incrementally. Here, the pipeline is data assembled in one place,
+so a sort isn't needed. A sort would also be harder to reason about and could
+fail on cycles. After assembly, users edit the vector directly with plain data
+functions.
+
+## Other decisions proposed for review
 
 - `build-pipeline` takes the ordered entry vector and an `HttpClient` or async
   send function. It wraps entries once, first entry outermost. An empty vector
   uses the transport directly. It does not install default policies implicitly.
-  `:position` is metadata, not a sorting instruction: vector edits must remain
-  authoritative as architecture section 4.3 promises.
-- `insert-before`, `insert-after`, `remove-policy`, and `replace-policy` address
-  unique entry names. Missing names, duplicate names, and malformed entries
-  produce `incorrect` anomalies rather than silently editing the wrong place.
-  Insert per-call entries before `:retry`; insert per-retry entries after
-  `:redirect` (or after `:retry` without redirect), before authentication.
   W1.3 owns the real retry implementation; tests here use a two-attempt policy.
 - Request IDs preserve a caller-supplied `x-ms-client-request-id`; otherwise a
   UUID is generated before retry/redirect. User-agent telemetry appends
