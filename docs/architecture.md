@@ -149,6 +149,7 @@ JSON via `jsonista` (fast, Jackson-based). **Keys follow Clojure convention: unq
 - **Conversion is driven by the descriptor, not by guessing.** The emitter writes both `name` (kebab) and `wire` for every property and parameter; the runtime never converts case itself (see `cloazure-descriptor-spec.md` §1).
 - **The loader builds per-model `name <-> wire` tables**, so round-trips are lossless.
 - **Layering:** `cloazure.core.serde` owns wire codecs: JSON bytes ↔ string-keyed data, plus scalar encodings. `cloazure.descriptor.codec` owns descriptor-driven model mapping.
+  - `cloazure.core.serde.json` (jsonista; compact, sorted keys; floats as Double or, with `{:bigdecimals? true}`, BigDecimal), `cloazure.core.serde.form` (urlencoded), `cloazure.core.serde.scalar` (one codec per descriptor §8 encoding, looked up by `[kind encoding]`) and `cloazure.core.serde.body` (reads any wire body). See ADR 0008.
 - **Not converted:** dictionary/`additionalProperties` maps (tags, ARM `properties` bags without a schema, App Config labels), unknown properties not in the model, and values. These stay as string keys, so user data is never rewritten.
 - **Enum values** stay as wire strings (`"Succeeded"`); optional keywordized enums can come later.
 - **Escape hatch:** `:keys :wire` (client option or per-call `:opts`) returns and accepts raw wire-name keywords. `:return :raw` returns the undecoded response (see 7).
