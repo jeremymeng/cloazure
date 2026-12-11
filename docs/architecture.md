@@ -125,6 +125,7 @@ Helpers: `cloazure.core.future/{then, catch, all, delay}` keep policy code reada
   Keywords only; no dependency on the anomalies library.
 - Category mapping: 400/422 → `incorrect`, 401/403 → `forbidden`, 404 → `not-found`, 409/412 → `conflict`, 429/503 → `busy`, other 5xx → `fault`, 501 → `unsupported`, connect/DNS/timeout → `unavailable`, cancellation → `interrupted`.
 - The Azure error body (`{"error":{"code","message","details"}}`, including OData/ARM variants) is parsed into `:error-code`, `:cognitect.anomalies/message` and kebab-cased `:error`.
+- `cloazure.core.errors/response->ex-info` builds it (ADR 0007). `:error-code` prefers the `x-ms-error-code` header over the body. `:body` is the decoded body (JSON with wire-name string keys, or text). A 401's `www-authenticate` is parsed into `:www-authenticate`. `:cloazure/retry-skipped` from the response (ADR 0005) is kept. The `ex-message` is `"HTTP <status> <error-code>: <message>"`.
 - Async: the `CompletableFuture` completes exceptionally with the same `ex-info`; `deref` unwraps `ExecutionException` to the original. The core.async adapter puts the exception object on the channel, following the common `<?` convention.
 - Opt-out: `{:throw? false}` per call returns the response map with `:status` instead of throwing, which is handy for existence checks (e.g. a HEAD 404). Expected-status lists come from the descriptor.
 
