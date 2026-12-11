@@ -23,8 +23,8 @@ jobs:
     name: Lint (clj-kondo, reflection, cljfmt)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: "21"
@@ -49,8 +49,8 @@ jobs:
       matrix:
         java: ["11", "17", "21"]
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: ${{ matrix.java }}
@@ -99,18 +99,13 @@ jobs:
       run:
         working-directory: emitter
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with:
           node-version: "22"
-      - name: Install
-        run: |
-          if [ -f package-lock.json ]; then npm ci; else npm install --no-audit --no-fund; fi
+          cache: npm
+          cache-dependency-path: emitter/package-lock.json
+      - run: npm ci
       - run: npm run lint
       - run: npm run build
       - run: npm test
-      - name: Upload package-lock.json
-        uses: actions/upload-artifact@v4
-        with:
-          name: emitter-package-lock
-          path: emitter/package-lock.json

@@ -66,17 +66,22 @@
   [m]
   (b/with-project-root (module-dir m) (b/create-basis {:project "deps.edn"})))
 
+(defn- local->mvn
+  [version deps]
+  (into {}
+        (map (fn [[dep coord]]
+               [dep (if (:local/root coord)
+                      (assoc (select-keys coord [:parents :dependents]) :mvn/version version)
+                      coord)]))
+        deps))
+
 (defn- publishable-basis
   "Module basis whose sibling :local/root deps become Maven coordinates at
   version, so the pom points at the published artifacts."
   [m version]
-  (update (module-basis m)
-          :deps
-          (fn [deps]
-            (into {}
-                  (map (fn [[dep coord]]
-                         [dep (if (:local/root coord) {:mvn/version version} coord)]))
-                  deps))))
+  (-> (module-basis m)
+      (update :deps #(local->mvn version %))
+      (update :libs #(local->mvn version %))))
 
 (defn- existing-dirs
   [m]
