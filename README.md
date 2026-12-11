@@ -8,7 +8,7 @@ there is no per-service code generation.
 > **Status:** Phase 0 scaffold. The modules below contain placeholder
 > namespaces only. See [`docs/plan.md`](docs/plan.md) for the work items.
 
-- Clojure 1.12+, JDK 11+ (CI runs JDK 11, 17 and 21).
+- Clojure 1.12+, JDK 17+ (CI runs JDK 17 and 21).
 - `java.net.http` transport behind a pluggable `HttpClient` protocol.
 - `CompletableFuture` at the core, with an optional core.async adapter.
 - Kebab-case keyword keys, mapped to wire names by the service descriptor.
@@ -47,7 +47,7 @@ Other top-level directories:
 
 ## Development
 
-Requires JDK 11+ and the [Clojure CLI](https://clojure.org/guides/install_clojure).
+Requires JDK 17+ and the [Clojure CLI](https://clojure.org/guides/install_clojure).
 The emitter also needs Node.js 20+.
 
 ```sh

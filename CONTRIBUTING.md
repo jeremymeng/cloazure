@@ -7,7 +7,7 @@ disagree, the architecture doc wins; fix both in one PR.
 
 ## Code
 
-- Clojure 1.12+, JDK 11+. Every namespace starts with
+- Clojure 1.12+, JDK 17+. Every namespace starts with
   `(set! *warn-on-reflection* true)`, and reflection warnings in `src/` fail CI.
 - `.cljc` for pure-data namespaces: pipeline assembly, error mapping,
   descriptor indexing, key mapping, paging/LRO state logic, malli derivation.
@@ -56,7 +56,7 @@ disagree, the architecture doc wins; fix both in one PR.
 - `clojure -T:build jar :module <m>` builds a module jar.
 
 PR CI (`.github/workflows/ci.yml`) runs lint on JDK 21, unit + recorded tests
-and jar builds on JDK 11, 17 and 21, the descriptor contract checks (Ajv on
+and jar builds on JDK 17 and 21, the descriptor contract checks (Ajv on
 Node 22 and networknt on each JDK), and the emitter's lint, build and tests.
 It runs no live tests and uses no secrets; the nightly live workflow is work
 item W5.5.

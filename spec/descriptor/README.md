@@ -6,7 +6,7 @@ The service descriptor contract: `v1.schema.json` and the fixtures
 
 ## Contract checks
 
-Run from this directory (Node 20+, Clojure CLI, JDK 11+):
+Run from this directory (Node 20+, Clojure CLI, JDK 17+):
 
 ```shell
 npm ci
@@ -30,7 +30,7 @@ enforced by the schema itself, so both validators check them through the shared
 invalid mutations.
 These are standalone test manifests; their dependencies are not published or
 included in runtime modules. They do not run as part of the root test alias.
-Root CI runs Ajv on Node 22 and networknt on JDK 11, 17 and 21.
+Root CI runs Ajv on Node 22 and networknt on JDK 17 and 21.
 
 The `*.examples.edn` files are golden inputs/outputs for future codec and client
 tests, **not an implementation of those components**. See descriptor spec

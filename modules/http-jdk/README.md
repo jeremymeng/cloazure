@@ -1,7 +1,7 @@
 # JDK HTTP transport
 
 `cloazure.http.jdk/http-client` implements
-`cloazure.core.protocols/HttpClient` using JDK 11+ `sendAsync`.
+`cloazure.core.protocols/HttpClient` using JDK 17+ `sendAsync`.
 
 ```clojure
 (require '[cloazure.http.jdk :as jdk]
@@ -49,11 +49,10 @@ Transport timeouts and connection failures use `unavailable`; failures
 before headers complete the future exceptionally, and body-read failures
 throw anomaly-bearing `ex-info` from the stream.
 
-On JDK 11–15, `HttpClient` cannot abort an exchange that is still waiting for
-response headers (JDK-8245462, fixed in JDK 16). The returned future still
-fails with `interrupted` immediately, and a late response body is closed as
-soon as it arrives, but the underlying connection is released only then (or
-when a transport timeout fires).
+Cancellation and timeouts abort the underlying exchange even while it is
+still waiting for response headers, so the connection is released promptly.
+This relies on JDK 17+ (`sendAsync` cancellation was fixed in JDK 16 by
+JDK-8245462 / JDK-8252515), which is cloazure's minimum runtime.
 
 Always close response bodies, even when ignoring an HTTP error response.
 Closing or reaching EOF releases timers and cancellation listeners.

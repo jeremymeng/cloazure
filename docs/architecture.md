@@ -14,8 +14,8 @@ Non-goals for v0: ClojureScript support, convenience-layer handwritten models, a
 
 | Area | Decision |
 |---|---|
-| Runtime | JVM Clojure **1.12+**, **JDK 11+** (CI: 11/17/21); pure-data namespaces written as `.cljc` so a babashka target can be added later (see 12) |
-| HTTP | `java.net.http` (JDK 11+) behind a pluggable `HttpClient` protocol |
+| Runtime | JVM Clojure **1.12+**, **JDK 17+** (CI: 17/21; raised from 11, see ADR 0001); pure-data namespaces written as `.cljc` so a babashka target can be added later (see 12) |
+| HTTP | `java.net.http` (JDK 17+) behind a pluggable `HttpClient` protocol |
 | Async | `CompletableFuture` at the core; sync = `.join`; optional `cloazure.async` core.async adapter |
 | Identity | Pure Clojure credentials in v0 (no MSAL4J). Client-secret, env, client-certificate and interactive/device-code are post-v0. The `identity-java` bridge wraps any Java `azure-identity` credential as the escape hatch. |
 | Spec input | **TypeSpec only**: `.tsp` compiled by our TCGC-based emitter into one internal descriptor format, pre-generated in a `cloazure-descriptors` repo; direct `.tsp` loading for dev. No OpenAPI/Swagger input. |
@@ -330,7 +330,7 @@ TypeSpec services may have sub-clients (operation groups). Each operation record
 |---|---|---|---|---|
 | **Live** | `^:live` | **Primary acceptance gate** for anything that talks to Azure | Azure resources + a credential | by agents before every PR touching Azure-facing code; nightly in CI (W5.5); on demand via a PR label |
 | Recorded | `^:recorded` | Fast CI replay of live tests. Never a substitute: each recorded test *is* a live test run in playback mode | test-proxy playback + recordings in `services/<svc>/recordings/` | every PR |
-| Unit | (none) | Supporting. Pure logic (naming, codecs, pipeline order) and conditions that can't be triggered live on demand (503/429 retries, timeouts, cancellation, CAE challenges, IMDS/App Service/Arc shapes) | stub transport `cloazure.core.test-transport`, fixtures, emitter goldens | every PR on JDK 11/17/21 |
+| Unit | (none) | Supporting. Pure logic (naming, codecs, pipeline order) and conditions that can't be triggered live on demand (503/429 retries, timeouts, cancellation, CAE challenges, IMDS/App Service/Arc shapes) | stub transport `cloazure.core.test-transport`, fixtures, emitter goldens | every PR on JDK 17/21 |
 
 **Rules**
 - An Azure-facing feature without a `^:live` test is not done. Each pilot has a `live-coverage.edn` that lists its in-scope ops, and CI fails if any op has no live test.
@@ -359,7 +359,7 @@ TypeSpec services may have sub-clients (operation groups). Each operation record
 
 ## 12. Engineering conventions (for every work item)
 **Code**
-- Clojure 1.12+, JDK 11+. Every namespace starts with `(set! *warn-on-reflection* true)`, and reflection warnings in `src/` fail CI.
+- Clojure 1.12+, JDK 17+. Every namespace starts with `(set! *warn-on-reflection* true)`, and reflection warnings in `src/` fail CI.
 - `.cljc` for pure-data namespaces: pipeline assembly, error mapping, descriptor indexing, key mapping, paging/LRO state logic, malli derivation. JVM interop goes in `.clj` files or `#?(:clj ...)` branches. Don't use `:bb` branches yet.
 - Public vars have docstrings. Implementation details go in `*.impl.*` namespaces or `defn-`. No `def`-level side effects such as threads, clients or I/O at load time.
 - Async code returns `CompletableFuture`. It never blocks inside a policy, and uses `cloazure.core.future` helpers. Sync wrappers deref at the outermost API only.
