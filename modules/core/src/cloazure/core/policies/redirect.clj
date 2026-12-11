@@ -62,7 +62,9 @@
    Include explicitly after retry and before auth; omitted means no redirects.
    Resolves relative Location, replaces the original query, closes discarded
    response streams, and strips credentials on origin changes. Rejects HTTPS
-   downgrades and non-replayable bodies. Checks the [:cloazure/ctx :cancel]
+   downgrades and body-preserving redirects of a plain InputStream body; a
+   function body is replayed, because the transport calls it again for the
+   redirected request. Checks the [:cloazure/ctx :cancel]
    token before each attempt, so it never follows a redirect after
    cancellation. The fourth redirect response is returned unchanged."
   []

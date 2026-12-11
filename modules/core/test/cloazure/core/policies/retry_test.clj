@@ -97,12 +97,20 @@
            [{"x-ms-retry-after-ms" "20" "retry-after" "30"} 20]
            [{"retry-after" "soon"} 800]
            [{"retry-after-ms" "-5"} 800]
-           [{"retry-after" "120"} 120000]]]
+           [{"retry-after" "120"} 60000]]]
     (testing headers
       (let [clock (fake-clock)
             stub (transport/test-transport [{:status 429 :headers headers} {:status 200}])]
         (is (= 200 (:status (await ((send-fn stub {:clock clock}) request)))))
         (is (= [expected] @(:sleeps clock))))))
+  (testing "server delays are capped at :max-delay-ms in both modes"
+    (doseq [mode [:exponential :fixed]]
+      (let [clock (fake-clock)
+            stub (transport/test-transport [{:status 503 :headers {"retry-after" "5"}}
+                                            {:status 503 :headers {"retry-after-ms" "300"}}
+                                            {:status 200}])]
+        (await ((send-fn stub {:clock clock :mode mode :max-delay-ms 1000}) request))
+        (is (= [1000 300] @(:sleeps clock))))))
   (testing "headers on a non-retryable status do not cause a retry"
     (let [stub (transport/test-transport [{:status 400 :headers {"retry-after" "1"}}])]
       (is (= 400 (:status (await ((send-fn stub {:clock (fake-clock)}) request))))))))
@@ -134,18 +142,45 @@
       (await ((send-fn stub {:clock (fake-clock)}) (assoc request :method :put :body body)))
       (is (= 2 (count @stub)))
       (is (identical? body (:body (second @stub))))))
-  (testing "an InputStream body fails fast before any attempt"
-    (doseq [responses [[{:status 200}] [{:status 503} {:status 200}]]]
-      (let [stub (transport/test-transport responses)
-            error (observed-error ((send-fn stub {:clock (fake-clock)})
-                                   (assoc request :method :put :body (ByteArrayInputStream. (byte-array 1)))))]
-        (is (= :cognitect.anomalies/incorrect (category error)))
-        (is (= 0 (count @stub))))))
-  (testing "an InputStream body streams when retries are disabled"
-    (let [stub (transport/test-transport [{:status 503}])]
-      (is (= 503 (:status (await ((send-fn stub {:clock (fake-clock) :max-retries 0})
-                                  (assoc request :method :put :body (ByteArrayInputStream. (byte-array 1))))))))
-      (is (= 1 (count @stub))))))
+  (testing "a function body is replayed: each attempt gets a fresh stream"
+    (let [calls (atom 0)
+          body (fn [] (swap! calls inc) (ByteArrayInputStream. (.getBytes "data" "UTF-8")))
+          read-body (fn [sent] (slurp ((:body sent))))
+          stub (transport/test-transport
+                (for [response [{:status 503} {:status 500} {:status 200}]]
+                  (fn [sent] (is (= "data" (read-body sent))) response)))
+          response (await ((send-fn stub {:clock (fake-clock)}) (assoc request :method :put :body body)))]
+      (is (= 200 (:status response)))
+      (is (= 3 @calls))
+      (is (every? #(identical? body (:body %)) @stub))))
+  (doseq [[label first-step retries]
+          [["a retryable response" {:status 503} 3]
+           ["a retryable failure" (ex-info "reset" {:cognitect.anomalies/category :cognitect.anomalies/unavailable}) 3]
+           ["a raw IOException" (IOException. "reset") 3]
+           ["retries disabled" {:status 503} 0]]]
+    (testing (str "an InputStream body is sent once and not retried after " label)
+      (let [closed (atom [])
+            first-step (if (map? first-step) (assoc first-step :body (tracked-body closed :kept)) first-step)
+            stub (transport/test-transport [first-step {:status 200}])
+            stage ((send-fn stub {:clock (fake-clock) :max-retries retries})
+                   (assoc request :method :put :body (ByteArrayInputStream. (byte-array 1))))]
+        (is (= 1 (count @stub)))
+        (if (map? first-step)
+          (let [response (await stage)]
+            (is (= 503 (:status response)))
+            (is (= (when (pos? retries) :non-replayable-body)
+                   (:cloazure/retry-skipped (meta response))))
+            (is (= [] @closed) "the returned stream stays open"))
+          (let [error (observed-error stage)]
+            (is (= :non-replayable-body (:cloazure/retry-skipped (ex-data error))))
+            (is (= :cognitect.anomalies/unavailable (category error)))
+            (is (identical? first-step (ex-cause error))))))))
+  (testing "an InputStream body is not annotated when no retry is due"
+    (let [stub (transport/test-transport [{:status 200}])
+          response (await ((send-fn stub {:clock (fake-clock)})
+                           (assoc request :method :put :body (ByteArrayInputStream. (byte-array 1)))))]
+      (is (= 200 (:status response)))
+      (is (nil? (meta response))))))
 
 (deftest overall-timeout
   (testing "a retry whose delay would reach the deadline is not attempted"

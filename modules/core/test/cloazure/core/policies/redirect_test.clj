@@ -86,7 +86,18 @@
     (let [stub (transport/test-transport [{:status 307 :headers {"location" "/next"}}])
           error (observed-error ((send-fn stub) (assoc request :body (ByteArrayInputStream. (byte-array 1)))))]
       (is (= :cognitect.anomalies/incorrect (:cognitect.anomalies/category (ex-data error))))
-      (is (= 1 (count @stub))))))
+      (is (= 1 (count @stub)))))
+  (testing "a function body is replayed on a body-preserving redirect"
+    (let [calls (atom 0)
+          body (fn [] (swap! calls inc) (ByteArrayInputStream. (.getBytes "data" "UTF-8")))
+          read-body (fn [sent] (slurp ((:body sent))))
+          stub (transport/test-transport
+                (for [response [{:status 307 :headers {"location" "/next"}} {:status 200}]]
+                  (fn [sent] (is (= "data" (read-body sent))) response)))]
+      (is (= 200 (:status (await ((send-fn stub) (assoc request :method :put :body body))))))
+      (is (= 2 @calls))
+      (is (= ["https://example.test/old/path" "https://example.test/next"] (map :url @stub)))
+      (is (every? #(identical? body (:body %)) @stub)))))
 
 (deftest empty-headers-and-query-only-locations
   (doseq [[method location expected-url expected-query]

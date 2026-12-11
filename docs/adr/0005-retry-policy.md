@@ -1,6 +1,6 @@
 # ADR 0005: Retry policy
 
-- Status: proposed (awaiting the user's review)
+- Status: accepted (reviewed by the user on 2026-12-11, after a cross-SDK review)
 - Date: 2026-12-11
 - Sources: [W1.3](https://github.com/jeremymeng/cloazure/issues/16),
   [ADR 0002](0002-core-contracts.md), [ADR 0004](0004-pipeline-and-redirects.md)
@@ -12,9 +12,17 @@ W1.3 sets the retry scope: exponential (default 3 retries, base 800 ms, max
 `retry-after`, `retry-after-ms` and `x-ms-retry-after-ms`; no replay of
 InputStream bodies; the overall `:timeout-ms` and cancellation. It doesn't say
 how jitter is applied, what counts as a connection error, how the headers
-combine, when a non-replayable body fails, or what happens when the next
-retry would pass the deadline. The decisions below fill those gaps without
-changing ADR 0002 or ADR 0004.
+combine, what happens to a non-replayable body, or what happens when the next
+retry would pass the deadline. The decisions below fill those gaps.
+
+How other Azure SDKs handle request bodies that can't be resent:
+
+- Python rewinds the body with `tell`/`seek` and skips the retry when the body
+  isn't seekable.
+- .NET requires a seekable stream when the content is created and rewinds it
+  on each attempt.
+- Java buffers non-replayable bodies in memory when retries are on.
+- JavaScript accepts `() => stream` factories and doesn't check plain streams.
 
 ## Decisions
 
@@ -28,15 +36,14 @@ changing ADR 0002 or ADR 0004.
   `ThreadLocalRandom`.
 - **Delays, matching .NET `Azure.Core`.** Exponential retry *n* (1-based)
   waits `min(max-delay, base × jitter × 2^(n-1))`, with the jitter factor in
-  [0.8, 1.2). Fixed mode waits `base-delay-ms` every time, with no jitter or
-  cap.
+  [0.8, 1.2). Fixed mode waits `base-delay-ms` every time, without jitter.
 - **Server delays.** On a retryable response, the first valid header among
   `retry-after-ms`, `x-ms-retry-after-ms` (milliseconds, decimals rounded up)
   and `retry-after` (whole seconds or an RFC 1123 HTTP date; past dates mean 0)
-  replaces the computed delay. This is the .NET order. Server delays aren't
-  capped by `:max-delay-ms` but count against the overall deadline. Invalid
-  values are ignored, and these headers never make a non-retryable status
-  retry.
+  replaces the computed delay. This is the .NET order. Server delays are
+  capped at `:max-delay-ms` in both modes and count against the overall
+  deadline. Invalid values are ignored, and these headers never make a
+  non-retryable status retry.
 - **Connection errors.** A failed attempt is retried when it's an `ex-info`
   with category `unavailable` or `busy`, or a raw `IOException` or
   `TimeoutException`. The JDK transport (W1.1) reports I/O failures and
@@ -55,34 +62,35 @@ changing ADR 0002 or ADR 0004.
   (`interrupted` or `unavailable`) and to cancel the timer future. It
   unregisters the callback when the sleep ends. It passes the original request,
   `:cloazure/ctx` included, to every attempt.
-- **Non-replayable bodies (fail fast, per W1.3).** When `:max-retries` is
-  positive, retry checks the body before the first attempt. Bodies other than
-  nil, a String or a byte array (an InputStream) fail at once with
-  `incorrect`, and nothing is sent. A replay is never needed when
-  `:max-retries` is 0, so InputStream bodies still stream then. This is
-  stricter than the redirect policy, which only rejects an InputStream when a
-  body-preserving redirect actually happens. A redirect is rare and visible
-  only after the response, so failing up front there would block uploads for
-  no reason. A retry can be due after any attempt, and a failure in the
-  middle of a call would leave a partly consumed stream. Callers that
-  stream uploads either buffer the body or install retry with
-  `:max-retries 0`.
+- **Replayable bodies (Python-style, plus JS-style factories).** nil, String
+  and byte-array bodies are resent as they are. A zero-arg function returning
+  a fresh `InputStream` is a new wire body type (an additive extension of
+  ADR 0002; see its notes). Transports call it once per send, so each retry,
+  and each body-preserving redirect, gets a fresh stream. There is no
+  automatic in-memory buffering.
+- **Plain InputStream bodies.** They're sent as-is, whatever `:max-retries`
+  is. When a retry is due but the body can't be resent, retry doesn't retry
+  and returns the last outcome, annotated with
+  `:cloazure/retry-skipped :non-replayable-body`:
+  - for a response, in the response map's metadata (the response is otherwise
+    unchanged and its stream stays open);
+  - for a failure, in the ex-data of a new `ex-info` with the same message, the
+    original ex-data (or the `unavailable` category for a raw `IOException` or
+    `TimeoutException`), and the original failure as its cause.
+
+  The deadline rule comes first: if the next delay would reach the deadline,
+  the last outcome is returned without the annotation. The redirect policy is
+  unchanged for plain InputStream bodies: a body-preserving redirect still
+  fails with `incorrect` (ADR 0004).
 - **Streams.** Discarded retryable responses have their body stream closed.
   The final response's stream is left open for the caller.
 
-## Open questions for review
-
-- Up-front failure for InputStream bodies blocks streaming uploads unless the
-  caller buffers the body or sets `:max-retries 0`. A per-request opt-out (or
-  failing only when a retry is due, as redirect does) is an option if that
-  proves too strict.
-- Returning the last outcome when the next delay would cross the deadline,
-  instead of failing early with `unavailable`.
-- Server delays aren't capped by `:max-delay-ms`.
-
 ## Consequences
 
-No dependency or contract change. `retry` plugs into the existing `:retry`
-slot. Acceptance is table-driven unit tests using the stub transport and a
-fake clock. The only real waits are a 10 ms fixed delay and a 20 ms pipeline
+An additive change to the wire request contract (ADR 0002): `valid-request?`,
+the JDK transport and the redirect policy accept function bodies. W1.5 should
+keep the `:cloazure/retry-skipped` annotation visible when it turns a response
+into a service error. `retry` plugs into the existing `:retry` slot.
+Acceptance is table-driven unit tests using the stub transport and a fake
+clock. The only real waits are a 10 ms fixed delay and a 20 ms pipeline
 timeout.

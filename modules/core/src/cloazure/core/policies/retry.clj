@@ -67,7 +67,21 @@
     (or (instance? IOException error) (instance? TimeoutException error))))
 
 (defn- replayable? [body]
-  (or (nil? body) (string? body) (bytes? body)))
+  (or (nil? body) (string? body) (bytes? body) (fn? body)))
+
+(defn- skipped-error
+  "Annotates a retryable failure that wasn't retried because the request body
+   can't be resent. Returns a new ex-info with the same message, the original
+   ex-data (or the unavailable category for a raw exception) plus
+   :cloazure/retry-skipped :non-replayable-body, and the original failure as
+   its cause."
+  [^Throwable error]
+  (ex-info (or (ex-message error) "HTTP attempt failed")
+           (assoc (or (ex-data error)
+                      {:cognitect.anomalies/category anomaly/unavailable
+                       :cognitect.anomalies/message (or (ex-message error) "HTTP attempt failed")})
+                  :cloazure/retry-skipped :non-replayable-body)
+           error))
 
 (defn- parse-ms [value]
   (when (and (string? value) (re-matches #"\s*\d+(\.\d+)?\s*" value))
@@ -109,18 +123,22 @@
      :mode          :exponential (jittered, doubling, capped) or :fixed
      :max-retries   retries after the first attempt
      :base-delay-ms first exponential delay, or the fixed delay
-     :max-delay-ms  cap for exponential delays
+     :max-delay-ms  cap for exponential and server-requested delays
      :clock         {:now-ms (fn [] epoch-ms) :sleep (fn [ms] CompletableFuture)}
                     for tests; defaults to the system clock and future/delay
      :random        (fn [] double in [0, 1)) for jitter; for tests
 
    Retries statuses in `retryable-statuses` and connection failures. A
    retry-after-ms, x-ms-retry-after-ms or retry-after response header replaces
-   the computed delay. Discarded response streams are closed.
+   the computed delay, capped at :max-delay-ms. Discarded response streams are
+   closed.
 
-   Retrying needs a replayable body: when :max-retries is positive, a request
-   whose body isn't nil, a String or a byte array (an InputStream) fails fast
-   with an incorrect anomaly before any attempt is sent.
+   Retrying needs a replayable body: nil, a String, a byte array or a zero-arg
+   function returning a fresh InputStream (the transport calls it once per
+   attempt). A plain InputStream body is sent once; when a retry would be due,
+   the policy doesn't retry and returns the last outcome with
+   :cloazure/retry-skipped :non-replayable-body in the response's metadata or
+   in the failure's ex-data (see `skipped-error`).
 
    Watches the [:cloazure/ctx :cancel] token: never starts an attempt or a
    retry once it is cancelled, and a cancel aborts a pending sleep with the
@@ -129,7 +147,7 @@
    is returned instead."
   ([] (retry-policy {}))
   ([options]
-   (let [{:keys [max-retries clock] :as options}
+   (let [{:keys [max-retries max-delay-ms clock] :as options}
          (check-options (merge defaults
                                {:clock system-clock
                                 :random #(.nextDouble (ThreadLocalRandom/current))}
@@ -167,10 +185,21 @@
                                       (contains? retryable-statuses (:status response))))
                          (finish response error)
                          (let [now (long (now-ms))
-                               delay (long (or (when response (server-delay-ms response now))
+                               delay (long (or (some-> (when response (server-delay-ms response now))
+                                                       (min (long max-delay-ms)))
                                                (backoff-ms options (inc n))))]
-                           (if (and deadline (>= (+ now delay) (long deadline)))
+                           (cond
+                             (and deadline (>= (+ now delay) (long deadline)))
                              (finish response error)
+
+                             (not (replayable? (:body request)))
+                             (if error
+                               (finish nil (skipped-error error))
+                               (finish (vary-meta response assoc :cloazure/retry-skipped
+                                                  :non-replayable-body)
+                                       nil))
+
+                             :else
                              (do (close-body response)
                                  (sleep-then n delay)))))
                        (catch Exception cause
@@ -196,11 +225,5 @@
                                           (if error
                                             (.completeExceptionally result error)
                                             (send-attempt (inc n))))))))]
-             (if (and (pos? (long max-retries)) (not (replayable? (:body request))))
-               (.completeExceptionally
-                result
-                (failure anomaly/incorrect
-                         (str "Cannot retry a request with an InputStream body; use a byte array "
-                              "or String body, or :max-retries 0")))
-               (send-attempt 0)))
+             (send-attempt 0))
            result))))))

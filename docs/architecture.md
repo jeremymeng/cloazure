@@ -85,7 +85,7 @@ These maps are the **HTTP/wire level** that policies and transports see. Kebab-c
  :url     "https://myvault.vault.azure.net/secrets/foo"   ; fully built by the client
  :query   {"api-version" "7.5"}                           ; string keys; values String or vector of String
  :headers {"accept" "application/json"}                   ; lower-case string names; String values
- :body    <byte[] | String | InputStream | nil>
+ :body    <byte[] | String | InputStream | (fn [] InputStream) | nil> ; a function is called once per send, so it can be replayed
  :cloazure/ctx {:cancel <CancelToken> :try-timeout-ms .. :timeout-ms .. :trace-ctx .. :log-opts ..}}
 
 {:status 200 :headers {"content-type" "..."} :body <InputStream|byte[]|nil> :request <request>}
@@ -108,7 +108,7 @@ Assembled order (a slot is skipped while its policy doesn't exist yet):
 1. `user-agent` / telemetry (`azsdk-clj-<pkg>/<ver> (Clojure x; JVM y; OS)`)
 2. `request-id` (x-ms-client-request-id)
 3. *per-call user policies* (`:per-call`)
-4. `retry` (W1.3; exponential/fixed, `retry-after` / `retry-after-ms` / `x-ms-retry-after-ms`, replays byte[]/String bodies and fails fast on an InputStream body when retries are enabled; ADR 0005)
+4. `retry` (W1.3; exponential/fixed, `retry-after` / `retry-after-ms` / `x-ms-retry-after-ms` capped at `:max-delay-ms`, replays byte[]/String/function bodies; a plain InputStream body isn't retried and the last outcome carries `:cloazure/retry-skipped :non-replayable-body`; ADR 0005)
 5. `redirect` (opt-in)
 6. *per-retry user policies* (`:per-retry`)
 7. `auth` (W2.1; bearer token, CAE/claims challenge; App Configuration HMAC, key and SAS credentials post-v0)

@@ -58,7 +58,8 @@
     (fn [url]
       (doseq [version [:http-1.1 :http-2]
               body [nil "héllo" (.getBytes "héllo" StandardCharsets/UTF_8)
-                    (ByteArrayInputStream. (.getBytes "héllo" StandardCharsets/UTF_8))]]
+                    (ByteArrayInputStream. (.getBytes "héllo" StandardCharsets/UTF_8))
+                    (fn [] (ByteArrayInputStream. (.getBytes "héllo" StandardCharsets/UTF_8)))]]
         (let [request {:method :post :url (str url "/path?existing=yes#ignored")
                        :query {"q" ["a b" "+&"] "unicode" "é"}
                        :headers {"x-custom" "value"} :body body}
@@ -115,6 +116,23 @@
                     (:body (result (protocols/send! (jdk/http-client)
                                                     {:method :put :url url :body body})))]
           (is (= (str total) (slurp response-body))))))))
+
+(deftest function-body-called-once-per-send
+  (with-server
+    (fn [^HttpExchange exchange]
+      (response! exchange 200 (slurp (.getRequestBody exchange) :encoding "UTF-8")))
+    (fn [url]
+      (let [calls (atom 0)
+            client (jdk/http-client)
+            request {:method :put :url url
+                     :body (fn [] (ByteArrayInputStream. (.getBytes (str "send " (swap! calls inc))
+                                                                    StandardCharsets/UTF_8)))}]
+        (doseq [expected ["send 1" "send 2"]]
+          (with-open [body ^InputStream (:body (result (protocols/send! client request)))]
+            (is (= expected (slurp body)))))
+        (is (= 2 @calls))
+        (is (= :cognitect.anomalies/incorrect
+               (category #(result (protocols/send! client (assoc request :body (fn [] "not a stream")))))))))))
 
 (deftest headers-timeout-and-cancellation
   (doseq [mode [:attempt-timeout :read-timeout :cancel :future-cancel]]

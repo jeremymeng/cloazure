@@ -5,7 +5,9 @@
   HTTP(S) :url string and these optional fields:
     :query        map of string keys to strings or vectors of strings
     :headers      map of lower-case header names to strings
-    :body         byte array, String, InputStream or nil
+    :body         byte array, String, InputStream, a zero-arg function
+                  returning a fresh InputStream (called by the transport once
+                  per send, so policies can replay it; ADR 0005), or nil
     :cloazure/ctx map of per-call context (e.g. :cancel, a
                   cloazure.core.cancel token; :try-timeout-ms;
                   :timeout-ms; :trace-ctx; :log-opts)
@@ -81,5 +83,6 @@
                    (http-url? url)
                    (or (not (contains? request :query)) (query-map? (:query request)))
                    (or (not (contains? request :headers)) (header-map? (:headers request)))
-                   (or (nil? body) (bytes? body) (string? body) (instance? InputStream body))
+                   (or (nil? body) (bytes? body) (string? body) (instance? InputStream body)
+                       (fn? body))
                    (or (not (contains? request :cloazure/ctx)) (map? (:cloazure/ctx request)))))))))
