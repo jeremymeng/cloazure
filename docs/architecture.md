@@ -108,7 +108,7 @@ Assembled order (a slot is skipped while its policy doesn't exist yet):
 1. `user-agent` / telemetry (`azsdk-clj-<pkg>/<ver> (Clojure x; JVM y; OS)`)
 2. `request-id` (x-ms-client-request-id)
 3. *per-call user policies* (`:per-call`)
-4. `retry` (W1.3; exponential/fixed, `Retry-After` / `x-ms-retry-after-ms`, rewinds the body or fails if the body is not replayable)
+4. `retry` (W1.3; exponential/fixed, `retry-after` / `retry-after-ms` / `x-ms-retry-after-ms`, replays byte[]/String bodies and fails if an InputStream body would need replaying; ADR 0005)
 5. `redirect` (opt-in)
 6. *per-retry user policies* (`:per-retry`)
 7. `auth` (W2.1; bearer token, CAE/claims challenge; App Configuration HMAC, key and SAS credentials post-v0)
