@@ -112,11 +112,10 @@ Assembled order (a slot is skipped while its policy doesn't exist yet):
 5. `redirect` (opt-in)
 6. *per-retry user policies* (`:per-retry`)
 7. `auth` (W2.1; bearer token, CAE/claims challenge; App Configuration HMAC, key and SAS credentials post-v0)
-8. `logging` (W1.4; redacts headers/query params by allow-list)
-9. *before-transport user policies* (`:before-transport`)
-10. transport
-
-The OTel `tracing` policy (W6.2, optional module) has no fixed SDK slot in this order. Its placement is decided in W6.2 (see ADR 0004).
+8. `tracing` (W6.2, optional `otel` module; one span per HTTP attempt)
+9. `logging` (W1.4; redacts headers/query params by allow-list)
+10. *before-transport user policies* (`:before-transport`)
+11. transport
 
 Helpers: `cloazure.core.future/{then, catch, all, delay}` keep policy code readable without core.async.
 

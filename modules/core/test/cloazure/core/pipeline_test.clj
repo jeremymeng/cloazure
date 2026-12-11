@@ -53,7 +53,7 @@
   (let [events (atom [])
         sdk (into {} (map (fn [slot] [slot {:name slot :position :per-call
                                             :policy (recording-policy events slot)}]))
-                  [:user-agent :request-id :retry :redirect :auth :logging])
+                  [:user-agent :request-id :retry :redirect :auth :tracing :logging])
         user (fn [policy-name position]
                {:name policy-name :position position :policy (recording-policy events policy-name)})
         entries (pipeline/assemble sdk [(user :wire-a :before-transport)
@@ -63,11 +63,11 @@
                                         (user :wire-b :before-transport)
                                         (user :retry-b :per-retry)])
         expected [:user-agent :request-id :call-a :call-b :retry :redirect :retry-a :retry-b
-                  :auth :logging :wire-a :wire-b]]
+                  :auth :tracing :logging :wire-a :wire-b]]
     (is (vector? entries))
     (is (= expected (mapv :name entries)))
     (is (= {:user-agent :per-call :request-id :per-call :retry :per-call :redirect :per-retry
-            :auth :per-retry :logging :per-retry}
+            :auth :per-retry :tracing :per-retry :logging :per-retry}
            (into {} (keep #(when (contains? sdk (:name %)) [(:name %) (:position %)])) entries)))
     (await ((pipeline/build-pipeline entries (transport/test-transport [{:status 200}])) request))
     (is (= expected (mapv first (filter #(= :request (second %)) @events))))
@@ -78,7 +78,7 @@
         (is (= [:request-id :call-a :redirect :wire-a] (mapv :name partial)))
         (is (= [:late :request-id :call-a :redirect :wire-a] (mapv :name edited)))
         (is (= [] (pipeline/assemble {} [])))))
-    (doseq [bad [#(pipeline/assemble {:tracing (:retry sdk)} [])
+    (doseq [bad [#(pipeline/assemble {:metrics (:retry sdk)} [])
                  #(pipeline/assemble sdk [(user :call-a :per-try)])
                  #(pipeline/assemble sdk [(user :call-a :per-call) (user :call-a :per-retry)])
                  #(pipeline/assemble sdk [(user :retry :per-call)])

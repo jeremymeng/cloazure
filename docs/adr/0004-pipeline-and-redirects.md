@@ -23,19 +23,19 @@ wire maps or future helpers.
   keyed by SDK slot, and the user policies from client options. User policies go
   into the slot their `:position` names, and keep their given order within a
   slot. The fixed order is: `user-agent`, `request-id`, *per-call slot*,
-  `retry`, `redirect`, *per-retry slot*, `auth`, `logging`,
+  `retry`, `redirect`, *per-retry slot*, `auth`, `tracing`, `logging`,
   *before-transport slot*, then the transport. A missing SDK policy leaves no
-  gap. That is how `retry` (W1.3), `auth` (W2.1) and `logging` (W1.4) plug in
-  later without changing the order. SDK entries get their slot's position:
-  per-call for `user-agent`, `request-id` and `retry`; per-retry for
-  `redirect`, `auth` and `logging`. Unknown SDK slot keys, malformed user
-  entries and duplicate names are `incorrect`.
+  gap. That is how `retry` (W1.3), `auth` (W2.1), `tracing` (W6.2, the
+  optional otel module) and `logging` (W1.4) plug in later without changing the
+  order. SDK entries get their slot's position: per-call for `user-agent`,
+  `request-id` and `retry`; per-retry for `redirect`, `auth`, `tracing` and
+  `logging`. Unknown SDK slot keys, malformed user entries and duplicate names
+  are `incorrect`.
+- `tracing` sits after `retry`, so it creates one span per HTTP attempt, as in
+  .NET and Java. It comes after `auth` and before `logging`, as in the earlier
+  architecture §4.3 list (decided by the user on 2026-12-11).
 - This puts `user-agent` before `request-id`, the reverse of the earlier
   architecture §4.3 list. The architecture document was updated to match.
-  §4.3 also had a `tracing` step between `auth` and `logging`. The chosen order
-  has no tracing slot, so W6.2 (the optional otel module) must decide where
-  tracing goes: a new fixed SDK slot, or a user-style position. **Open for the
-  user's review.**
 - The assembled result is a plain vector. Its order is the run order, first
   entry outermost. `build-pipeline` never re-sorts it. `insert-before`,
   `insert-after`, `remove-policy` and `replace-policy` edit it by unique entry

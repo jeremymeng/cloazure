@@ -21,8 +21,8 @@
 (def assembly-order
   "Run order used by assemble. SDK slot names are filled from the SDK policy
    map; position keywords are filled with user entries for that position."
-  [:user-agent :request-id :per-call :retry :redirect :per-retry :auth :logging
-   :before-transport])
+  [:user-agent :request-id :per-call :retry :redirect :per-retry :auth :tracing
+   :logging :before-transport])
 
 (def ^:private sdk-positions
   {:user-agent :per-call
@@ -30,6 +30,7 @@
    :retry :per-call
    :redirect :per-retry
    :auth :per-retry
+   :tracing :per-retry
    :logging :per-retry})
 
 (defn- entry? [entry]
@@ -48,7 +49,7 @@
 (defn assemble
   "Builds the entry vector once, at client creation, in assembly-order.
    sdk-policies maps SDK slot names (:user-agent, :request-id, :retry,
-   :redirect, :auth, :logging) to entries; missing slots are skipped and each
+   :redirect, :auth, :tracing, :logging) to entries; missing slots are skipped and each
    entry's :position is set to the slot's fixed position. user-entries go into
    the slot named by their :position, keeping their given order within a slot.
    The result is a plain vector whose order is the run order."
