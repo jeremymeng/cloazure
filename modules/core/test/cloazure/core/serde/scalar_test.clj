@@ -92,19 +92,42 @@
                   (and (= d (scalar/decode-iso8601-duration s))
                        (= d (Duration/parse s))))))
 
-(defspec seconds-round-trip trials
+(defspec seconds-float-round-trips trials
   (prop/for-all [d gen-duration]
-                (let [wire (scalar/encode-seconds d)]
+                (let [wire (scalar/encode-seconds-float d)]
                   (and (= d (scalar/decode-seconds wire))
                        (= d (scalar/decode-seconds (scalar/wire-string wire)))
                        (= d (scalar/decode-seconds (json/decode (json/encode wire) {:bigdecimals? true})))))))
 
-(defspec milliseconds-round-trip trials
+(defspec milliseconds-float-round-trips trials
   (prop/for-all [d gen-duration]
-                (let [wire (scalar/encode-milliseconds d)]
+                (let [wire (scalar/encode-milliseconds-float d)]
                   (and (= d (scalar/decode-milliseconds wire))
                        (= d (scalar/decode-milliseconds (scalar/wire-string wire)))
                        (= d (scalar/decode-milliseconds (json/decode (json/encode wire) {:bigdecimals? true})))))))
+
+(defn- truncated-to
+  "d truncated toward zero to a multiple of unit."
+  ^Duration [^Duration d ^Duration unit]
+  (.multipliedBy unit (.dividedBy d unit)))
+
+(defspec seconds-integer-round-trips-truncated trials
+  (prop/for-all [d gen-duration]
+                (let [wire (scalar/encode-seconds-integer d)
+                      expected (truncated-to d (Duration/ofSeconds 1))]
+                  (and (instance? Long wire)
+                       (= expected (scalar/decode-seconds wire))
+                       (= expected (scalar/decode-seconds (scalar/wire-string wire)))
+                       (= expected (scalar/decode-seconds (json/decode (json/encode wire))))))))
+
+(defspec milliseconds-integer-round-trips-truncated trials
+  (prop/for-all [d gen-duration]
+                (let [wire (scalar/encode-milliseconds-integer d)
+                      expected (truncated-to d (Duration/ofMillis 1))]
+                  (and (instance? Long wire)
+                       (= expected (scalar/decode-milliseconds wire))
+                       (= expected (scalar/decode-milliseconds (scalar/wire-string wire)))
+                       (= expected (scalar/decode-milliseconds (json/decode (json/encode wire))))))))
 
 (defspec date-round-trips trials
   (prop/for-all [instant gen-instant]
@@ -177,20 +200,33 @@
     (is (= (Duration/ofMillis 1500) (scalar/decode-iso8601-duration "pt1.5s")))
     (doseq [s ["P1Y" "P1M" "P1W" "1.5"]]
       (is (= :cognitect.anomalies/fault (anomaly scalar/decode-iso8601-duration s)) s)))
-  (testing "Seconds and milliseconds are whole Longs or exact BigDecimals"
-    (is (= 2 (scalar/encode-seconds (Duration/ofSeconds 2))))
-    (is (instance? Long (scalar/encode-seconds (Duration/ofSeconds 2))))
-    (is (= 1.5M (scalar/encode-seconds (Duration/ofMillis 1500))))
-    (is (= 1500 (scalar/encode-milliseconds (Duration/ofMillis 1500))))
-    (is (= 0.0015M (scalar/encode-milliseconds (Duration/ofNanos 1500))))
-    (is (= "0.0000015" (scalar/wire-string (scalar/encode-seconds (Duration/ofNanos 1500))))))
+  (testing "Float wire types write whole Longs or exact BigDecimals"
+    (is (= 2 (scalar/encode-seconds-float (Duration/ofSeconds 2))))
+    (is (instance? Long (scalar/encode-seconds-float (Duration/ofSeconds 2))))
+    (is (= 1.5M (scalar/encode-seconds-float (Duration/ofMillis 1500))))
+    (is (= 1500 (scalar/encode-milliseconds-float (Duration/ofMillis 1500))))
+    (is (= 0.0015M (scalar/encode-milliseconds-float (Duration/ofNanos 1500))))
+    (is (= "0.0000015" (scalar/wire-string (scalar/encode-seconds-float (Duration/ofNanos 1500))))))
+  (testing "Integer wire types truncate toward zero (Spector encode/duration/lossy)"
+    (is (= 36 (scalar/encode-seconds-integer (Duration/parse "PT36.25S"))))
+    (is (= 36 (scalar/encode-seconds-integer (Duration/parse "PT36.999999999S"))))
+    (is (= -36 (scalar/encode-seconds-integer (Duration/parse "-PT36.75S"))))
+    (is (= 0 (scalar/encode-seconds-integer (Duration/ofMillis 500))))
+    (is (= 36250 (scalar/encode-milliseconds-integer (Duration/ofNanos 36250250000))))
+    (is (= -1 (scalar/encode-milliseconds-integer (Duration/ofNanos -1999999))))
+    (is (instance? Long (scalar/encode-milliseconds-integer (Duration/ofMillis 1500))))
+    (testing "beyond the Long range"
+      (let [wire (scalar/encode-milliseconds-integer (Duration/ofSeconds Long/MAX_VALUE))]
+        (is (= "9223372036854775807000" (scalar/wire-string wire)))
+        (is (= "9223372036854775807000" (json/encode-string wire))))))
   (testing "Seconds and milliseconds decode any number or numeric string"
     (doseq [v [1.5 1.5M "1.5"]]
       (is (= (Duration/ofMillis 1500) (scalar/decode-seconds v)) (pr-str v)))
     (doseq [v [1500 1500.0 (biginteger 1500) "1500"]]
       (is (= (Duration/ofMillis 1500) (scalar/decode-milliseconds v)) (pr-str v))))
   (is (= :cognitect.anomalies/fault (anomaly scalar/decode-seconds "PT1S")))
-  (is (= :cognitect.anomalies/incorrect (anomaly scalar/encode-seconds 1.5))))
+  (is (= :cognitect.anomalies/incorrect (anomaly scalar/encode-seconds-float 1.5)))
+  (is (= :cognitect.anomalies/incorrect (anomaly scalar/encode-milliseconds-integer 1500))))
 
 (deftest bytes-encodings
   (let [bs (byte-array (map unchecked-byte [251 255]))]
@@ -214,9 +250,22 @@
 
 (deftest codec-lookup
   (is (= scalar/encode-rfc3339 (:encode (scalar/codec "datetime" "rfc3339"))))
-  (is (= scalar/decode-seconds (:decode (scalar/codec :duration :seconds))))
+  (is (= scalar/encode-seconds-integer (:encode (scalar/codec :duration :seconds :integer))))
+  (is (= scalar/encode-milliseconds-float (:encode (scalar/codec "duration" "milliseconds" "float"))))
+  (is (= scalar/decode-seconds (:decode (scalar/codec :duration :seconds :float))))
   (is (= scalar/encode-date (:encode (scalar/codec "date"))))
-  (is (nil? (scalar/codec "bytes" "binary"))))
+  (testing "TypeRef maps with keyword or string keys"
+    (is (= scalar/encode-seconds-float
+           (:encode (scalar/codec {:kind "duration" :encoding "seconds" :wire-type "float"}))))
+    (is (= scalar/encode-unix-timestamp
+           (:encode (scalar/codec {"kind" "datetime" "encoding" "unix-timestamp" "wire-type" "integer"}))))
+    (is (= scalar/encode-base64 (:encode (scalar/codec {:kind "bytes" :encoding "base64"})))))
+  (testing "No codec without a wire-type for numeric encodings, or for unsupported ones"
+    (is (nil? (scalar/codec "duration" "seconds")))
+    (is (nil? (scalar/codec {:kind "datetime" :encoding "unix-timestamp"})))
+    (is (nil? (scalar/codec "datetime" "unix-timestamp" "float")))
+    (is (nil? (scalar/codec "datetime" "rfc3339" "integer")))
+    (is (nil? (scalar/codec "bytes" "binary")))))
 
 ;; Golden fixture: spec/descriptor/fixtures/codec-edge-cases.examples.edn ----
 
@@ -238,39 +287,44 @@
   [a b]
   (if (bytes? a) (Arrays/equals ^bytes a ^bytes b) (= a b)))
 
-(def ^:private fixture-scalars
-  "[request key, wire name, kind, encoding] for every scalar encoding in the
-   echo-types example."
-  [[:created-at "createdAt" "datetime" "rfc3339"]
-   [:http-date "httpDate" "datetime" "rfc7231"]
-   [:epoch "epoch" "datetime" "unix-timestamp"]
-   [:base64 "base64" "bytes" "base64"]
-   [:base64url "base64url" "bytes" "base64url"]
-   [:iso-duration "isoDuration" "duration" "iso8601"]
-   [:seconds "seconds" "duration" "seconds"]
-   [:milliseconds "milliseconds" "duration" "milliseconds"]
-   [:date "date" "date" nil]
-   [:time "time" "time" nil]])
+(defn- read-descriptor
+  [path]
+  (with-open [in (io/input-stream path)]
+    (json/decode in)))
+
+(defn- scalar-properties
+  "{request key [wire name codec]} for every EdgeTypes property with a scalar
+   codec, from its descriptor TypeRef (including wire-type)."
+  [descriptor]
+  (into {}
+        (keep (fn [{:strs [name wire type]}]
+                (when-let [c (scalar/codec type)]
+                  [(keyword name) [wire c]])))
+        (get-in descriptor ["types" "EdgeTypes" "properties"])))
 
 (deftest codec-edge-case-fixtures
-  (let [examples (read-examples "spec/descriptor/fixtures/codec-edge-cases.examples.edn")
-        types (example examples "All scalar encodings, string-key islands, enums and naming")
-        request (get-in types [:request :parameters])
-        wire-request (json/decode (get-in types [:wire-request :body]) {:bigdecimals? true})
-        wire-response (json/decode (get-in types [:wire-response :body]) {:bigdecimals? true})]
-    (doseq [[k wire-name kind encoding] fixture-scalars
-            :let [{:keys [encode decode]} (scalar/codec kind encoding)]]
-      (testing (str kind " " encoding)
+  (let [descriptor (read-descriptor "spec/descriptor/fixtures/codec-edge-cases.json")
+        properties (scalar-properties descriptor)
+        examples (read-examples "spec/descriptor/fixtures/codec-edge-cases.examples.edn")
+        echo-types (filter #(= "echo-types" (:operation %)) (:examples examples))]
+    (testing "Every numeric TypeRef carries a wire-type that selects a codec"
+      (is (= #{:epoch :seconds :milliseconds :seconds-int :milliseconds-float}
+             (set (keep (fn [{:strs [name type]}] (when (get type "wire-type") (keyword name)))
+                        (get-in descriptor ["types" "EdgeTypes" "properties"])))))
+      (is (every? properties [:epoch :seconds :milliseconds :seconds-int :milliseconds-float])))
+    (is (= 3 (count echo-types)))
+    (doseq [{:keys [name request wire-request wire-response result]} echo-types
+            :let [request (:parameters request)
+                  wire-request (json/decode (:body wire-request) {:bigdecimals? true})
+                  wire-response (json/decode (:body wire-response) {:bigdecimals? true})]
+            [k [wire-name {:keys [encode decode]}]] properties
+            :when (contains? request k)]
+      (testing (str name ": " wire-name)
         (is (= (get wire-request wire-name) (encode (get request k))) "encodes the request value")
-        (is (same? (get-in types [:result k]) (decode (get wire-response wire-name)))
+        (is (same? (get result k) (decode (get wire-response wire-name)))
             "decodes the response value")))
-    (testing "Padded base64url responses decode"
-      (let [padded (example examples "Base64url encodes unpadded and accepts a padded response")]
-        (is (= "{\"base64url\":\"-_8\"}"
-               (json/encode-string {"base64url" (scalar/encode-base64url (get-in padded [:request :parameters :base64url]))})))
-        (is (same? (get-in padded [:result :base64url])
-                   (scalar/decode-base64url (get (json/decode (get-in padded [:wire-response :body])) "base64url"))))))
     (testing "Unix timestamps in queries"
-      (let [search (example examples "Array styles, temporal and boolean queries, and header names")]
+      (let [search (example examples "Array styles, temporal and boolean queries, and header names")
+            at (first (filter #(= "at" (get % "name")) (get-in descriptor ["operations" "search" "params"])))]
         (is (= (get-in search [:wire-request :query "at"])
-               (scalar/wire-string (scalar/encode-unix-timestamp (get-in search [:request :at])))))))))
+               (scalar/wire-string ((:encode (scalar/codec (get at "type"))) (get-in search [:request :at])))))))))

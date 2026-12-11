@@ -164,6 +164,7 @@ Design: `cloazure-architecture.md` (cited as **A§n**). Descriptor contract: `cl
   - A TCGC-based emitter producing D§2–5, D§8–9.
   - Naming algorithm D§1 with collision errors; deterministic output; an `api-version` option; and a `service-id` option.
   - Client params resolve nearest-first per D§3; a sub-client param shadowing an ancestor's same-named param emits a warning, not an error.
+  - Numeric TypeRefs per D§8: map the TCGC `wireType` of `duration` (`seconds`/`milliseconds`) and `datetime` (`unix-timestamp`) types to `wire-type` (`integer` or `float`); see ADR 0008.
   - Acceptance: vitest cases from small inline `.tsp` programs, including a shadowed client param that emits the warning; the output validates against `v1.schema.json`.
 - **W3.2**
   - D§6–7 paging/LRO, `lro-paging`, one file per api-version, provenance.

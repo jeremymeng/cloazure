@@ -126,6 +126,7 @@ test("fixtures cover every TypeRef, encoding, format and strategy", () => {
     "nullable", "unknown", "model", "enum", "basic", "paging", "lro", "lro-paging"]);
   covers("encoding", ["base64", "base64url", "binary", "rfc3339", "rfc7231", "unix-timestamp",
     "iso8601", "seconds", "milliseconds"]);
+  covers("wire-type", ["integer", "float"]);
   covers("format", ["uri", "uuid", "url", "eTag", "armId"]);
   covers("collection", ["csv", "ssv", "tsv", "pipes", "multi"]);
   covers("final-state-via", ["operation-location", "azure-async-operation", "location",

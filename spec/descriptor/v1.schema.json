@@ -233,6 +233,7 @@
         }
       }
     },
+    "numeric-wire-type": {"enum": ["integer", "float"]},
     "type-ref": {
       "oneOf": [
         {
@@ -250,11 +251,21 @@
         },
         {
           "type": "object", "additionalProperties": false, "required": ["kind", "encoding"],
-          "properties": {"kind": {"const": "datetime"}, "encoding": {"enum": ["rfc3339", "rfc7231", "unix-timestamp"]}}
+          "properties": {"kind": {"const": "datetime"}, "encoding": {"enum": ["rfc3339", "rfc7231"]}}
+        },
+        {
+          "type": "object", "additionalProperties": false, "required": ["kind", "encoding", "wire-type"],
+          "description": "Numeric datetime: TypeSpec allows only integer wire types for unixTimestamp, so wire-type is always integer.",
+          "properties": {"kind": {"const": "datetime"}, "encoding": {"const": "unix-timestamp"}, "wire-type": {"const": "integer"}}
         },
         {
           "type": "object", "additionalProperties": false, "required": ["kind", "encoding"],
-          "properties": {"kind": {"const": "duration"}, "encoding": {"enum": ["iso8601", "seconds", "milliseconds"]}}
+          "properties": {"kind": {"const": "duration"}, "encoding": {"const": "iso8601"}}
+        },
+        {
+          "type": "object", "additionalProperties": false, "required": ["kind", "encoding", "wire-type"],
+          "description": "Numeric duration: wire-type is the number family of the TCGC wireType (integer for int*/safeint/integer, float for float*/decimal*/numeric).",
+          "properties": {"kind": {"const": "duration"}, "encoding": {"enum": ["seconds", "milliseconds"]}, "wire-type": {"$ref": "#/$defs/numeric-wire-type"}}
         },
         {
           "type": "object", "additionalProperties": false, "required": ["kind", "items"],

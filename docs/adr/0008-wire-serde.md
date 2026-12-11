@@ -1,6 +1,7 @@
 # ADR 0008: Wire serde (JSON, form and scalar codecs)
 
-- Status: proposed (awaiting the user's review)
+- Status: accepted (reviewed by the user on 2026-12-11, after a cross-SDK
+  review; see "Review outcome")
 - Date: 2026-12-11
 - Sources: [W1.6](https://github.com/jeremymeng/cloazure/issues/19),
   [architecture section 4.6](../architecture.md),
@@ -26,7 +27,9 @@ standard base64 keeps padding; RFC 7231 values are IMF-fixdate in GMT. The
 
 The work item doesn't say how much RFC 3339 precision to write, which offsets
 to accept, how to round unix timestamps, how to write long ISO 8601
-durations, whether seconds/milliseconds are integers or decimals, or how JSON
+durations, whether seconds/milliseconds are integers or decimals (descriptor
+v1 TypeRefs carried only the encoding, not TypeSpec's numeric wire type), or
+how JSON
 numbers are read. The other Azure SDKs were compared before deciding.
 
 ## Cross-SDK comparison
@@ -46,18 +49,29 @@ numbers are read. The other Azure SDKs were compared before deciding.
 
 | SDK | `base64` | `base64url` | `iso8601` duration | `seconds` / `milliseconds` |
 |---|---|---|---|---|
-| .NET | `Convert.ToBase64String` | unpadded; read converts `-_` to `+/` and pads, so both alphabets are accepted | `XmlConvert.ToString(TimeSpan)`, with a day component (`P1DT2H`) | not in `Azure.Core`; chosen by the emitter |
-| Java | not checked | `Base64Url` ([Base64Url.java][java-b64url]): unpadded | `durationToStringWithDays`: day component, **milliseconds only** (sub-millisecond precision is dropped) | not in `azure-core`; chosen by the emitter |
-| Python | `b64encode`; read `b64decode` (padding required) | unpadded; read pads and converts `-_` to `+/`, so both alphabets are accepted | `isodate.duration_isoformat` (generated) or `_timedelta_as_isostr` (`azure-core`): day component, microseconds | separate `_int` and `_float` serializers chosen from the TypeSpec wire type; read with `float(attr)` |
-| JS | `encodeByteArray`; read `decodeString` | unpadded (`trimEnd("=")`); read converts `-_` to `+/`, so both alphabets are accepted | passed through as a string | not in `core-client`; chosen by the emitter |
-| Go ([exported.go][go-b64]) | `StdEncoding` (padding required) | `RawURLEncoding` (unpadded) | no codec in `azcore/runtime/datetime` | not in `azcore`; chosen by the emitter |
-| Rust | not checked | not checked | no ISO 8601 duration codec in `typespec_client_core::time` | not checked |
+| .NET | `Convert.ToBase64String` | unpadded; read converts `-_` to `+/` and pads, so both alphabets are accepted | `XmlConvert.ToString(TimeSpan)`, with a day component (`P1DT2H`) | generator: integer wire types write `Convert.ToInt32(Math.Round(TotalSeconds))` (rounds half to even); float types write `TotalSeconds`/`TotalMilliseconds` ([MrwSerializationTypeDefinition.cs][net-mrw], [TypeFormattersDefinition.cs][net-fmt]) |
+| Java | not checked | `Base64Url` ([Base64Url.java][java-b64url]): unpadded | `durationToStringWithDays`: day component, **milliseconds only** (sub-millisecond precision is dropped) | generator: integer wire types write `getSeconds()`/`toMillis()`, truncating the fraction ([LossiesImpl.java][java-lossy]) |
+| Python | `b64encode`; read `b64decode` (padding required) | unpadded; read pads and converts `-_` to `+/`, so both alphabets are accepted | `isodate.duration_isoformat` (generated) or `_timedelta_as_isostr` (`azure-core`): day component, microseconds | `duration-seconds-int` is `int(seconds)` and `duration-milliseconds-int` is `int(seconds * 1000)`, truncating toward zero; float formats keep the value ([model_base.py.jinja2][py-mb]); read with `float(attr)` |
+| JS | `encodeByteArray`; read `decodeString` | unpadded (`trimEnd("=")`); read converts `-_` to `+/`, so both alphabets are accepted | passed through as a string | not determined (chosen by the emitter) |
+| Go ([exported.go][go-b64]) | `StdEncoding` (padding required) | `RawURLEncoding` (unpadded) | no codec in `azcore/runtime/datetime` | not determined (chosen by the emitter) |
+| Rust | not checked | not checked | no ISO 8601 duration codec in `typespec_client_core::time` | not determined |
+
+TypeSpec itself ([`validateEncodeData`][tsp-encode]) allows any `numeric`
+wire type for `seconds` and `milliseconds` durations, but only `integer` types
+for `unixTimestamp`. TCGC exposes the chosen type as a required `wireType` on
+`SdkDurationType` and `SdkDateTimeType` ([interfaces.ts][tcgc-if],
+[types.ts][tcgc-types]). Spector's [`encode/duration`][spector-dur] scenarios
+cover `int32` and `float`/`float32`/`float64` seconds and milliseconds, and its
+`lossy` scenarios send `36.25` seconds and `36250.25` milliseconds to `int32`
+wire types, accepting `36` or `37` and `36250` or `36251`: emitters "may floor,
+round, or ceil", but must send an integer ([mockapi.ts][spector-mock]).
 
 Common to every SDK: RFC 3339 output is UTC (or the value's own offset) and
 valid RFC 3339; unix timestamps are whole seconds, floored; RFC 7231 output is
-IMF-fixdate in GMT; base64url output is unpadded. Where the numeric
-duration type is visible (Python), the emitter picks an integer or float
-serializer from the TypeSpec wire type. The SDKs disagree on fraction digits (0 to 9, fixed 3 or 7), on whether
+IMF-fixdate in GMT; base64url output is unpadded. Every generator picks an
+integer or float duration serializer from the TypeSpec wire type; for a
+fractional value on an integer type, Java and Python truncate and .NET rounds.
+The SDKs disagree on fraction digits (0 to 9, fixed 3 or 7), on whether
 a missing offset is accepted, and on whether the decoders are strict.
 
 [net-tf]: https://github.com/Azure/azure-sdk-for-net/blob/main/sdk/core/Azure.Core/src/Shared/TypeFormatters.cs
@@ -75,6 +89,15 @@ a missing offset is accepted, and on whether the decoders are strict.
 [go-b64]: https://github.com/Azure/azure-sdk-for-go/blob/main/sdk/azcore/internal/exported/exported.go
 [rust-time]: https://github.com/Azure/azure-sdk-for-rust/blob/main/sdk/core/typespec_client_core/src/time/mod.rs
 [rust-unix]: https://github.com/Azure/azure-sdk-for-rust/blob/main/sdk/core/typespec_client_core/src/time/unix_time.rs
+[net-mrw]: https://github.com/microsoft/typespec/blob/main/packages/http-client-csharp/generator/Microsoft.TypeSpec.Generator.ClientModel/src/Providers/MrwSerializationTypeDefinition.cs
+[net-fmt]: https://github.com/microsoft/typespec/blob/main/packages/http-client-csharp/generator/Microsoft.TypeSpec.Generator.ClientModel/src/Providers/TypeFormattersDefinition.cs
+[java-lossy]: https://github.com/microsoft/typespec/blob/main/packages/http-client-java/generator/http-client-generator-test/src/main/java/encode/duration/implementation/LossiesImpl.java
+[py-mb]: https://github.com/microsoft/typespec/blob/main/packages/http-client-python/generator/pygen/codegen/templates/model_base.py.jinja2
+[tsp-encode]: https://github.com/microsoft/typespec/blob/main/packages/compiler/src/lib/decorators.ts
+[tcgc-if]: https://github.com/Azure/typespec-azure/blob/main/packages/typespec-client-generator-core/src/interfaces.ts
+[tcgc-types]: https://github.com/Azure/typespec-azure/blob/main/packages/typespec-client-generator-core/src/types.ts
+[spector-dur]: https://github.com/microsoft/typespec/blob/main/packages/http-specs/specs/encode/duration/main.tsp
+[spector-mock]: https://github.com/microsoft/typespec/blob/main/packages/http-specs/specs/encode/duration/mockapi.ts
 
 ## Decision
 
@@ -82,7 +105,8 @@ Namespaces live under `cloazure.core.serde.*` (architecture section 4.6's
 "`cloazure.core.serde` owns wire codecs"):
 
 - `scalar` (`.cljc`): `encode-*`/`decode-*` per encoding, `codecs` keyed by
-  descriptor `[kind encoding]` tokens, `codec`, and `wire-string`.
+  descriptor `[kind encoding wire-type]` tokens, `codec` (which also takes a
+  TypeRef map), and `wire-string`.
 - `json` (`.clj`, jsonista): `encode`, `encode-string`, `decode`.
 - `form` (`.cljc`): `encode`, `decode`.
 - `body` (`.clj`): reads any ADR 0002 body (`byte[]`, `String`,
@@ -114,7 +138,8 @@ are available in babashka). JSON stays `.clj` because jsonista is JVM-only.
    (case insensitive, optional day name, one- or two-digit day, `GMT` or a
    numeric offset), as Java does. The obsolete RFC 850 and asctime forms are not
    accepted; no SDK except Python's lenient `parsedate_tz` reads them.
-4. **`unix-timestamp`** writes whole seconds as a Long, floored, like every
+4. **`unix-timestamp`** (always `wire-type` `integer`) writes whole seconds
+   as a Long, floored, like every
    SDK. Reading accepts any JSON number or numeric string and keeps fractional
    seconds to the nanosecond, as JS does, rather than rejecting them (.NET, Go,
    Rust) or truncating them (Python).
@@ -128,9 +153,16 @@ are available in babashka). JSON stays `.clj` because jsonista is JVM-only.
    (`-PT1S`), as Java writes. Reading uses `Duration/parse`: days, hours,
    minutes and fractional seconds, case insensitive. Years, months and weeks
    are rejected because they have no fixed length.
-7. **`seconds` and `milliseconds`** write a Long when the value is whole and
-   an exact BigDecimal otherwise (`1.5`, `1500`, `0.0015`). Reading accepts any
-   JSON number or numeric string and rounds half-even to the nanosecond.
+7. **`seconds` and `milliseconds`** follow the descriptor's required
+   `wire-type` (decision 15). `float` writes a Long when the value is whole and
+   an exact BigDecimal otherwise (`1.5`, `1500`, `0.0015`). `integer` writes a
+   whole number, truncating any fraction toward zero (`PT36.25S` is `36`,
+   `-PT36.75S` is `-36`), as Java and Python do. .NET rounds half to even
+   instead; Spector's `lossy` scenarios accept either. Rejecting fractions was
+   ruled out because those scenarios require an integer to be sent, and
+   truncation matches how `unix-timestamp` already drops sub-second precision.
+   Reading accepts any JSON number or numeric string, for either wire type,
+   and rounds half-even to the nanosecond.
 8. **`date`** and **`time`** (no encoding token) use ISO 8601
    (`ISO_LOCAL_DATE`, `ISO_LOCAL_TIME`; seconds always written, fraction only
    when non-zero).
@@ -170,26 +202,41 @@ are available in babashka). JSON stays `.clj` because jsonista is JVM-only.
     `org.clojure/test.check` 1.1.1 is added to the root `:test` and `:dev`
     aliases only; it is not a runtime dependency of any module.
 
-## Open questions for review
+### Descriptor wire type
 
-- **Integer or decimal `seconds`/`milliseconds`.** TypeSpec's
-  `@encode(DurationKnownEncoding.seconds, int32)` versus `float64` decides the
-  wire type in every other SDK, but descriptor v1 TypeRefs carry only the
-  encoding. Writing a Long for whole values and a decimal otherwise matches the
-  fixture and is valid for float wire types; an `int32` service would receive
-  `1.5` if a caller passed a fractional duration. Adding the wire numeric type
-  to the descriptor (for example `"wire-type": "int32"`) is a possible
-  descriptor change, not made here.
-- **Lenient decoding.** Accepting a missing RFC 3339 offset, fractional unix
-  timestamps and both base64 alphabets favours reading what services actually
-  send over rejecting it.
-- **Sorted JSON keys** cost a sort per map on write; this was chosen for
-  deterministic bytes over insertion order.
+15. **Numeric TypeRefs carry a required `wire-type`** (descriptor spec §8,
+    amending ADR 0003). `duration` with `seconds`/`milliseconds` takes
+    `integer` or `float`; `datetime` with `unix-timestamp` takes only
+    `integer`, because TypeSpec allows nothing else; no other TypeRef has it.
+    It is the number family of the TCGC `wireType`, not its exact scalar
+    (`int32`, `float64`, ...), because the codec only needs to know whether a
+    fraction may be sent; the emitter maps integer scalars (`int*`, `uint*`,
+    `safeint`, `integer`) to `integer` and the rest (`float*`, `decimal*`,
+    `numeric`) to `float`. It is **required**, not optional with a default:
+    TCGC always has `wireType`, and a default would be exactly the guess this
+    field removes. v1 is pre-release, so section 1's rule allows the change
+    with the schema, docs and fixtures updated together. `scalar/codec`
+    returns nil for a numeric encoding without a `wire-type`.
+
+## Review outcome (2026-12-11)
+
+1. Integer or decimal `seconds`/`milliseconds`: changed. The descriptor now
+   carries `wire-type` (decision 15) instead of the codec writing a decimal
+   whenever the value has a fraction, and integer wire types truncate
+   (decision 7). The user approved changing the descriptor schema, spec,
+   fixtures, ADR 0003 and `docs/plan.md` (W3.1) in this PR.
+2. Lenient decoding (a missing RFC 3339 offset read as UTC, fractional unix
+   timestamps, both base64url alphabets): accepted.
+3. Sorted JSON keys: accepted.
+4. RFC 3339 output in UTC with `Z` and 0, 3, 6 or 9 fraction digits: accepted.
+5. ISO 8601 durations with a day component: accepted.
 
 ## Consequences
 
-- W3.4 builds model encoding and decoding on `scalar/codec` and
-  `json/decode` with `{:bigdecimals? true}`.
+- W3.1 maps the TCGC `wireType` of duration and datetime types to
+  `wire-type` (`docs/plan.md`).
+- W3.4 builds model encoding and decoding on `scalar/codec`, passing each
+  TypeRef map, and `json/decode` with `{:bigdecimals? true}`.
 - The client (W3.x) serializes path, query and header values with the scalar
   encoders and `scalar/wire-string`.
 - The `codec-edge-cases` fixture's scalar values are checked against these

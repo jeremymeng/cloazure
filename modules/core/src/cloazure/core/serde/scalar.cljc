@@ -233,10 +233,28 @@
                       (Duration/parse (str/trim s))
                       (invalid "iso8601 duration" s)))))
 
-     (defn encode-seconds
-       "Duration -> number of seconds: a Long when whole, else an exact BigDecimal."
+     (defn- duration-amount
+       "A duration as an exact BigDecimal amount of a unit with the given number
+      of decimal digits per second (0 for seconds, 3 for milliseconds)."
+       ^BigDecimal [duration what digits]
+       (BigDecimal. (duration->nanos (->duration duration what)) (int (- 9 (long digits)))))
+
+     (defn- truncate
+       "Drops the fraction of n, rounding toward zero."
+       ^BigDecimal [^BigDecimal n]
+       (.setScale n 0 RoundingMode/DOWN))
+
+     (defn encode-seconds-float
+       "Duration -> number of seconds for a float wire type: a Long when whole,
+   else an exact BigDecimal."
        [duration]
-       (normalize-number (BigDecimal. (duration->nanos (->duration duration "seconds")) 9)))
+       (normalize-number (duration-amount duration "seconds" 0)))
+
+     (defn encode-seconds-integer
+       "Duration -> whole number of seconds for an integer wire type (a Long).
+   Fractions are truncated toward zero, as the Java and Python SDKs do."
+       [duration]
+       (normalize-number (truncate (duration-amount duration "seconds" 0))))
 
      (defn- decode-duration-number
        [value what digits]
@@ -251,11 +269,18 @@
        [value]
        (decode-duration-number value "seconds duration" 0))
 
-     (defn encode-milliseconds
-       "Duration -> number of milliseconds: a Long when whole, else an exact
-   BigDecimal."
+     (defn encode-milliseconds-float
+       "Duration -> number of milliseconds for a float wire type: a Long when
+   whole, else an exact BigDecimal."
        [duration]
-       (normalize-number (BigDecimal. (duration->nanos (->duration duration "milliseconds")) 6)))
+       (normalize-number (duration-amount duration "milliseconds" 3)))
+
+     (defn encode-milliseconds-integer
+       "Duration -> whole number of milliseconds for an integer wire type (a Long,
+   or a BigDecimal without fraction beyond the Long range). Fractions are
+   truncated toward zero, as the Java and Python SDKs do."
+       [duration]
+       (normalize-number (truncate (duration-amount duration "milliseconds" 3))))
 
      (defn decode-milliseconds
        "Number of milliseconds (any JSON number or a numeric string) -> Duration,
@@ -340,27 +365,43 @@
 ;; Lookup --------------------------------------------------------------------
 
      (def codecs
-       "Codecs keyed by descriptor [kind encoding] tokens (strings). date and time
-   have no encoding token and use nil. bytes with encoding binary is a raw body,
-   not a scalar codec."
-       {["datetime" "rfc3339"] {:encode encode-rfc3339 :decode decode-rfc3339}
-        ["datetime" "rfc7231"] {:encode encode-rfc7231 :decode decode-rfc7231}
-        ["datetime" "unix-timestamp"] {:encode encode-unix-timestamp :decode decode-unix-timestamp}
-        ["bytes" "base64"] {:encode encode-base64 :decode decode-base64}
-        ["bytes" "base64url"] {:encode encode-base64url :decode decode-base64url}
-        ["duration" "iso8601"] {:encode encode-iso8601-duration :decode decode-iso8601-duration}
-        ["duration" "seconds"] {:encode encode-seconds :decode decode-seconds}
-        ["duration" "milliseconds"] {:encode encode-milliseconds :decode decode-milliseconds}
-        ["date" nil] {:encode encode-date :decode decode-date}
-        ["time" nil] {:encode encode-time :decode decode-time}})
+       "Codecs keyed by descriptor [kind encoding wire-type] tokens (strings).
+   wire-type is set only for the numeric encodings (unix-timestamp, seconds,
+   milliseconds), where the descriptor requires it; other keys use nil, and
+   date and time also have no encoding token. bytes with encoding binary is a
+   raw body, not a scalar codec. Decoders accept either number family."
+       {["datetime" "rfc3339" nil] {:encode encode-rfc3339 :decode decode-rfc3339}
+        ["datetime" "rfc7231" nil] {:encode encode-rfc7231 :decode decode-rfc7231}
+        ["datetime" "unix-timestamp" "integer"] {:encode encode-unix-timestamp :decode decode-unix-timestamp}
+        ["bytes" "base64" nil] {:encode encode-base64 :decode decode-base64}
+        ["bytes" "base64url" nil] {:encode encode-base64url :decode decode-base64url}
+        ["duration" "iso8601" nil] {:encode encode-iso8601-duration :decode decode-iso8601-duration}
+        ["duration" "seconds" "integer"] {:encode encode-seconds-integer :decode decode-seconds}
+        ["duration" "seconds" "float"] {:encode encode-seconds-float :decode decode-seconds}
+        ["duration" "milliseconds" "integer"] {:encode encode-milliseconds-integer :decode decode-milliseconds}
+        ["duration" "milliseconds" "float"] {:encode encode-milliseconds-float :decode decode-milliseconds}
+        ["date" nil nil] {:encode encode-date :decode decode-date}
+        ["time" nil nil] {:encode encode-time :decode decode-time}})
+
+     (defn- type-ref-field
+       [type-ref k]
+       (if (contains? type-ref k) (get type-ref k) (get type-ref (name k))))
 
      (defn codec
-       "Returns {:encode f :decode f} for a descriptor TypeRef kind and encoding
-   (strings or keywords), or nil when there is no scalar codec."
-       ([kind]
-        (codec kind nil))
+       "Returns {:encode f :decode f} for a descriptor TypeRef, or nil when there
+   is no scalar codec. Takes a TypeRef map (keyword or string keys) or its
+   kind, encoding and wire-type (strings or keywords). A numeric encoding
+   without a wire-type has no codec, rather than a guessed one."
+       ([type-ref-or-kind]
+        (if (map? type-ref-or-kind)
+          (codec (type-ref-field type-ref-or-kind :kind)
+                 (type-ref-field type-ref-or-kind :encoding)
+                 (type-ref-field type-ref-or-kind :wire-type))
+          (codec type-ref-or-kind nil nil)))
        ([kind encoding]
-        (get codecs [(some-> kind name) (some-> encoding name)])))
+        (codec kind encoding nil))
+       ([kind encoding wire-type]
+        (get codecs [(some-> kind name) (some-> encoding name) (some-> wire-type name)])))
 
      (defn wire-string
        "Formats an encoded wire value for a header, query or path: strings as is,
