@@ -113,7 +113,7 @@ Assembled order (a slot is skipped while its policy doesn't exist yet):
 6. *per-retry user policies* (`:per-retry`)
 7. `auth` (W2.1; bearer token, CAE/claims challenge; App Configuration HMAC, key and SAS credentials post-v0)
 8. `tracing` (W6.2, optional `otel` module; one span per HTTP attempt)
-9. `logging` (W1.4; redacts headers/query params by allow-list)
+9. `logging` (W1.4; one record per attempt at debug; header/query values outside the Azure allow-lists become `REDACTED`; bodies are never read; ADR 0006)
 10. *before-transport user policies* (`:before-transport`)
 11. transport
 
@@ -320,7 +320,7 @@ TypeSpec services may have sub-clients (operation groups). Each operation record
 - `:validate :request | :response | :both | nil` (default `nil`). `doc` always shows the schema. Malli generators make test data easy.
 
 ## 9. Observability
-- **Logging** via `clojure.tools.logging`. Headers and query params use an allow-list (others are redacted); bodies are off by default.
+- **Logging** via `clojure.tools.logging`. Headers and query params use an allow-list (others are redacted); bodies are off by default. Loading the logging namespace also logs `on-cancel` callback exceptions at warning level (ADR 0006).
 - **Tracing**: the `otel` module adds a span per operation (`az.namespace`, `az.client_request_id`) and per HTTP attempt (`http.request.method`, `server.address`, `http.response.status_code`, …), and propagates W3C `traceparent`. It uses the OTel API only, so the user supplies the SDK.
 
 ## 10. Testing strategy — live first

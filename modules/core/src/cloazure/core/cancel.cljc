@@ -9,7 +9,8 @@
    Functions that read a token accept nil as a token that is never cancelled.
 
    Exceptions thrown by on-cancel callbacks go to set-callback-error-handler!;
-   W1.4 (logging) must log them at warning level."
+   loading cloazure.core.policies.logging installs a handler that logs them at
+   warning level (ADR 0006)."
   #?(:clj (:require [cloazure.core.anomaly :as anomaly]))
   #?(:clj (:import (clojure.lang ExceptionInfo)
                    (java.util.concurrent CompletableFuture))))
@@ -49,9 +50,9 @@
 
      (defn set-callback-error-handler!
        "Sets (handler exception reason), called when an on-cancel callback
-        throws; nil clears it. W1.4 (logging) must install a handler that logs
-        these exceptions at warning level. Until then they are swallowed. The
-        handler's own exceptions are ignored. Returns the previous handler."
+        throws; nil clears it. Loading cloazure.core.policies.logging installs
+        one that logs at warning level; without a handler they are swallowed.
+        The handler's own exceptions are ignored. Returns the previous handler."
        [handler]
        (first (reset-vals! callback-error-handler handler)))
 
