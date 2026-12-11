@@ -1,6 +1,6 @@
 # ADR 0007: Service errors and Azure error body parsing
 
-- Status: proposed (for the user's review)
+- Status: accepted (reviewed by the user on 2026-12-11)
 - Date: 2026-12-11
 - Sources: [W1.5](https://github.com/jeremymeng/cloazure/issues/18),
   [architecture §4.4](../architecture.md), [ADR 0002](0002-core-contracts.md),
@@ -140,7 +140,10 @@ Citations:
   test is added: the namespace doesn't send requests. The Phase 1 exit's live
   Key Vault 401 check belongs to the phase exit.
 
-## Open questions for review
+## Review outcome
+
+On 2026-12-11 the user approved all five choices below as written, and the
+deferral of XML (Storage) error-body parsing.
 
 1. Header-first error code (Go/Rust) rather than body-only (.NET/Java/Python/JS).
 2. Reading RFC 7807 `title`/`detail` for App Configuration, with no
