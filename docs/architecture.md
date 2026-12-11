@@ -60,6 +60,8 @@ malli  client ──► core, descriptor, http-jdk (default transport)
 ```
 - `client` does not depend on `identity`. Users pass any `TokenCredential`.
 - `client` depends on `malli` only optionally (dynamic `requiring-resolve`). `doc` shows descriptor types without it and Malli schemas with it.
+- `identity` also depends on `http-jdk` for managed identity's default transport
+  (ADR 0010); callers can inject any core `HttpClient`.
 
 Allowed third-party deps per module:
 | Module | Deps |
