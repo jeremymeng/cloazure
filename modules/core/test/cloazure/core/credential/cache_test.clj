@@ -71,7 +71,7 @@
       (is (= "t2" (:token (await (credential/get-token tokens request)))))
       (is (= 3 (count @calls))))))
 
-(deftest refresh-on-replaces-the-window
+(deftest refresh-on-or-window-whichever-comes-first
   (let [now (atom 0)
         {:keys [calls credential]} (fake-credential
                                     (fn [n _] (future/completed (token (str "t" n) (* 60 minute)
@@ -84,16 +84,19 @@
     (reset! now (* 30 minute))
     (is (= "t0" (:token (await (credential/get-token tokens request)))))
     (is (= 2 (count @calls))))
-  (testing "a refresh-on after the window still applies"
+  (testing "a refresh-on after the window doesn't delay the 5-minute window"
     (let [now (atom 0)
           {:keys [calls credential]} (fake-credential
                                       (fn [n _] (future/completed (token (str "t" n) (* 60 minute)
                                                                          (* 58 minute)))))
           tokens (clocked credential now)]
       (await (credential/get-token tokens request))
-      (reset! now (* 57 minute))
+      (reset! now (dec (* 55 minute)))
       (await (credential/get-token tokens request))
-      (is (= 1 (count @calls))))))
+      (is (= 1 (count @calls)))
+      (reset! now (* 55 minute))
+      (is (= "t0" (:token (await (credential/get-token tokens request)))))
+      (is (= 2 (count @calls))))))
 
 (deftest background-refresh-is-single-flight-and-backs-off-after-failure
   (let [now (atom 0)

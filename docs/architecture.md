@@ -182,7 +182,7 @@ The protocol lives in **core** (`cloazure.core.credential`), as in azure-core, s
 - **Deferred (post-v0):** `client-secret`, `env`, `client-certificate`, `interactive`/`device-code`. v0 has no MSAL4J dependency.
   - Adding `client-secret` later is cheap: `workload-identity` already implements the Entra `client_credentials` token-endpoint call with a `client_assertion`, so `client-secret` just swaps in `client_secret`.
   - Until then, the `identity-java` bridge covers these credentials via Java `azure-identity`.
-- **Token cache** in core (`cloazure.core.credential.cache`), keyed by scopes, tenant and claims. It refreshes proactively at `refresh-on`, or 5 minutes before expiry without one, in the background while the token is still valid. It is single-flight, to avoid a thundering herd (ADR 0009).
+- **Token cache** in core (`cloazure.core.credential.cache`), keyed by scopes, tenant and claims. It refreshes proactively when `refresh-on` passes or 5 minutes before expiry, whichever comes first, in the background while the token is still valid. It is single-flight, to avoid a thundering herd (ADR 0009).
 - `identity-java` lets you use any `com.azure.core.credential.TokenCredential` (for example Java's full `DefaultAzureCredential`) as a cloazure credential.
 - `bearer-token-policy` lives in core (`cloazure.core.policies.bearer-token`).
 

@@ -64,13 +64,15 @@ The decisions below compare the six Azure SDK cores, read from `main` on
   passing a cache lets clients share one. `claims-challenge` is public so
   service policies can reuse it. No contract changes: `TokenCredential` and the
   wire maps are unchanged.
-- **Refresh timing (needs review).** A token is due at its `:refresh-on` if it
-  has one; otherwise 5 minutes before `:expires-on`. Every SDK that supports
-  `refresh-on` uses it *instead of* the window: .NET, Java, Python, JS and Go.
-  We read the plan's "when `refresh-on` passes or within 5 min of
-  `expires-on`" that way, rather than as "whichever comes first". The only
-  difference is a `refresh-on` later than `expires-on − 5 min`, which Entra
-  doesn't issue. We have no jitter (only Python has it).
+- **Refresh timing (from the plan; differs from the other SDKs).** A token is
+  due when its `:refresh-on` passes or once it is within 5 minutes of
+  `:expires-on`, whichever comes first. That is the plan's "when `refresh-on`
+  passes or within 5 min of `expires-on`" taken literally. The SDKs that
+  support `refresh-on` (.NET, Java, Python, JS and Go) use it *instead of* the
+  window. The two rules differ only when `refresh-on` is later than
+  `expires-on − 5 min`, which Entra doesn't issue. In that case we refresh
+  earlier than they would, which is safe. We have no jitter (only Python has
+  it).
 - **Single-flight with background refresh (.NET, Java, Go, JS).** A due but
   unexpired token is still returned, and the first caller after it becomes due
   starts one background request. Without an unexpired token, every caller waits
@@ -156,7 +158,5 @@ The decisions below compare the six Azure SDK cores, read from `main` on
 - Credentials needn't cache, because the policy's cache handles refresh and
   single-flight.
 - Open questions for review:
-  1. Should `refresh-on` replace the window, as other SDKs do, or combine with
-     it?
-  2. Should there be an HTTPS opt-out?
-  3. Should cancellation be passed into `get-token`?
+  1. Should there be an HTTPS opt-out?
+  2. Should cancellation be passed into `get-token`?
