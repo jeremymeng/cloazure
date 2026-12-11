@@ -14,7 +14,8 @@
                        :example/extension true)]
     (testing "Minimal requests and all wire body types"
       (is (true? (protocols/valid-request? minimal)))
-      (doseq [body [nil "{}" (byte-array 2) (ByteArrayInputStream. (byte-array 2))]]
+      (doseq [body [nil "{}" (byte-array 2) (ByteArrayInputStream. (byte-array 2))
+                    (fn [] (ByteArrayInputStream. (byte-array 2)))]]
         (is (true? (protocols/valid-request? (assoc request :body body))))))
     (testing "Model data and malformed wire fields are rejected"
       (doseq [invalid [nil '(:method :get :url "https://example.test") {}

@@ -61,8 +61,12 @@
                     (nil? body) (HttpRequest$BodyPublishers/noBody)
                     (string? body) (HttpRequest$BodyPublishers/ofString body)
                     (bytes? body) (HttpRequest$BodyPublishers/ofByteArray body)
-                    :else (HttpRequest$BodyPublishers/ofInputStream
-                           (reify Supplier (get [_] body))))
+                    :else (let [stream (if (fn? body) (body) body)]
+                            (when-not (instance? InputStream stream)
+                              (throw (failure anomaly/incorrect
+                                              "A request body function must return an InputStream" nil)))
+                            (HttpRequest$BodyPublishers/ofInputStream
+                             (reify Supplier (get [_] stream)))))
         builder (-> (HttpRequest/newBuilder (request-uri request))
                     (.method (.toUpperCase ^String (name method) Locale/ROOT) publisher))]
     (doseq [[header value] headers]
@@ -193,7 +197,8 @@
 
    Uses the JDK default proxy selector (including JVM proxy settings), with
    redirects disabled so pipeline policies retain control. Request bodies may
-   be nil, byte[], UTF-8 String or InputStream. Response bodies are always
+   be nil, byte[], UTF-8 String, InputStream, or a zero-arg function returning
+   an InputStream, called once per send. Response bodies are always
    streamed InputStreams: callers must close them, or read to EOF, to release
    cancellation listeners and timers. :try-timeout-ms covers the entire HTTP
    attempt through body consumption. Token cancellation aborts both pending

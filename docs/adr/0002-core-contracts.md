@@ -55,3 +55,12 @@ from the [descriptor-driven model maps](../descriptor-spec.md#10-request-and-res
 Later work can implement these contracts without pulling in Malli, Azure
 libraries, or core.async. The helper behavior is covered by local unit tests.
 Future contract changes require a coordinated contract PR under architecture §12.
+
+## Notes
+
+- 2026-12-11 (W1.3, user-approved, ADR 0005): additive wire-request extension.
+  `:body` may also be a zero-arg function returning a fresh `InputStream`.
+  `valid-request?` accepts it, and transports call it once per send, so the
+  retry and redirect policies can resend a streamed body by sending the same
+  request again. Existing body types are unchanged; a plain `InputStream` is
+  still sent at most once.

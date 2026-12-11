@@ -21,7 +21,9 @@
   (slurp body))
 ```
 
-Request bodies can be nil, byte arrays, UTF-8 strings or InputStreams.
+Request bodies can be nil, byte arrays, UTF-8 strings, InputStreams, or a
+zero-arg function returning an InputStream. The transport calls the function
+once per send, which lets the retry and redirect policies resend the body.
 Responses contain status, lower-case headers (multiple values joined with
 `, `), a streaming InputStream, and the original request. Non-2xx statuses
 are returned as data. The optional query map is percent-encoded and appended

@@ -89,7 +89,7 @@ Design: `cloazure-architecture.md` (cited as **A§n**). Descriptor contract: `cl
   - Exponential (default 3 retries, base 800 ms, max 60 s, jitter) and fixed modes.
   - Retries on 408/429/500/502/503/504 and connection errors.
   - Honors `retry-after`, `retry-after-ms` and `x-ms-retry-after-ms`.
-  - Bodies: InputStream request bodies are not replayable, so the policy fails fast with an `ex-info` unless the body is a byte[]/String.
+  - Bodies: InputStream request bodies are not replayable, so the policy fails fast with an `ex-info` unless the body is a byte[]/String. *(Superseded by accepted ADR 0005: a plain InputStream is sent once and not retried, and the last outcome is annotated; `(fn [] InputStream)` bodies are replayable.)*
   - Respects the overall `:timeout-ms` and cancellation.
   - Acceptance: table-driven tests with the stub transport and a fake clock (no real sleeps over 50 ms).
 - **W1.4**
