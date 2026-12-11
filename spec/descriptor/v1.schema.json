@@ -224,7 +224,7 @@
     "lro": {
       "type": "object", "additionalProperties": false, "required": ["final-state-via", "final-type", "result-path", "polling"],
       "properties": {
-        "final-state-via": {"enum": ["operation-location", "azure-async-operation", "location", "original-uri", "custom-link", "custom-operation-reference"]},
+        "final-state-via": {"enum": ["operation-location", "azure-async-operation", "location", "original-uri"]},
         "final-type": {"oneOf": [{"type": "null"}, {"$ref": "#/$defs/type-ref"}]},
         "result-path": {"oneOf": [{"type": "null"}, {"$ref": "#/$defs/wire-path"}]},
         "polling": {

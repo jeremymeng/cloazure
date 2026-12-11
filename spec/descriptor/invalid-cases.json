@@ -19,6 +19,8 @@
   {"name":"reject paging on basic operation","fixture":"kv-secrets-mini.json","path":["operations","get-secret","kind"],"value":"paging"},
   {"name":"require LRO metadata","fixture":"lro-operation-location.json","path":["operations","begin-job","lro"],"value":null},
   {"name":"reject unknown final state strategy","fixture":"lro-operation-location.json","path":["operations","begin-job","lro","final-state-via"],"value":"guess"},
+  {"name":"reject custom-link final state","fixture":"lro-operation-location.json","path":["operations","begin-job","lro","final-state-via"],"value":"custom-link"},
+  {"name":"reject custom-operation-reference final state","fixture":"lro-operation-location.json","path":["operations","begin-job","lro","final-state-via"],"value":"custom-operation-reference"},
   {"name":"reject negative poll interval","fixture":"lro-operation-location.json","path":["operations","begin-job","lro","polling","default-interval-ms"],"value":-1},
   {"name":"reject both paging mechanisms","fixture":"paging-continuation.json","path":["operations","list-items","paging","next-link-path"],"value":["nextLink"]},
   {"name":"require header continuation header","fixture":"paging-continuation.json","path":["operations","list-items","paging","continuation","response","header"],"remove":true},
