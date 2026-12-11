@@ -17,7 +17,7 @@ This is the contract between the TypeScript emitter and the Clojure runtime. Bot
   - If two properties of one model, or two params of one operation, map to the same `name`, emission fails with an error.
 - **Versioning.** `descriptor-version` is `1`. Before cloazure 0.1.0, v1 may change, but every change must update the schema, this doc and the fixtures in the same PR. After release, additive optional fields keep v1 and anything else bumps to 2.
 - **Unknown fields.** Runtimes must ignore unknown fields. The schema sets `additionalProperties: false` so the emitter can't drift silently.
-- **Presence.** Fields shown in this spec are required, except `docs`, string TypeRef `format`, and parameter `default`/`constant`. Other nullable fields are present as JSON null when unused. `default`/`constant` are absent when not declared; explicit null is a declared value, not an absence marker.
+- **Presence.** Fields shown in this spec are required, except `docs`, string TypeRef `format`, and parameter `default`/`constant`. Other nullable fields are present as JSON null when unused. An absent `default`/`constant` means none is declared; emitters omit the key and never write JSON null to mean "none". See 4 for the null rules.
 - **Validation boundary.** JSON Schema checks structure. Emitters/loaders must separately check map-key/name agreement, unique property/parameter names, references (including client hierarchy cycles), flattened inheritance, placeholders, and that `service.api-version` is in `api-versions`. A schema-valid file alone does not establish those semantics. See [ADR 0003](adr/0003-descriptor-v1.md) for WC.2 decisions proposed for H5 review.
 
 ## 2. Top level
@@ -83,7 +83,10 @@ This is the contract between the TypeScript emitter and the Clojure runtime. Bot
 - `in`: `path` | `query` | `header` | `endpoint` | `body-property`. `body-property` is used only for spread bodies; see 5.
 - `default` is a JSON value the runtime uses when the caller omits the param; for example, `api-version` uses `service.api-version`.
 - `constant`: the param always has this value, isn't settable, and is hidden from the request map. Content-Type/Accept headers are expressed this way.
-- `default` and `constant` are optional JSON values, including null. For example, `"default": null` supplies nil on omission, while an absent `default` supplies nothing. A parameter with `"constant": null` is still constant and hidden.
+- `default` and `constant` are optional. An absent key means none is declared; emitters omit the key rather than writing `null`.
+  - `"default": null` is a declared nil default. It is allowed only when the param `type` has `kind: "nullable"`; the schema rejects it otherwise.
+  - `constant` must be non-null; the schema rejects `"constant": null`. A param that is always null is not meaningful.
+  - The loader preserves the distinction when keywordizing: a missing `:default` key means no default, while `:default nil` means a declared nil default. The client checks `(find param :default)`, not `(get param :default)`. This matches the Clojure/Malli convention: an optional (missing) key differs from a present key whose value is `[:maybe T]` nil.
 - `client-param`: true when the value is bound on the client (see 3). Callers may still override it per call.
 - `style` applies to arrays only:
   - `{"collection": "csv" | "ssv" | "tsv" | "pipes" | "multi"}`.
@@ -182,7 +185,7 @@ A TypeRef is a JSON object with a `kind`:
 | `dict` | `values`: TypeRef | map, **string keys, not converted** |
 | `ref` | `name`: key in `types` | per referenced Type |
 | `union` | `variants`: [TypeRef] | first variant that decodes; unions of string literals are an `enum` instead |
-| `constant` | `value`: string, number, boolean or null | the literal |
+| `constant` | `value`: string, number or boolean (never null; use `nullable` around a constant for "literal or null") | the literal |
 | `nullable` | `type`: TypeRef | value or nil |
 | `unknown` | | decoded JSON, **string keys, not converted** |
 

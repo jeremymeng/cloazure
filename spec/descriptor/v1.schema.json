@@ -86,8 +86,8 @@
         "required": {"type": "boolean"},
         "type": {"$ref": "#/$defs/type-ref"},
         "docs": {"type": "string"},
-        "default": {},
-        "constant": {},
+        "default": {"description": "Absent means no default. JSON null is a declared nil default and requires a nullable type."},
+        "constant": {"description": "Absent means not constant. A constant is always a non-null value.", "not": {"type": "null"}},
         "client-param": {"type": "boolean"},
         "style": {
           "oneOf": [
@@ -107,6 +107,10 @@
         {
           "if": {"properties": {"style": {"type": "object", "required": ["allow-reserved"], "properties": {"allow-reserved": {}}}}},
           "then": {"properties": {"in": {"const": "path"}}}
+        },
+        {
+          "if": {"required": ["default"], "properties": {"default": {"type": "null"}}},
+          "then": {"properties": {"type": {"required": ["kind"], "properties": {"kind": {"const": "nullable"}}}}}
         }
       ]
     },
@@ -270,7 +274,7 @@
         },
         {
           "type": "object", "additionalProperties": false, "required": ["kind", "value"],
-          "properties": {"kind": {"const": "constant"}, "value": {"type": ["string", "number", "boolean", "null"]}}
+          "properties": {"kind": {"const": "constant"}, "value": {"type": ["string", "number", "boolean"]}}
         },
         {
           "type": "object", "additionalProperties": false, "required": ["kind", "type"],
