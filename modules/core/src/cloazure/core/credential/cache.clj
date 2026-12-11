@@ -3,9 +3,8 @@
 
    A cache is itself a TokenCredential. Tokens are kept per
    {:scopes :tenant-id :claims} request. A cached token is returned until it
-   is due for refresh: when its :refresh-on passes or once it is within
-   :refresh-window-ms (5 minutes) of its :expires-on, whichever comes first.
-   A due token that
+   is due for refresh: when its :refresh-on passes or, without :refresh-on,
+   within :refresh-window-ms (5 minutes) of its :expires-on. A due token that
    hasn't expired is still returned while one background request refreshes
    it. A failed background refresh keeps the cached token, and no other
    background refresh starts until :retry-delay-ms (30 seconds) after the
@@ -75,11 +74,10 @@
   (boolean (and token (< (long now) (ms (:expires-on token))))))
 
 (defn- due? [{:keys [token]} now refresh-window-ms]
-  (let [window-start (- (ms (:expires-on token)) (long refresh-window-ms))]
-    (>= (long now)
-        (if-let [refresh-on (:refresh-on token)]
-          (min (ms refresh-on) window-start)
-          window-start))))
+  (>= (long now)
+      (if-let [refresh-on (:refresh-on token)]
+        (ms refresh-on)
+        (- (ms (:expires-on token)) (long refresh-window-ms)))))
 
 (defn- plan
   "Decides what a get-token call does with entry at now. Returns
@@ -167,8 +165,8 @@
 (defn token-cache
   "Wraps credential in a new cache, itself a TokenCredential. Options
    (defaults in `defaults`):
-     :refresh-window-ms refresh a token this long before its :expires-on, or
-                        at its :refresh-on if that is earlier
+     :refresh-window-ms refresh a token without :refresh-on this long before
+                        its :expires-on
      :retry-delay-ms    after a background refresh attempt, wait this long
                         before starting another
      :now-ms            (fn [] epoch-ms), for tests

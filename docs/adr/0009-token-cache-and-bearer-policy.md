@@ -1,6 +1,6 @@
 # ADR 0009: Token cache and bearer-token policy
 
-- Status: proposed (for the user's review)
+- Status: accepted (see "Review outcome")
 - Date: 2026-12-11
 - Sources: [W2.1](https://github.com/jeremymeng/cloazure/issues/20),
   [architecture §4.3, §4.5 and §5](../architecture.md),
@@ -64,15 +64,16 @@ The decisions below compare the six Azure SDK cores, read from `main` on
   passing a cache lets clients share one. `claims-challenge` is public so
   service policies can reuse it. No contract changes: `TokenCredential` and the
   wire maps are unchanged.
-- **Refresh timing (from the plan; differs from the other SDKs).** A token is
-  due when its `:refresh-on` passes or once it is within 5 minutes of
-  `:expires-on`, whichever comes first. That is the plan's "when `refresh-on`
-  passes or within 5 min of `expires-on`" taken literally. The SDKs that
-  support `refresh-on` (.NET, Java, Python, JS and Go) use it *instead of* the
-  window. The two rules differ only when `refresh-on` is later than
-  `expires-on − 5 min`, which Entra doesn't issue. In that case we refresh
-  earlier than they would, which is safe. We have no jitter (only Python has
-  it).
+- **Refresh timing (decided in review, as in .NET, Java, Python, JS and Go).**
+  A token with `:refresh-on` is due when `:refresh-on` passes, and the
+  5-minute window doesn't apply. A token without `:refresh-on` is due
+  5 minutes before `:expires-on`. Every SDK that supports `refresh-on` uses it
+  *instead of* the window: .NET (N:505-510), Java (JC:85, 115-118), Python
+  (P:60-70), JS (JT:40-44) and Go (G:55-61). This supersedes the wording in
+  #20 ("when `refresh-on` passes or within 5 min of `expires-on`"), which
+  could be read as "whichever comes first". The two readings differ only when
+  `refresh-on` is later than `expires-on − 5 min`, which Entra doesn't issue.
+  We have no jitter (only Python has it).
 - **Single-flight with background refresh (.NET, Java, Go, JS).** A due but
   unexpired token is still returned, and the first caller after it becomes due
   starts one background request. Without an unexpired token, every caller waits
@@ -93,8 +94,8 @@ The decisions below compare the six Azure SDK cores, read from `main` on
   whenever a token is stored.
 - **HTTPS only, no opt-out (.NET, Java, JS).** A non-`https` URL fails with an
   `incorrect` anomaly before any token is requested. Python, Go and Rust allow
-  opting out for local emulators. *Open question:* add one later if a v0 local
-  target needs it.
+  opting out for local emulators. Accepted in review: no opt-out for now;
+  revisit if a v0 local target needs one.
 - **CAE claims challenge (.NET, Java, JS, Go, Python).** A challenge is a 401
   whose `www-authenticate` has a `Bearer` challenge with
   `error="insufficient_claims"` and a `claims` param. It is parsed with W1.5's
@@ -126,7 +127,7 @@ The decisions below compare the six Azure SDK cores, read from `main` on
   (removed if present), with no HTTPS check, and its 401 challenges are
   returned unchanged. Without a cancel token (the policy used outside
   `build-pipeline`), each request is treated as the first.
-- **Cancellation (ADR 0004; needs review).** Before asking for a token, the
+- **Cancellation (ADR 0004).** Before asking for a token, the
   policy calls `throw-if-cancelled!`. While waiting, it registers `on-cancel`
   and fails its own future with the token's reason: `interrupted`, or
   `unavailable` for `:timeout-ms`. It unregisters when the token arrives, and
@@ -134,9 +135,10 @@ The decisions below compare the six Azure SDK cores, read from `main` on
   running, because other calls or the cache may still use it. The
   `TokenCredential` contract has no cancel field (ADR 0002), so the
   credential's own work isn't aborted. Java and Python don't pass cancellation
-  either; .NET, JS, Go and Rust do. *Open question:* add an optional `:cancel`
-  to the get-token request. That would be a contract change, and the cache
-  could only forward it when a request has a single waiter.
+  either; .NET, JS, Go and Rust do. Accepted in review: cancelling a call
+  doesn't abort the shared request. Passing an optional `:cancel` to get-token
+  would be a contract change, and the cache could only forward it when a
+  request has a single waiter.
 - **Secrets (ADR 0006).** Neither namespace logs. Error messages and ex-data
   never include a token; for example, a malformed credential result is a
   `fault` that describes the expected shape only. The logging policy already
@@ -157,6 +159,13 @@ The decisions below compare the six Azure SDK cores, read from `main` on
 - W3.5 builds the `:auth` slot entry with `bearer-token-policy`.
 - Credentials needn't cache, because the policy's cache handles refresh and
   single-flight.
-- Open questions for review:
-  1. Should there be an HTTPS opt-out?
-  2. Should cancellation be passed into `get-token`?
+## Review outcome
+
+Reviewed by @jeremymeng on 2026-12-11 (PR #59):
+
+1. **Refresh timing:** follow the other SDKs. `refresh-on` replaces the
+   5-minute window; without it, refresh 5 minutes before `expires-on`. This
+   supersedes the "whichever comes first" reading of #20's wording.
+2. **HTTPS:** no opt-out. Accepted.
+3. **Cancellation:** cancelling a call stops its wait but doesn't abort the
+   shared token request; no `TokenCredential` contract change. Accepted.
