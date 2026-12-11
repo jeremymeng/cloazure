@@ -111,7 +111,7 @@ Assembled order (a slot is skipped while its policy doesn't exist yet):
 4. `retry` (W1.3; exponential/fixed, `retry-after` / `retry-after-ms` / `x-ms-retry-after-ms` capped at `:max-delay-ms`, replays byte[]/String/function bodies; a plain InputStream body isn't retried and the last outcome carries `:cloazure/retry-skipped :non-replayable-body`; ADR 0005)
 5. `redirect` (opt-in)
 6. *per-retry user policies* (`:per-retry`)
-7. `auth` (W2.1; bearer token, CAE/claims challenge; App Configuration HMAC, key and SAS credentials post-v0)
+7. `auth` (W2.1; bearer token over HTTPS only, CAE claims challenge answered once, no token for a different origin after a redirect; ADR 0009. App Configuration HMAC, key and SAS credentials post-v0)
 8. `tracing` (W6.2, optional `otel` module; one span per HTTP attempt)
 9. `logging` (W1.4; one record per attempt at debug; header/query values outside the Azure allow-lists become `REDACTED`; bodies are never read; ADR 0006)
 10. *before-transport user policies* (`:before-transport`)
@@ -182,9 +182,9 @@ The protocol lives in **core** (`cloazure.core.credential`), as in azure-core, s
 - **Deferred (post-v0):** `client-secret`, `env`, `client-certificate`, `interactive`/`device-code`. v0 has no MSAL4J dependency.
   - Adding `client-secret` later is cheap: `workload-identity` already implements the Entra `client_credentials` token-endpoint call with a `client_assertion`, so `client-secret` just swaps in `client_secret`.
   - Until then, the `identity-java` bridge covers these credentials via Java `azure-identity`.
-- **Token cache** in core, with proactive refresh (refresh-on / 5-minute window) and single-flight to avoid a thundering herd.
+- **Token cache** in core (`cloazure.core.credential.cache`), keyed by scopes, tenant and claims. It refreshes proactively at `refresh-on`, or 5 minutes before expiry without one, in the background while the token is still valid. It is single-flight, to avoid a thundering herd (ADR 0009).
 - `identity-java` lets you use any `com.azure.core.credential.TokenCredential` (for example Java's full `DefaultAzureCredential`) as a cloazure credential.
-- `bearer-token-policy` lives in core.
+- `bearer-token-policy` lives in core (`cloazure.core.policies.bearer-token`).
 
 ## 6. Service descriptor (the heart of the design)
 
