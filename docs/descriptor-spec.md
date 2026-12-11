@@ -64,7 +64,7 @@ This is the contract between the TypeScript emitter and the Clojure runtime. Bot
 ```
 - `endpoint.template` uses wire names as placeholders. `endpoint.params` have `"in": "endpoint"`.
 - `params` are client-level parameters bound once at client construction, such as `api-version` and ARM `subscription-id`. Operations reference them by `name` and do not repeat them.
-- An operation's client-parameter reference is exactly `{"name":"api-version","client-param":true}`. Resolve its full Param definition in the owning client's `params`, then its ancestors' `params`. All other operation parameters use the complete Param shape below.
+- An operation's client-parameter reference is exactly `{"name":"api-version","client-param":true}`. Resolve its full Param definition in the owning client's `params`, then its ancestors' `params`, nearest first (own client, parent, grandparent, …); the first client declaring that `name` wins. A sub-client may therefore shadow an ancestor's client param of the same `name`. This is valid, but the emitter must emit a warning (not an error) naming both clients. All other operation parameters use the complete Param shape below.
 - Sub-clients (TCGC operation groups) have `parent` set to the parent client name. `operations` lists the client's own ops only.
 
 ## 4. Param

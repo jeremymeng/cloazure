@@ -18,7 +18,8 @@ The Node checks use Ajv's 2020-12 implementation. The JVM checks use networknt
 and parse every EDN companion with explicit tagged-literal readers. Both run
 all seven valid descriptors and the same invalid mutations in
 `invalid-cases.json`; the Node checks also check canonical fixture formatting,
-construct coverage and reference consistency. The JVM checks verify every
+construct coverage and reference consistency, including nearest-first
+client-param resolution when a sub-client shadows an ancestor's param. The JVM checks verify every
 operation has an example, JSON bodies parse and wire requests satisfy WC.1.
 They also check base64url goldens against the JDK encoder/decoder: requests
 emit unpadded values, responses cover padded and unpadded input, and standard

@@ -39,14 +39,7 @@ for (const [file, descriptor] of fixtures) {
       assert.ok(owner?.operations.includes(name));
       uniqueNames(op.params);
       for (const p of op.params.filter((p) => p["client-param"] && !p.type)) {
-        let client = owner;
-        const seen = new Set();
-        while (client && !client.params.some((candidate) => candidate.name === p.name)) {
-          assert.ok(!seen.has(client.name), "client parent cycle");
-          seen.add(client.name);
-          client = descriptor.clients[client.parent];
-        }
-        assert.ok(client, `unresolved client parameter ${p.name}`);
+        assert.ok(resolveClientParam(descriptor, owner, p.name), `unresolved client parameter ${p.name}`);
       }
       if (op.paging?.["next-link-op"]) assert.ok(descriptor.operations[op.paging["next-link-op"]]);
       if (op.paging?.continuation) {
@@ -87,6 +80,29 @@ for (const { name, fixture, path, value, remove } of read("invalid-cases.json"))
     assert.equal(validate(descriptor), false, "invalid mutation unexpectedly passed");
   });
 }
+
+// Descriptor spec §3: nearest client first, then ancestors; the first declaration wins.
+function resolveClientParam(descriptor, owner, name) {
+  const seen = new Set();
+  for (let client = owner; client; client = descriptor.clients[client.parent]) {
+    assert.ok(!seen.has(client.name), "client parent cycle");
+    seen.add(client.name);
+    const param = client.params.find((candidate) => candidate.name === name);
+    if (param) return param;
+  }
+  return undefined;
+}
+
+test("a sub-client client param shadows its ancestor's", () => {
+  const descriptor = structuredClone(fixtures.get("kv-secrets-mini.json"));
+  const parent = descriptor.clients["secret-client"];
+  const child = descriptor.clients["deleted-secrets"];
+  const shadow = { ...parent.params.find((p) => p.name === "api-version"), default: "7.4" };
+  child.params.push(shadow);
+  assert.ok(validate(descriptor), JSON.stringify(validate.errors, null, 2));
+  assert.equal(resolveClientParam(descriptor, child, "api-version"), shadow);
+  assert.equal(resolveClientParam(descriptor, parent, "api-version").default, "7.5");
+});
 
 function* walk(node) {
   if (node !== null && typeof node === "object") {
