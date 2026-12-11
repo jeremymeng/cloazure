@@ -1,11 +1,13 @@
 (ns cloazure.core.pipeline
   "Ordered asynchronous middleware and named pipeline editing helpers."
   (:require [cloazure.core.anomaly :as anomaly]
+            #?(:clj [cloazure.core.cancel :as cancel])
             #?(:clj [cloazure.core.future :as future])
             #?(:clj [cloazure.core.protocols :as protocols]))
   #?(:clj (:import (clojure.lang ExceptionInfo)
+                   (java.io InputStream)
                    (java.util.concurrent CancellationException CompletableFuture CompletionException
-                                         ExecutionException TimeoutException)
+                                         ExecutionException TimeUnit TimeoutException)
                    (java.util.function BiConsumer))))
 
 #?(:clj (set! *warn-on-reflection* true))
@@ -125,13 +127,33 @@
                      :cognitect.anomalies/message message}
                     error))))
 
+     (defn- check-context [ctx]
+       (when-not (or (nil? (:cancel ctx)) (cancel/token? (:cancel ctx)))
+         (throw (incorrect ":cloazure/ctx :cancel must be a cloazure.core.cancel token")))
+       (when-not (or (nil? (:timeout-ms ctx)) (pos-int? (:timeout-ms ctx)))
+         (throw (incorrect ":cloazure/ctx :timeout-ms must be a positive integer"))))
+
+     (defn- timeout-reason [ms]
+       (let [message (str "Operation timed out after " ms " ms")]
+         (ex-info message {:cognitect.anomalies/category anomaly/unavailable
+                           :cognitect.anomalies/message message})))
+
+     (defn- close-body [response]
+       (when (instance? InputStream (:body response))
+         (.close ^InputStream (:body response))))
+
      (defn build-pipeline
        "Compiles a vector of entries around an HttpClient or async send function.
    The first entry is outermost. :position is used by assemble, not here: the
    vector is never re-sorted.
    Returns a send function producing CompletableFuture<wire-response>.
-   Cancelling it cancels the future returned by the outermost policy. Policies
-   that compose futures must propagate cancellation to their downstream work."
+
+   Each call gets a new cancel token at [:cloazure/ctx :cancel], replacing any
+   caller token in the request. It is cancelled when the caller's token is
+   cancelled or the returned future is cancelled (reason :interrupted), or
+   when the overall :timeout-ms elapses (reason :unavailable). The returned
+   future then fails with that reason at once; policies and the transport see
+   the token and abort their own work (see cloazure.core.protocols)."
        [entries transport]
        (check-entries entries)
        (let [send-fn (cond
@@ -148,21 +170,41 @@
            (if-not (protocols/valid-request? request)
              (future/failed (incorrect "Invalid wire request"))
              (try
-               (let [source (composed request)
-                     result (CompletableFuture.)]
-                 (when-not (instance? CompletableFuture source)
-                   (throw (incorrect "A send function must return CompletableFuture")))
-                 (.whenComplete ^CompletableFuture source
-                                (reify BiConsumer
-                                  (accept [_ response error]
-                                    (if error
-                                      (.completeExceptionally result (request-error error))
-                                      (.complete result response)))))
+               (let [{caller :cancel timeout-ms :timeout-ms :as ctx} (:cloazure/ctx request)
+                     _ (check-context ctx)
+                     token (cancel/token)
+                     result (CompletableFuture.)
+                     timer (CompletableFuture.)
+                     unregister (cancel/on-cancel token #(.completeExceptionally result %))
+                     unlink (cancel/on-cancel caller #(cancel/cancel! token %))]
                  (.whenComplete result
                                 (reify BiConsumer
                                   (accept [_ _ _]
                                     (when (.isCancelled result)
-                                      (.cancel ^CompletableFuture source true)))))
+                                      (cancel/cancel! token))
+                                    (unregister)
+                                    (unlink)
+                                    (.complete timer nil))))
+                 (when timeout-ms
+                   (.whenComplete (.orTimeout timer timeout-ms TimeUnit/MILLISECONDS)
+                                  (reify BiConsumer
+                                    (accept [_ _ error]
+                                      (when (instance? TimeoutException error)
+                                        (cancel/cancel! token (timeout-reason timeout-ms)))))))
+                 (when-not (cancel/cancelled? token)
+                   (try
+                     (let [source (composed (assoc-in request [:cloazure/ctx :cancel] token))]
+                       (when-not (instance? CompletableFuture source)
+                         (throw (incorrect "A send function must return CompletableFuture")))
+                       (.whenComplete ^CompletableFuture source
+                                      (reify BiConsumer
+                                        (accept [_ response error]
+                                          (if error
+                                            (.completeExceptionally result (request-error error))
+                                            (when-not (.complete result response)
+                                              (close-body response)))))))
+                     (catch Exception error
+                       (.completeExceptionally result (request-error error)))))
                  result)
                (catch Exception error
                  (future/failed (request-error error))))))))))

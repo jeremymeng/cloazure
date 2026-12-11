@@ -78,7 +78,7 @@ Design: `cloazure-architecture.md` (cited as **A§n**). Descriptor contract: `cl
 
 - **W1.1**
   - `sendAsync`; bodies as byte[]/String/InputStream in, InputStream out.
-  - Connect/read timeouts, `:try-timeout-ms`, cancellation via `CompletableFuture.cancel`, HTTP/1.1+2, proxy via JDK settings, lower-cased header names.
+  - Connect/read timeouts, `:try-timeout-ms`, cancellation through the `[:cloazure/ctx :cancel]` token (abort the HTTP request when it's cancelled; A§4.5, ADR 0004), HTTP/1.1+2, proxy via JDK settings, lower-cased header names.
   - Acceptance: tests against a local `com.sun.net.httpserver` server cover streaming a 50 MB body without buffering, a timeout producing `:cognitect.anomalies/unavailable`, and cancellation producing `interrupted`.
 - **W1.2**
   - `build-pipeline` (vector of entries → `send-fn`), with insert/remove/replace helpers by `:name`.

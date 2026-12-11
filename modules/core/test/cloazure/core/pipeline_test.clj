@@ -1,6 +1,7 @@
 (ns cloazure.core.pipeline-test
   (:refer-clojure :exclude [await])
-  (:require [cloazure.core.future :as future]
+  (:require [cloazure.core.cancel :as cancel]
+            [cloazure.core.future :as future]
             [cloazure.core.pipeline :as pipeline]
             [cloazure.core.policies.request-id :as request-id]
             [cloazure.core.policies.user-agent :as user-agent]
@@ -125,7 +126,7 @@
         send (pipeline/build-pipeline [(entry :request-id (request-id/request-id-policy))
                                        (entry :user-agent (user-agent/user-agent-policy "core" "0.1.0"))
                                        (entry :retry retry-policy)] stub)
-        context {:cancel :opaque-token :trace-ctx {:id 42}}]
+        context {:trace-ctx {:id 42}}]
     (await (send (assoc request :cloazure/ctx context)))
     (await (send (assoc request :headers {"x-ms-client-request-id" "caller-id"
                                           "user-agent" "my-app/1.0"})))
@@ -135,7 +136,10 @@
       (is (= generated (str (UUID/fromString generated))))
       (is (= generated (get-in second-attempt [:headers "x-ms-client-request-id"])))
       (is (= "caller-id" (get-in supplied [:headers "x-ms-client-request-id"])))
-      (is (= context (:cloazure/ctx second-attempt)))
+      (is (= context (dissoc (:cloazure/ctx second-attempt) :cancel)))
+      (is (cancel/token? (get-in second-attempt [:cloazure/ctx :cancel])))
+      (is (not= (get-in first-attempt [:cloazure/ctx :cancel])
+                (get-in supplied [:cloazure/ctx :cancel])))
       (is (re-matches #"azsdk-clj-core/0\.1\.0 \(Clojure [^;]+; JVM [^;]+; [^)]+\)" agent))
       (is (= (str "my-app/1.0 " agent) (get-in supplied [:headers "user-agent"])))))
   (testing "IDs differ across calls"
@@ -170,3 +174,79 @@
     (is (.isCancelled pending))
     (is (= :cognitect.anomalies/interrupted
            (:cognitect.anomalies/category (ex-data (observed-error #(await result))))))))
+
+(defn- category [^CompletableFuture result]
+  (:cognitect.anomalies/category (ex-data (observed-error #(await result)))))
+
+(deftest cancel-token-propagation
+  (testing "a transforming policy built with then does not break cancellation"
+    (let [pending (CompletableFuture.)
+          stub (transport/test-transport [pending])
+          transforming (fn [next]
+                         (fn [req]
+                           (future/then (next (assoc-in req [:headers "x-extra"] "1"))
+                                        #(assoc % :seen true))))
+          send (pipeline/build-pipeline [(entry :transform transforming)] stub)
+          ^CompletableFuture result (send request)]
+      (is (= 1 (count @stub)))
+      (is (.cancel result true))
+      (is (.isCancelled pending))
+      (is (cancel/cancelled? (get-in (first @stub) [:cloazure/ctx :cancel])))
+      (is (= :cognitect.anomalies/interrupted (category result)))))
+  (testing "cancelling the caller's token interrupts the call"
+    (let [pending (CompletableFuture.)
+          caller (cancel/token)
+          stub (transport/test-transport [pending])
+          result ((pipeline/build-pipeline [] stub) (assoc request :cloazure/ctx {:cancel caller}))]
+      (is (not (identical? caller (get-in (first @stub) [:cloazure/ctx :cancel]))))
+      (cancel/cancel! caller)
+      (is (.isCancelled pending))
+      (is (= :cognitect.anomalies/interrupted (category result)))))
+  (testing "an already-cancelled caller token sends nothing"
+    (let [caller (doto (cancel/token) cancel/cancel!)
+          stub (transport/test-transport [{:status 200}])]
+      (is (= :cognitect.anomalies/interrupted
+             (category ((pipeline/build-pipeline [] stub) (assoc request :cloazure/ctx {:cancel caller})))))
+      (is (empty? @stub))))
+  (testing ":timeout-ms cancels with unavailable and leaves the caller's token alone"
+    (let [pending (CompletableFuture.)
+          caller (cancel/token)
+          stub (transport/test-transport [pending])
+          result ((pipeline/build-pipeline [] stub)
+                  (assoc request :cloazure/ctx {:cancel caller :timeout-ms 50}))]
+      (is (= :cognitect.anomalies/unavailable (category result)))
+      (is (.isCancelled pending))
+      (is (not (cancel/cancelled? caller)))))
+  (testing "completed calls unregister from the caller's token"
+    (let [caller (cancel/token)
+          stub (transport/test-transport [{:status 200}])]
+      (await ((pipeline/build-pipeline [] stub)
+              (assoc request :cloazure/ctx {:cancel caller :timeout-ms 5000})))
+      (cancel/cancel! caller)
+      (is (not (cancel/cancelled? (get-in (first @stub) [:cloazure/ctx :cancel]))))))
+  (testing "a custom async policy aborts in-flight work through on-cancel"
+    (let [work (CompletableFuture.)
+          unregistered (atom nil)
+          fetching (fn [next]
+                     (fn [req]
+                       (let [token (get-in req [:cloazure/ctx :cancel])
+                             _ (cancel/throw-if-cancelled! token)
+                             unregister (cancel/on-cancel token #(.completeExceptionally work %))]
+                         (future/then (future/catch work
+                                                    (fn [error]
+                                                      (reset! unregistered (unregister))
+                                                      (future/failed error)))
+                                      (fn [_]
+                                        (unregister)
+                                        (next req))))))
+          stub (transport/test-transport [{:status 200}])
+          ^CompletableFuture result ((pipeline/build-pipeline [(entry :fetch fetching)] stub) request)]
+      (.cancel result true)
+      (is (= :cognitect.anomalies/interrupted
+             (:cognitect.anomalies/category (ex-data (observed-error #(future/deref-unwrapped work))))))
+      (is (false? @unregistered))
+      (is (empty? @stub))))
+  (doseq [ctx [{:cancel :opaque} {:timeout-ms 0} {:timeout-ms "10"}]]
+    (is (= :cognitect.anomalies/incorrect
+           (category ((pipeline/build-pipeline [] (transport/test-transport [{:status 200}]))
+                      (assoc request :cloazure/ctx ctx)))))))

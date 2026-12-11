@@ -1,6 +1,7 @@
 (ns cloazure.core.policies.redirect
   "Opt-in bounded HTTP redirects. See ADR 0004 for replay and credential rules."
   (:require [cloazure.core.anomaly :as anomaly]
+            [cloazure.core.cancel :as cancel]
             [clojure.string :as str])
   (:import (java.io InputStream)
            (java.net URI URISyntaxException)
@@ -12,6 +13,10 @@
 (defn- failure [category message]
   (ex-info message {:cognitect.anomalies/category category
                     :cognitect.anomalies/message message}))
+
+(defn- close-body [response]
+  (when (instance? InputStream (:body response))
+    (.close ^InputStream (:body response))))
 
 (defn- origin [^URI uri]
   [(str/lower-case (.getScheme uri))
@@ -57,46 +62,36 @@
    Include explicitly after retry and before auth; omitted means no redirects.
    Resolves relative Location, replaces the original query, closes discarded
    response streams, and strips credentials on origin changes. Rejects HTTPS
-   downgrades and non-replayable bodies. Cancelling its future aborts the active
-   downstream future. The fourth redirect response is returned unchanged."
+   downgrades and non-replayable bodies. Checks the [:cloazure/ctx :cancel]
+   token before each attempt, so it never follows a redirect after
+   cancellation. The fourth redirect response is returned unchanged."
   []
   (fn [next]
     (fn [request]
       (let [result (CompletableFuture.)
-            active (atom nil)]
-        (.whenComplete result
-                       (reify BiConsumer
-                         (accept [_ _ _]
-                           (when (.isCancelled result)
-                             (when-let [^CompletableFuture stage @active]
-                               (.cancel stage true))))))
+            token (get-in request [:cloazure/ctx :cancel])]
         (letfn [(send-next [current hops]
-                  (when-not (.isDone result)
-                    (try
-                      (let [^CompletableFuture stage (next current)]
-                        (reset! active stage)
-                        (if (.isCancelled result)
-                          (.cancel stage true)
-                          (.whenComplete
-                           stage
-                           (reify BiConsumer
-                             (accept [_ response error]
-                               (if error
-                                 (.completeExceptionally result error)
-                                 (try
-                                   (let [location (get-in response [:headers "location"])]
-                                     (if (and (< hops 3) (#{301 302 303 307 308} (:status response))
-                                              (not (str/blank? location)))
-                                       (let [redirected (try
-                                                          (redirected-request current response location)
-                                                          (finally
-                                                            (when (instance? InputStream (:body response))
-                                                              (.close ^InputStream (:body response)))))]
-                                         (send-next redirected (inc hops)))
-                                       (.complete result response)))
-                                   (catch Exception cause
-                                     (.completeExceptionally result cause)))))))))
-                      (catch Exception error
-                        (.completeExceptionally result error)))))]
+                  (try
+                    (cancel/throw-if-cancelled! token)
+                    (.whenComplete
+                     ^CompletableFuture (next current)
+                     (reify BiConsumer
+                       (accept [_ response error]
+                         (if error
+                           (.completeExceptionally result error)
+                           (try
+                             (let [location (get-in response [:headers "location"])]
+                               (if (and (< hops 3) (#{301 302 303 307 308} (:status response))
+                                        (not (str/blank? location)))
+                                 (let [redirected (try
+                                                    (redirected-request current response location)
+                                                    (finally (close-body response)))]
+                                   (send-next redirected (inc hops)))
+                                 (when-not (.complete result response)
+                                   (close-body response))))
+                             (catch Exception cause
+                               (.completeExceptionally result cause)))))))
+                    (catch Exception error
+                      (.completeExceptionally result error))))]
           (send-next request 0))
         result))))

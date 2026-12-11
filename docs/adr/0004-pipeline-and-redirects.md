@@ -1,7 +1,7 @@
 # ADR 0004: Pipeline assembly and redirect behavior
 
-- Status: proposed (user review); the pipeline assembly and ordering section
-  was decided by the user on 2026-12-11
+- Status: proposed (user review); the pipeline assembly and ordering and the
+  cancellation-token sections were decided by the user on 2026-12-11
 - Date: 2026-12-11
 - Sources: [W1.2](https://github.com/jeremymeng/cloazure/issues/15),
   [architecture sections 4.1-4.5](../architecture.md),
@@ -61,6 +61,51 @@ so a sort isn't needed. A sort would also be harder to reason about and could
 fail on cycles. After assembly, users edit the vector directly with plain data
 functions.
 
+## Cancellation through a context token (decided by the user)
+
+- The earlier draft cancelled by calling `.cancel` on the future the pipeline
+  returned and forwarding that to the outer policy's future. JDK
+  `CompletableFuture` doesn't propagate cancellation back to the futures it
+  was derived from. So a custom policy like
+  `(fn [next] (fn [req] (f/then (next req) g)))` broke the chain, and the HTTP
+  request kept running.
+- Cancellation now travels in the request, like .NET's `CancellationToken`,
+  JS's `abortSignal` and Go's `context.Context`. The new namespace
+  `cloazure.core.cancel` provides `token`, `cancel!`, `cancelled?`, `on-cancel`
+  (returns an unregister function) and `throw-if-cancelled!`, plus a `token?`
+  predicate. A token is backed by a JDK future that completes once, with a
+  reason, when the token is cancelled. The reason is an `ex-info` with an
+  anomaly category.
+- `build-pipeline` creates one token per call at `[:cloazure/ctx :cancel]`.
+  It's cancelled when: the caller passes their own token in `:cloazure/ctx`
+  and cancels it; the future the pipeline returned is cancelled; or the
+  overall `:timeout-ms` runs out. A cancel uses the `interrupted` category and
+  a timeout uses `unavailable`, matching ADR 0002. The returned future fails at
+  once with that reason, and a response that arrives later has its stream
+  closed.
+- Built-in pieces watch the token. In W1.2: the pipeline; the redirect policy,
+  which checks the token before each attempt and never follows a redirect
+  after cancellation; and the test transport, which sends nothing for an
+  already-cancelled token and aborts a pending scripted response. Requirements
+  for later items: the JDK transport aborts the HTTP request (W1.1), retry
+  stops sleeping and doesn't retry (W1.3), and the bearer-token policy stops a
+  token fetch (W2.1).
+- Contract for custom async policies:
+  1. Pass the request to `next` with its `:cloazure/ctx` intact. Change the
+     request with `assoc`/`update`; don't replace it with a new map.
+  2. Don't rely on cancelling the future `next` returns; the token carries
+     cancellation.
+  3. Before starting your own async work (sleeping, I/O, fetching a token),
+     call `throw-if-cancelled!` or register `on-cancel`. For work already in
+     flight, respond to cancellation via `on-cancel` (or equivalent) by
+     failing your future with the `interrupted` category, and unregister when
+     done.
+  4. A policy that only transforms the request or response needs no
+     cancellation code.
+- This extends the accepted WC.1 contracts (ADR 0002) additively. The wire
+  shape already reserved `:cancel` in `:cloazure/ctx`, and the `future`
+  helpers are unchanged.
+
 ## Other decisions proposed for review
 
 - `build-pipeline` takes the ordered entry vector and an `HttpClient` or async
@@ -89,13 +134,13 @@ functions.
   This is stricter than the plan's cross-host authorization minimum.
   Downstream auth policies remain responsible for deciding whether to
   authenticate the new target; this policy does not supply an auth allow-list.
-- The pipeline forwards cancellation to the outer policy's future; redirect
-  forwards it to the currently active attempt. These boundaries use JDK
-  completion callbacks because WC.1's composition helpers intentionally do not
-  propagate cancellation. Async user policies must
-  propagate cancellation through their own composed stages. Context stays
-  unchanged. `:cancel` is opaque because WC.1 specifies no cancel-token API;
-  a coordinated future contract must define that API before token integration.
+- Token details proposed for review: `build-pipeline` replaces any caller
+  token with the per-call token, linked to the caller's token, and unlinks it
+  when the call completes. A `:cancel` that isn't a token, or a `:timeout-ms`
+  that isn't a positive integer, makes the call fail with `incorrect`.
+  `on-cancel` runs callbacks in registration order on the cancelling thread,
+  or at once if the token is already cancelled, and ignores exceptions they
+  throw. `cancel!` requires an `ex-info` reason with an anomaly category.
   Per-attempt timeout belongs to W1.1 and overall retry deadlines to W1.3.
 - The test transport derefs to recorded requests and consumes finite scripted
   response maps, exceptions, futures, or request functions atomically. Exhaustion
@@ -103,7 +148,8 @@ functions.
 
 ## Consequences
 
-No dependency or WC.1 contract change is needed. W1.2 has no Azure-facing
+No dependency is needed. The cancel token adds to the WC.1 contracts without
+changing them, and it adds `cloazure.core.cancel` to the core module. W1.2 has no Azure-facing
 transport, so its acceptance uses order, retry-placement, telemetry, redirect,
 and scripted-transport unit tests rather than live Azure calls. These proposed
 choices need review before dependent work assumes them.

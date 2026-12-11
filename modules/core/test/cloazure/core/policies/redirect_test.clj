@@ -56,7 +56,8 @@
       (is (= expected-url (:url followed)))
       (is (= {} (:query followed)))
       (is (= followed (:request response)))
-      (is (= (:cloazure/ctx request) (:cloazure/ctx followed)))
+      (is (= (:cloazure/ctx initial) (:cloazure/ctx followed)))
+      (is (= {:id 1} (get-in followed [:cloazure/ctx :trace-ctx])))
       (is (= (get-in initial [:headers "x-ms-client-request-id"])
              (get-in followed [:headers "x-ms-client-request-id"])))
       (is (= "application/json" (get-in followed [:headers "accept"])))
@@ -139,6 +140,16 @@
       (is (.isCancelled pending))
       (is (not (.complete pending {:status 302 :headers {"location" "/next"}})))
       (is (= 1 (count @stub)))))
+  (testing "a redirect arriving after cancellation is not followed"
+    (let [pending (CompletableFuture.)
+          calls (atom 0)
+          closed? (atom false)
+          body (proxy [ByteArrayInputStream] [(byte-array 0)] (close [] (reset! closed? true)))
+          ^CompletableFuture result ((send-fn (fn [_] (swap! calls inc) pending)) request)]
+      (.cancel result true)
+      (.complete pending {:status 302 :headers {"location" "/next"} :body body})
+      (is (= 1 @calls))
+      (is @closed?)))
   (let [error (ex-info "offline" {:cognitect.anomalies/category :cognitect.anomalies/unavailable})
         stub (transport/test-transport [{:status 302 :headers {"location" "/next"}} error])]
     (is (identical? error (observed-error ((send-fn stub) request))))))
