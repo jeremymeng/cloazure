@@ -29,8 +29,8 @@ The parameter `default`/`constant` null rules (descriptor spec §4) are
 enforced by the schema itself, so both validators check them through the shared
 invalid mutations.
 These are standalone test manifests; their dependencies are not published or
-included in runtime modules. They do not run as part of the root test alias or
-the current CI workflow.
+included in runtime modules. They do not run as part of the root test alias.
+Root CI runs Ajv on Node 22 and networknt on JDK 11, 17 and 21.
 
 The `*.examples.edn` files are golden inputs/outputs for future codec and client
 tests, **not an implementation of those components**. See descriptor spec
@@ -41,4 +41,4 @@ API compatibility.
 
 Contract clarifications, including why the custom LRO final-state values are
 excluded from v1, are recorded
-in [ADR 0003](../../docs/adr/0003-descriptor-v1.md), proposed for H5 review.
+in the accepted [ADR 0003](../../docs/adr/0003-descriptor-v1.md).

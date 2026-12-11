@@ -102,19 +102,22 @@ Response header names are lower-case strings. Multi-valued headers are joined wi
 ### 4.3 Pipeline
 A **policy** is middleware, `(fn [next] (fn [req] -> CompletableFuture<resp>))`. This is the same idea as Ring middleware, but async. The pipeline is plain data, a vector of `{:name kw :position pos :policy f}`, so users can `assoc`, remove, or reorder steps.
 
-Default order (matches the other Azure SDKs):
-1. `request-id` (x-ms-client-request-id)
-2. `user-agent` / telemetry (`azsdk-clj-<pkg>/<ver> (Clojure x; JVM y; OS)`)
-3. *per-call user policies*
-4. `retry` (exponential/fixed, `Retry-After` / `x-ms-retry-after-ms`, rewinds the body or fails if the body is not replayable)
-5. `redirect` (opt-in)
-6. *per-retry user policies*
-7. `auth` (bearer token, CAE/claims challenge; App Configuration HMAC, key and SAS credentials post-v0)
-8. `tracing` (OTel span per HTTP attempt; no-op without the otel module)
-9. `logging` (redacts headers/query params by allow-list)
-10. transport
+`:position` is `:per-call`, `:per-retry` or `:before-transport` (like .NET's `HttpPipelinePosition`). At client creation, `cloazure.core.pipeline/assemble` places each user policy from the client options in the slot its `:position` names. Within a slot, policies keep the order they were passed in. SDK policies have fixed places. The assembled vector's order is its run order. After that, `insert-before`, `insert-after`, `remove-policy` and `replace-policy` edit the vector directly, and `:position` no longer moves anything. There are no phases and no topological sort (ADR 0004).
 
-Helpers: `cloazure.core.future/{then, catch, all, delay}` keep policy code readable without core.async.
+Assembled order (a slot is skipped while its policy doesn't exist yet):
+1. `user-agent` / telemetry (`azsdk-clj-<pkg>/<ver> (Clojure x; JVM y; OS)`)
+2. `request-id` (x-ms-client-request-id)
+3. *per-call user policies* (`:per-call`)
+4. `retry` (W1.3; exponential/fixed, `Retry-After` / `x-ms-retry-after-ms`, rewinds the body or fails if the body is not replayable)
+5. `redirect` (opt-in)
+6. *per-retry user policies* (`:per-retry`)
+7. `auth` (W2.1; bearer token, CAE/claims challenge; App Configuration HMAC, key and SAS credentials post-v0)
+8. `tracing` (W6.2, optional `otel` module; one span per HTTP attempt)
+9. `logging` (W1.4; redacts headers/query params by allow-list)
+10. *before-transport user policies* (`:before-transport`)
+11. transport
+
+Helpers: `cloazure.core.future/{then, catch, all, delay}` keep policy code readable without core.async. Custom async policies follow the cancellation contract in §4.5.
 
 ### 4.4 Errors
 - Non-success responses **throw `ex-info`** (the mainstream Clojure convention, as in clj-http, hato and next.jdbc). The `ex-data` uses the standard **Cognitect anomaly vocabulary** plus Azure details:
@@ -127,9 +130,19 @@ Helpers: `cloazure.core.future/{then, catch, all, delay}` keep policy code reada
 
 ### 4.5 Context, cancellation, timeouts
 Per-call options live under `:cloazure/ctx`:
-- a cancel token: cancelling it, or the returned future, aborts the in-flight request;
+- `:cancel`, a `cloazure.core.cancel` token;
 - `:try-timeout-ms`, a per-attempt timeout;
 - `:timeout-ms`, an overall timeout.
+
+JDK `CompletableFuture`s don't pass cancellation back to the futures they were derived from, so cancelling a returned future can't reach the HTTP request through policies that compose futures. Cancellation therefore travels in the request, as a token (like .NET's `CancellationToken`, JS's `abortSignal` and Go's `context.Context`). `cloazure.core.cancel` provides `token`, `cancel!`, `cancelled?`, `on-cancel` (returns an unregister function) and `throw-if-cancelled!`.
+
+`build-pipeline` creates one token per call at `[:cloazure/ctx :cancel]`. It's cancelled when the caller cancels its own token from `:cloazure/ctx`, when the caller cancels the future the pipeline returned, or when `:timeout-ms` runs out. The returned future then fails at once with the cancel reason: `interrupted` for a cancel and `unavailable` for a timeout. Built-in pieces watch the token: the redirect policy stops following and the test transport aborts its pending response (W1.2). The JDK transport must abort the HTTP request (W1.1). Retry must stop sleeping and not retry (W1.3). The bearer-token policy must stop a token fetch (W2.1).
+
+Contract for custom async policies (ADR 0004):
+1. Pass the request to `next` with its `:cloazure/ctx` intact. Change the request with `assoc`/`update`; don't replace it with a new map.
+2. Don't rely on cancelling the future `next` returns; the token carries cancellation.
+3. Before starting your own async work (sleeping, I/O, fetching a token), call `throw-if-cancelled!` or register `on-cancel`. For work already in flight, respond to cancellation via `on-cancel` (or equivalent) by failing your future with the `interrupted` category, and unregister when done.
+4. A policy that only transforms the request or response needs no cancellation code.
 
 ### 4.6 Serialization
 JSON via `jsonista` (fast, Jackson-based). **Keys follow Clojure convention: unqualified kebab-case keywords** (`:display-name`, `:content-type`), for both model properties and operation parameters.

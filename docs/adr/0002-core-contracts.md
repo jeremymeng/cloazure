@@ -1,6 +1,6 @@
 # ADR 0002: Core contracts
 
-- Status: proposed (H5 review)
+- Status: accepted
 - Date: 2026-12-11
 - Sources: [WC.1](https://github.com/jeremymeng/cloazure/issues/12),
   [architecture §4.1–4.5 and §5](../architecture.md), [ADR 0001](0001-decisions.md)
@@ -31,7 +31,7 @@ from the [descriptor-driven model maps](../descriptor-spec.md#10-request-and-res
   keyed by `:token` and `:expires-on`, with optional `:refresh-on` as an
   `Instant` for proactive refresh.
 - `cloazure.core.anomaly` defines the Cognitect category keywords and their HTTP
-  mappings from architecture §4.4. **Coordinator decision (pending H5):**
+  mappings from architecture §4.4. **Accepted coordinator decision:**
   `status->category` returns `nil` only for 2xx; HTTP `408` maps to
   `unavailable` and remains retryable under W1.3. Other unspecified 4xx map to
   `incorrect`, and other 5xx and unexpected 1xx/3xx map to `fault`. Invalid

@@ -6,8 +6,9 @@
     :query        map of string keys to strings or vectors of strings
     :headers      map of lower-case header names to strings
     :body         byte array, String, InputStream or nil
-    :cloazure/ctx map of per-call context (e.g. :cancel, :try-timeout-ms,
-                  :timeout-ms, :trace-ctx, :log-opts)
+    :cloazure/ctx map of per-call context (e.g. :cancel, a
+                  cloazure.core.cancel token; :try-timeout-ms;
+                  :timeout-ms; :trace-ctx; :log-opts)
 
   A response has integer :status, :headers with lower-case string names and
   string values (join multiple values with \", \"), :body as InputStream,
@@ -16,8 +17,24 @@
   A policy takes a send function and returns a send function:
     (fn [next] (fn [request] ...)) ; returns CompletableFuture<response>
   A pipeline is a vector of {:name keyword :position pos :policy policy}
-  entries. User policy positions are :per-call (before retry) and :per-retry
-  (inside retry)."
+  entries. Positions are :per-call (before retry), :per-retry (inside retry)
+  and :before-transport (after logging); see cloazure.core.pipeline/assemble.
+
+  Cancellation uses the cloazure.core.cancel token that the pipeline puts at
+  [:cloazure/ctx :cancel]; JDK futures do not propagate cancel upstream.
+  Custom async policies follow this contract (ADR 0004):
+    1. Pass the request to next with its :cloazure/ctx intact. Change the
+       request with assoc/update; don't replace it with a new map.
+    2. Don't rely on cancelling the future next returns; the token carries
+       cancellation.
+    3. Before starting your own async work (sleeping, I/O, fetching a token),
+       call throw-if-cancelled! or register on-cancel. For work already in
+       flight, respond to cancellation via on-cancel (or equivalent) by
+       failing your future with the :interrupted category, and unregister
+       when done.
+    4. A policy that only transforms the request or response needs no
+       cancellation code.
+  Transports abort the in-flight request when the token is cancelled."
   #?(:clj (:import (java.io InputStream)
                    (java.net URI URISyntaxException))))
 
