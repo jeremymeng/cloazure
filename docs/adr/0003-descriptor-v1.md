@@ -29,7 +29,9 @@ not changes to runtime implementations.
   `[:maybe T]` value.
 - A client parameter is declared once in `client.params`. An operation references
   it with `{"name":"api-version","client-param":true}` rather than repeating its
-  definition. Lookup uses the owning client and its ancestors. Endpoint parameters
+  definition. Lookup uses the owning client and then its ancestors, nearest first;
+  if a sub-client and an ancestor declare the same name, the nearest declaration
+  wins and the emitter warns about the shadowing (not an error). Endpoint parameters
   remain complete parameters in `endpoint.params`. Client hierarchy consistency,
   reference resolution, duplicate names, inheritance flattening, and placeholder
   binding are semantic checks, not guarantees of JSON Schema.
