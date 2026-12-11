@@ -1,0 +1,20 @@
+{:descriptor "paging-next-link.json"
+ :examples
+ [{:name "First page leaves the wire next link intact for the paging engine"
+   :operation "list-items" :client-params {} :request {}
+   :wire-request {:method :get :url "https://example.test/items" :query {"api-version" "1"} :headers {}}
+   :wire-response {:status 200 :headers {"content-type" "application/json"}
+                   :body "{\"nextLink\":\"https://example.test/items?skip=2\",\"value\":[\"a\",\"b\"]}"}
+   :result {:next-link "https://example.test/items?skip=2" :value ["a" "b"]}}
+  {:name "Named next-link operation is available"
+   :operation "list-items-via-operation" :client-params {} :request {}
+   :wire-request {:method :get :url "https://example.test/items/explicit" :query {"api-version" "1"} :headers {}}
+   :wire-response {:status 200 :headers {"content-type" "application/json"}
+                   :body "{\"nextLink\":\"https://example.test/items?skip=2\",\"value\":[\"a\"]}"}
+   :result {:next-link "https://example.test/items?skip=2" :value ["a"]}}
+  {:name "Explicit next operation takes a wire URL as a parameter"
+   :operation "next-items" :client-params {} :request {:next-link "https://example.test/items?skip=2"}
+   :wire-request {:method :get :url "https://example.test/items/next"
+                  :query {"api-version" "1" "nextLink" "https://example.test/items?skip=2"} :headers {}}
+   :wire-response {:status 200 :headers {"content-type" "application/json"} :body "{\"nextLink\":null,\"value\":[\"c\"]}"}
+   :result {:next-link nil :value ["c"]}}]}

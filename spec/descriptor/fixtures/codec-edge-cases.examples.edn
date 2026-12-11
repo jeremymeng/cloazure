@@ -1,0 +1,52 @@
+{:descriptor "codec-edge-cases.json"
+ :examples
+ [{:name "Spread body and explicit nullable default"
+   :operation "echo-spread" :client-params {} :request {:display-name "demo"}
+   :wire-request {:method :post :url "https://example.test/spread" :query {} :headers {"content-type" "application/json"}
+                  :body "{\"displayName\":\"demo\",\"eTag\":null}"}
+   :wire-response {:status 200 :headers {"content-type" "application/json"}
+                   :body "{\"displayName\":\"demo\",\"eTag\":null,\"unknownKey\":{\"NestedWire\":1}}"}
+   :result {:display-name "demo" :e-tag nil "unknownKey" {"NestedWire" 1}}}
+  {:name "Binary bytes have no result metadata"
+   :operation "echo-binary" :client-params {} :request {:content #cloazure/bytes [0 127 128 255]}
+   :wire-request {:method :post :url "https://example.test/binary" :query {} :headers {"content-type" "application/octet-stream"}
+                  :body #cloazure/bytes [0 127 128 255]}
+   :wire-response {:status 200 :headers {"content-type" "application/octet-stream"} :body #cloazure/bytes [0 127 128 255]}
+   :result #cloazure/bytes [0 127 128 255]}
+  {:name "All scalar encodings, string-key islands, enums and naming"
+   :operation "echo-types" :client-params {}
+   :request {:parameters
+             {:text "hello" :uri "urn:fixture:1" :url "https://example.test" :uuid "00000000-0000-0000-0000-000000000001"
+              :arm-id "/subscriptions/demo" :e-tag "\"v1\"" :flag true
+              :i32 42 :i64 9007199254740993 :safe 9007199254740991 :f32 1.5 :f64 2.25 :amount 12.5M
+              :base64 #cloazure/bytes [251 255] :base64url #cloazure/bytes [251 255]
+              :created-at #cloazure/instant "2024-01-02T03:04:05Z"
+              :http-date #cloazure/instant "2024-01-02T03:04:05Z" :epoch #cloazure/instant "2024-01-02T03:04:05Z"
+              :date #cloazure/date "2024-01-02" :time #cloazure/time "03:04:05"
+              :iso-duration #cloazure/duration "PT1.5S" :seconds #cloazure/duration "PT1.5S" :milliseconds #cloazure/duration "PT1.5S"
+              :items ["a" nil] :labels {"KeepCase" "yes"} :choice 7 :nothing nil :always true :answer 42
+              :opaque {"InnerKey" [1 {"StillWire" true}]} :level "FutureValue" :priority 2
+              :extra {"FutureCount" 9} :i-pv6-address "::1"}}
+   :wire-request {:method :post :url "https://example.test/types" :query {} :headers {"content-type" "application/json"}
+                  :body "{\"IPv6Address\":\"::1\",\"always\":true,\"amount\":12.5,\"answer\":42,\"armId\":\"/subscriptions/demo\",\"base64\":\"+/8=\",\"base64url\":\"-_8=\",\"choice\":7,\"createdAt\":\"2024-01-02T03:04:05Z\",\"date\":\"2024-01-02\",\"eTag\":\"\\\"v1\\\"\",\"epoch\":1704164645,\"extra\":{\"FutureCount\":9},\"f32\":1.5,\"f64\":2.25,\"flag\":true,\"httpDate\":\"Tue, 02 Jan 2024 03:04:05 GMT\",\"i32\":42,\"i64\":9007199254740993,\"isoDuration\":\"PT1.5S\",\"items\":[\"a\",null],\"labels\":{\"KeepCase\":\"yes\"},\"level\":\"FutureValue\",\"milliseconds\":1500,\"nothing\":null,\"opaque\":{\"InnerKey\":[1,{\"StillWire\":true}]},\"priority\":2,\"safe\":9007199254740991,\"seconds\":1.5,\"text\":\"hello\",\"time\":\"03:04:05\",\"uri\":\"urn:fixture:1\",\"url\":\"https://example.test\",\"uuid\":\"00000000-0000-0000-0000-000000000001\"}"}
+   :wire-response {:status 200 :headers {"content-type" "application/json"}
+                   :body "{\"IPv6Address\":\"::1\",\"always\":true,\"amount\":12.5,\"answer\":42,\"armId\":\"/subscriptions/demo\",\"base64\":\"+/8=\",\"base64url\":\"-_8=\",\"choice\":\"text-variant\",\"createdAt\":\"2024-01-02T03:04:05Z\",\"date\":\"2024-01-02\",\"eTag\":\"\\\"v1\\\"\",\"epoch\":1704164645,\"extra\":{\"FutureCount\":9},\"f32\":1.5,\"f64\":2.25,\"flag\":true,\"httpDate\":\"Tue, 02 Jan 2024 03:04:05 GMT\",\"i32\":42,\"i64\":9007199254740993,\"isoDuration\":\"PT1.5S\",\"items\":[\"a\",null],\"labels\":{\"KeepCase\":\"yes\"},\"level\":\"FutureValue\",\"milliseconds\":1500,\"nothing\":null,\"opaque\":{\"InnerKey\":[1,{\"StillWire\":true}]},\"priority\":2,\"safe\":9007199254740991,\"seconds\":1.5,\"text\":\"hello\",\"time\":\"03:04:05\",\"uri\":\"urn:fixture:1\",\"url\":\"https://example.test\",\"uuid\":\"00000000-0000-0000-0000-000000000001\"}"}
+   :result {:text "hello" :uri "urn:fixture:1" :url "https://example.test" :uuid "00000000-0000-0000-0000-000000000001"
+            :arm-id "/subscriptions/demo" :e-tag "\"v1\"" :flag true
+            :i32 42 :i64 9007199254740993 :safe 9007199254740991 :f32 1.5 :f64 2.25 :amount 12.5M
+            :base64 #cloazure/bytes [251 255] :base64url #cloazure/bytes [251 255]
+            :created-at #cloazure/instant "2024-01-02T03:04:05Z"
+            :http-date #cloazure/instant "2024-01-02T03:04:05Z" :epoch #cloazure/instant "2024-01-02T03:04:05Z"
+            :date #cloazure/date "2024-01-02" :time #cloazure/time "03:04:05"
+            :iso-duration #cloazure/duration "PT1.5S" :seconds #cloazure/duration "PT1.5S" :milliseconds #cloazure/duration "PT1.5S"
+            :items ["a" nil] :labels {"KeepCase" "yes"} :choice "text-variant" :nothing nil :always true :answer 42
+            :opaque {"InnerKey" [1 {"StillWire" true}]} :level "FutureValue" :priority 2
+            :extra {"FutureCount" 9} :i-pv6-address "::1"}}
+  {:name "Array styles, temporal and boolean queries, and header names"
+   :operation "search" :client-params {}
+   :request {:segments ["a" "b"] :csv ["a" "b"] :ssv ["a" "b"] :tsv ["a" "b"] :pipes ["a" "b"] :multi ["a" "b"]
+             :at #cloazure/instant "2024-01-02T03:04:05Z" :enabled true :request-id "00000000-0000-0000-0000-000000000001"}
+   :wire-request {:method :get :url "https://example.test/search/a,b"
+                  :query {"csv" "a,b" "ssv" "a b" "tsv" "a\tb" "pipes" "a|b" "multi" ["a" "b"] "at" "1704164645" "enabled" "true"}
+                  :headers {"x-request-id" "00000000-0000-0000-0000-000000000001"}}
+   :wire-response {:status 204 :headers {} :body nil} :result nil}]}

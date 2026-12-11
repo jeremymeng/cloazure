@@ -1,0 +1,201 @@
+{
+  "auth": [
+    {
+      "in": "header",
+      "name": "X-Api-Key",
+      "type": "api-key"
+    }
+  ],
+  "clients": {
+    "items-client": {
+      "endpoint": {
+        "params": [],
+        "template": "https://example.test"
+      },
+      "name": "items-client",
+      "operations": [
+        "list-items",
+        "list-body-items"
+      ],
+      "params": [],
+      "parent": null
+    }
+  },
+  "descriptor-version": 1,
+  "operations": {
+    "list-body-items": {
+      "body": null,
+      "client": "items-client",
+      "deprecated": false,
+      "error": null,
+      "http": {
+        "method": "get",
+        "path": "/items/body"
+      },
+      "kind": "paging",
+      "lro": null,
+      "name": "list-body-items",
+      "paging": {
+        "continuation": {
+          "request-param": "max-page-token",
+          "response": {
+            "in": "body",
+            "path": [
+              "@nextToken"
+            ]
+          }
+        },
+        "item-path": [
+          "value"
+        ],
+        "next-link-op": null,
+        "next-link-path": null,
+        "next-link-reinject": []
+      },
+      "params": [
+        {
+          "client-param": false,
+          "in": "query",
+          "name": "max-page-token",
+          "required": false,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "pageToken"
+        }
+      ],
+      "responses": [
+        {
+          "content-types": [
+            "application/json"
+          ],
+          "headers": [],
+          "status": [
+            200
+          ],
+          "type": {
+            "kind": "ref",
+            "name": "ItemPage"
+          }
+        }
+      ],
+      "wire": "listBodyItems"
+    },
+    "list-items": {
+      "body": null,
+      "client": "items-client",
+      "deprecated": false,
+      "error": null,
+      "http": {
+        "method": "get",
+        "path": "/items"
+      },
+      "kind": "paging",
+      "lro": null,
+      "name": "list-items",
+      "paging": {
+        "continuation": {
+          "request-param": "max-page-token",
+          "response": {
+            "header": "x-ms-continuation",
+            "in": "header"
+          }
+        },
+        "item-path": [
+          "value"
+        ],
+        "next-link-op": null,
+        "next-link-path": null,
+        "next-link-reinject": []
+      },
+      "params": [
+        {
+          "client-param": false,
+          "in": "header",
+          "name": "max-page-token",
+          "required": false,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "x-ms-continuation"
+        }
+      ],
+      "responses": [
+        {
+          "content-types": [
+            "application/json"
+          ],
+          "headers": [
+            {
+              "name": "continuation",
+              "type": {
+                "kind": "string"
+              },
+              "wire": "x-ms-continuation"
+            }
+          ],
+          "status": [
+            200
+          ],
+          "type": {
+            "kind": "ref",
+            "name": "ItemPage"
+          }
+        }
+      ],
+      "wire": "listItems"
+    }
+  },
+  "provenance": {
+    "emitter": "handwritten-v1",
+    "spec-commit": "0000000000000000000000000000000000000000",
+    "spec-directory": "fixtures/paging-continuation",
+    "spec-repo": "cloazure/handwritten",
+    "tcgc": "not-generated",
+    "typespec-compiler": "not-generated"
+  },
+  "service": {
+    "api-version": "1",
+    "api-versions": [
+      "1"
+    ],
+    "id": "fixture.continuation",
+    "title": "Continuation paging"
+  },
+  "types": {
+    "ItemPage": {
+      "additional-properties": null,
+      "base": null,
+      "discriminator": null,
+      "discriminator-value": null,
+      "kind": "model",
+      "name": "ItemPage",
+      "properties": [
+        {
+          "name": "value",
+          "read-only": true,
+          "required": true,
+          "type": {
+            "items": {
+              "kind": "int32"
+            },
+            "kind": "array"
+          },
+          "wire": "value"
+        },
+        {
+          "name": "next-token",
+          "read-only": true,
+          "required": false,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "@nextToken"
+        }
+      ],
+      "subtypes": {}
+    }
+  }
+}

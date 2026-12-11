@@ -1,0 +1,787 @@
+{
+  "auth": [
+    {
+      "type": "none"
+    }
+  ],
+  "clients": {
+    "codec-client": {
+      "endpoint": {
+        "params": [],
+        "template": "https://example.test"
+      },
+      "name": "codec-client",
+      "operations": [
+        "echo-spread",
+        "echo-binary",
+        "echo-types",
+        "search"
+      ],
+      "params": [],
+      "parent": null
+    }
+  },
+  "descriptor-version": 1,
+  "operations": {
+    "echo-binary": {
+      "body": {
+        "content-types": [
+          "application/octet-stream"
+        ],
+        "mode": "param",
+        "param": {
+          "name": "content",
+          "required": true,
+          "type": {
+            "encoding": "binary",
+            "kind": "bytes"
+          }
+        }
+      },
+      "client": "codec-client",
+      "deprecated": false,
+      "error": null,
+      "http": {
+        "method": "post",
+        "path": "/binary"
+      },
+      "kind": "basic",
+      "lro": null,
+      "name": "echo-binary",
+      "paging": null,
+      "params": [],
+      "responses": [
+        {
+          "content-types": [
+            "application/octet-stream"
+          ],
+          "headers": [],
+          "status": [
+            200
+          ],
+          "type": {
+            "encoding": "binary",
+            "kind": "bytes"
+          }
+        }
+      ],
+      "wire": "echoBinary"
+    },
+    "echo-spread": {
+      "body": {
+        "content-types": [
+          "application/json"
+        ],
+        "mode": "spread",
+        "type": {
+          "kind": "ref",
+          "name": "Spread"
+        }
+      },
+      "client": "codec-client",
+      "deprecated": false,
+      "error": null,
+      "http": {
+        "method": "post",
+        "path": "/spread"
+      },
+      "kind": "basic",
+      "lro": null,
+      "name": "echo-spread",
+      "paging": null,
+      "params": [
+        {
+          "client-param": false,
+          "in": "body-property",
+          "name": "display-name",
+          "required": true,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "displayName"
+        },
+        {
+          "client-param": false,
+          "default": null,
+          "in": "body-property",
+          "name": "e-tag",
+          "required": false,
+          "style": null,
+          "type": {
+            "kind": "nullable",
+            "type": {
+              "format": "eTag",
+              "kind": "string"
+            }
+          },
+          "wire": "eTag"
+        }
+      ],
+      "responses": [
+        {
+          "content-types": [
+            "application/json"
+          ],
+          "headers": [],
+          "status": [
+            200
+          ],
+          "type": {
+            "kind": "ref",
+            "name": "Spread"
+          }
+        }
+      ],
+      "wire": "echoSpread"
+    },
+    "echo-types": {
+      "body": {
+        "content-types": [
+          "application/json"
+        ],
+        "mode": "param",
+        "param": {
+          "name": "parameters",
+          "required": true,
+          "type": {
+            "kind": "ref",
+            "name": "EdgeTypes"
+          }
+        }
+      },
+      "client": "codec-client",
+      "deprecated": false,
+      "error": null,
+      "http": {
+        "method": "post",
+        "path": "/types"
+      },
+      "kind": "basic",
+      "lro": null,
+      "name": "echo-types",
+      "paging": null,
+      "params": [],
+      "responses": [
+        {
+          "content-types": [
+            "application/json"
+          ],
+          "headers": [],
+          "status": [
+            200
+          ],
+          "type": {
+            "kind": "ref",
+            "name": "EdgeTypes"
+          }
+        }
+      ],
+      "wire": "echoTypes"
+    },
+    "search": {
+      "body": null,
+      "client": "codec-client",
+      "deprecated": false,
+      "error": null,
+      "http": {
+        "method": "get",
+        "path": "/search/{segments}"
+      },
+      "kind": "basic",
+      "lro": null,
+      "name": "search",
+      "paging": null,
+      "params": [
+        {
+          "client-param": false,
+          "in": "path",
+          "name": "segments",
+          "required": true,
+          "style": {
+            "collection": "csv"
+          },
+          "type": {
+            "items": {
+              "kind": "string"
+            },
+            "kind": "array"
+          },
+          "wire": "segments"
+        },
+        {
+          "client-param": false,
+          "in": "query",
+          "name": "csv",
+          "required": false,
+          "style": {
+            "collection": "csv"
+          },
+          "type": {
+            "items": {
+              "kind": "string"
+            },
+            "kind": "array"
+          },
+          "wire": "csv"
+        },
+        {
+          "client-param": false,
+          "in": "query",
+          "name": "ssv",
+          "required": false,
+          "style": {
+            "collection": "ssv"
+          },
+          "type": {
+            "items": {
+              "kind": "string"
+            },
+            "kind": "array"
+          },
+          "wire": "ssv"
+        },
+        {
+          "client-param": false,
+          "in": "query",
+          "name": "tsv",
+          "required": false,
+          "style": {
+            "collection": "tsv"
+          },
+          "type": {
+            "items": {
+              "kind": "string"
+            },
+            "kind": "array"
+          },
+          "wire": "tsv"
+        },
+        {
+          "client-param": false,
+          "in": "query",
+          "name": "pipes",
+          "required": false,
+          "style": {
+            "collection": "pipes"
+          },
+          "type": {
+            "items": {
+              "kind": "string"
+            },
+            "kind": "array"
+          },
+          "wire": "pipes"
+        },
+        {
+          "client-param": false,
+          "in": "query",
+          "name": "multi",
+          "required": false,
+          "style": {
+            "collection": "multi"
+          },
+          "type": {
+            "items": {
+              "kind": "string"
+            },
+            "kind": "array"
+          },
+          "wire": "multi"
+        },
+        {
+          "client-param": false,
+          "in": "query",
+          "name": "at",
+          "required": false,
+          "style": null,
+          "type": {
+            "encoding": "unix-timestamp",
+            "kind": "datetime"
+          },
+          "wire": "at"
+        },
+        {
+          "client-param": false,
+          "in": "query",
+          "name": "enabled",
+          "required": false,
+          "style": null,
+          "type": {
+            "kind": "boolean"
+          },
+          "wire": "enabled"
+        },
+        {
+          "client-param": false,
+          "in": "header",
+          "name": "request-id",
+          "required": false,
+          "style": null,
+          "type": {
+            "format": "uuid",
+            "kind": "string"
+          },
+          "wire": "X-Request-ID"
+        }
+      ],
+      "responses": [
+        {
+          "content-types": [],
+          "headers": [],
+          "status": [
+            204
+          ],
+          "type": null
+        }
+      ],
+      "wire": "search"
+    }
+  },
+  "provenance": {
+    "emitter": "handwritten-v1",
+    "spec-commit": "0000000000000000000000000000000000000000",
+    "spec-directory": "fixtures/codec-edge-cases",
+    "spec-repo": "cloazure/handwritten",
+    "tcgc": "not-generated",
+    "typespec-compiler": "not-generated"
+  },
+  "service": {
+    "api-version": "1",
+    "api-versions": [
+      "1"
+    ],
+    "id": "fixture.codec",
+    "title": "Codec edge cases"
+  },
+  "types": {
+    "EdgeTypes": {
+      "additional-properties": null,
+      "base": null,
+      "discriminator": null,
+      "discriminator-value": null,
+      "kind": "model",
+      "name": "EdgeTypes",
+      "properties": [
+        {
+          "name": "text",
+          "read-only": false,
+          "required": false,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "text"
+        },
+        {
+          "name": "uri",
+          "read-only": false,
+          "required": false,
+          "type": {
+            "format": "uri",
+            "kind": "string"
+          },
+          "wire": "uri"
+        },
+        {
+          "name": "url",
+          "read-only": false,
+          "required": false,
+          "type": {
+            "format": "url",
+            "kind": "string"
+          },
+          "wire": "url"
+        },
+        {
+          "name": "uuid",
+          "read-only": false,
+          "required": false,
+          "type": {
+            "format": "uuid",
+            "kind": "string"
+          },
+          "wire": "uuid"
+        },
+        {
+          "name": "arm-id",
+          "read-only": false,
+          "required": false,
+          "type": {
+            "format": "armId",
+            "kind": "string"
+          },
+          "wire": "armId"
+        },
+        {
+          "name": "e-tag",
+          "read-only": false,
+          "required": false,
+          "type": {
+            "format": "eTag",
+            "kind": "string"
+          },
+          "wire": "eTag"
+        },
+        {
+          "name": "flag",
+          "read-only": false,
+          "required": false,
+          "type": {
+            "kind": "boolean"
+          },
+          "wire": "flag"
+        },
+        {
+          "name": "i32",
+          "read-only": false,
+          "required": false,
+          "type": {
+            "kind": "int32"
+          },
+          "wire": "i32"
+        },
+        {
+          "name": "i64",
+          "read-only": false,
+          "required": false,
+          "type": {
+            "kind": "int64"
+          },
+          "wire": "i64"
+        },
+        {
+          "name": "safe",
+          "read-only": false,
+          "required": false,
+          "type": {
+            "kind": "safeint"
+          },
+          "wire": "safe"
+        },
+        {
+          "name": "f32",
+          "read-only": false,
+          "required": false,
+          "type": {
+            "kind": "float32"
+          },
+          "wire": "f32"
+        },
+        {
+          "name": "f64",
+          "read-only": false,
+          "required": false,
+          "type": {
+            "kind": "float64"
+          },
+          "wire": "f64"
+        },
+        {
+          "name": "amount",
+          "read-only": false,
+          "required": false,
+          "type": {
+            "kind": "decimal"
+          },
+          "wire": "amount"
+        },
+        {
+          "name": "base64",
+          "read-only": false,
+          "required": false,
+          "type": {
+            "encoding": "base64",
+            "kind": "bytes"
+          },
+          "wire": "base64"
+        },
+        {
+          "name": "base64url",
+          "read-only": false,
+          "required": false,
+          "type": {
+            "encoding": "base64url",
+            "kind": "bytes"
+          },
+          "wire": "base64url"
+        },
+        {
+          "name": "created-at",
+          "read-only": false,
+          "required": false,
+          "type": {
+            "encoding": "rfc3339",
+            "kind": "datetime"
+          },
+          "wire": "createdAt"
+        },
+        {
+          "name": "http-date",
+          "read-only": false,
+          "required": false,
+          "type": {
+            "encoding": "rfc7231",
+            "kind": "datetime"
+          },
+          "wire": "httpDate"
+        },
+        {
+          "name": "epoch",
+          "read-only": false,
+          "required": false,
+          "type": {
+            "encoding": "unix-timestamp",
+            "kind": "datetime"
+          },
+          "wire": "epoch"
+        },
+        {
+          "name": "date",
+          "read-only": false,
+          "required": false,
+          "type": {
+            "kind": "date"
+          },
+          "wire": "date"
+        },
+        {
+          "name": "time",
+          "read-only": false,
+          "required": false,
+          "type": {
+            "kind": "time"
+          },
+          "wire": "time"
+        },
+        {
+          "name": "iso-duration",
+          "read-only": false,
+          "required": false,
+          "type": {
+            "encoding": "iso8601",
+            "kind": "duration"
+          },
+          "wire": "isoDuration"
+        },
+        {
+          "name": "seconds",
+          "read-only": false,
+          "required": false,
+          "type": {
+            "encoding": "seconds",
+            "kind": "duration"
+          },
+          "wire": "seconds"
+        },
+        {
+          "name": "milliseconds",
+          "read-only": false,
+          "required": false,
+          "type": {
+            "encoding": "milliseconds",
+            "kind": "duration"
+          },
+          "wire": "milliseconds"
+        },
+        {
+          "name": "items",
+          "read-only": false,
+          "required": false,
+          "type": {
+            "items": {
+              "kind": "nullable",
+              "type": {
+                "kind": "string"
+              }
+            },
+            "kind": "array"
+          },
+          "wire": "items"
+        },
+        {
+          "name": "labels",
+          "read-only": false,
+          "required": false,
+          "type": {
+            "kind": "dict",
+            "values": {
+              "kind": "string"
+            }
+          },
+          "wire": "labels"
+        },
+        {
+          "name": "choice",
+          "read-only": false,
+          "required": false,
+          "type": {
+            "kind": "union",
+            "variants": [
+              {
+                "kind": "int32"
+              },
+              {
+                "kind": "string"
+              }
+            ]
+          },
+          "wire": "choice"
+        },
+        {
+          "name": "nothing",
+          "read-only": false,
+          "required": false,
+          "type": {
+            "kind": "constant",
+            "value": null
+          },
+          "wire": "nothing"
+        },
+        {
+          "name": "always",
+          "read-only": false,
+          "required": false,
+          "type": {
+            "kind": "constant",
+            "value": true
+          },
+          "wire": "always"
+        },
+        {
+          "name": "answer",
+          "read-only": false,
+          "required": false,
+          "type": {
+            "kind": "constant",
+            "value": 42
+          },
+          "wire": "answer"
+        },
+        {
+          "name": "opaque",
+          "read-only": false,
+          "required": false,
+          "type": {
+            "kind": "unknown"
+          },
+          "wire": "opaque"
+        },
+        {
+          "name": "level",
+          "read-only": false,
+          "required": false,
+          "type": {
+            "kind": "ref",
+            "name": "Level"
+          },
+          "wire": "level"
+        },
+        {
+          "name": "priority",
+          "read-only": false,
+          "required": false,
+          "type": {
+            "kind": "ref",
+            "name": "Priority"
+          },
+          "wire": "priority"
+        },
+        {
+          "name": "extra",
+          "read-only": false,
+          "required": false,
+          "type": {
+            "kind": "ref",
+            "name": "NumericExtras"
+          },
+          "wire": "extra"
+        },
+        {
+          "name": "i-pv6-address",
+          "read-only": false,
+          "required": false,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "IPv6Address"
+        }
+      ],
+      "subtypes": {}
+    },
+    "Level": {
+      "docs": "Unknown wire values pass through.",
+      "extensible": true,
+      "kind": "enum",
+      "name": "Level",
+      "value-type": "string",
+      "values": [
+        {
+          "docs": "Known value.",
+          "name": "purgeable",
+          "value": "Purgeable"
+        }
+      ]
+    },
+    "NumericExtras": {
+      "additional-properties": {
+        "kind": "int64"
+      },
+      "base": null,
+      "discriminator": null,
+      "discriminator-value": null,
+      "kind": "model",
+      "name": "NumericExtras",
+      "properties": [],
+      "subtypes": {}
+    },
+    "Priority": {
+      "extensible": false,
+      "kind": "enum",
+      "name": "Priority",
+      "value-type": "number",
+      "values": [
+        {
+          "name": "low",
+          "value": 1
+        },
+        {
+          "name": "high",
+          "value": 2
+        }
+      ]
+    },
+    "Spread": {
+      "additional-properties": null,
+      "base": null,
+      "discriminator": null,
+      "discriminator-value": null,
+      "kind": "model",
+      "name": "Spread",
+      "properties": [
+        {
+          "name": "display-name",
+          "read-only": false,
+          "required": true,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "displayName"
+        },
+        {
+          "name": "e-tag",
+          "read-only": false,
+          "required": false,
+          "type": {
+            "kind": "nullable",
+            "type": {
+              "format": "eTag",
+              "kind": "string"
+            }
+          },
+          "wire": "eTag"
+        }
+      ],
+      "subtypes": {}
+    }
+  }
+}

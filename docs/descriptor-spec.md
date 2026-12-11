@@ -17,6 +17,8 @@ This is the contract between the TypeScript emitter and the Clojure runtime. Bot
   - If two properties of one model, or two params of one operation, map to the same `name`, emission fails with an error.
 - **Versioning.** `descriptor-version` is `1`. Before cloazure 0.1.0, v1 may change, but every change must update the schema, this doc and the fixtures in the same PR. After release, additive optional fields keep v1 and anything else bumps to 2.
 - **Unknown fields.** Runtimes must ignore unknown fields. The schema sets `additionalProperties: false` so the emitter can't drift silently.
+- **Presence.** Fields shown in this spec are required, except `docs`, string TypeRef `format`, and parameter `default`/`constant`. Other nullable fields are present as JSON null when unused. `default`/`constant` are absent when not declared; explicit null is a declared value, not an absence marker.
+- **Validation boundary.** JSON Schema checks structure. Emitters/loaders must separately check map-key/name agreement, unique property/parameter names, references (including client hierarchy cycles), flattened inheritance, placeholders, and that `service.api-version` is in `api-versions`. A schema-valid file alone does not establish those semantics. See [ADR 0003](adr/0003-descriptor-v1.md) for WC.2 decisions proposed for H5 review.
 
 ## 2. Top level
 ```json
@@ -62,6 +64,7 @@ This is the contract between the TypeScript emitter and the Clojure runtime. Bot
 ```
 - `endpoint.template` uses wire names as placeholders. `endpoint.params` have `"in": "endpoint"`.
 - `params` are client-level parameters bound once at client construction, such as `api-version` and ARM `subscription-id`. Operations reference them by `name` and do not repeat them.
+- An operation's client-parameter reference is exactly `{"name":"api-version","client-param":true}`. Resolve its full Param definition in the owning client's `params`, then its ancestors' `params`. All other operation parameters use the complete Param shape below.
 - Sub-clients (TCGC operation groups) have `parent` set to the parent client name. `operations` lists the client's own ops only.
 
 ## 4. Param
@@ -73,8 +76,6 @@ This is the contract between the TypeScript emitter and the Clojure runtime. Bot
   "required": true,
   "type": TypeRef,
   "docs": "…",
-  "default": null,
-  "constant": null,
   "client-param": false,
   "style": null
 }
@@ -82,6 +83,7 @@ This is the contract between the TypeScript emitter and the Clojure runtime. Bot
 - `in`: `path` | `query` | `header` | `endpoint` | `body-property`. `body-property` is used only for spread bodies; see 5.
 - `default` is a JSON value the runtime uses when the caller omits the param; for example, `api-version` uses `service.api-version`.
 - `constant`: the param always has this value, isn't settable, and is hidden from the request map. Content-Type/Accept headers are expressed this way.
+- `default` and `constant` are optional JSON values, including null. For example, `"default": null` supplies nil on omission, while an absent `default` supplies nothing. A parameter with `"constant": null` is still constant and hidden.
 - `client-param`: true when the value is bound on the client (see 3). Callers may still override it per call.
 - `style` applies to arrays only:
   - `{"collection": "csv" | "ssv" | "tsv" | "pipes" | "multi"}`.
@@ -107,6 +109,7 @@ This is the contract between the TypeScript emitter and the Clojure runtime. Bot
 ```
 - `kind`: `basic` | `paging` | `lro` | `lro-paging`.
 - `http.path` is relative to the endpoint and uses wire names as placeholders. `method` is lower-case.
+- `kind` and metadata agree: `basic` has null paging/LRO, `paging` has non-null paging only, `lro` has non-null LRO only, and `lro-paging` has both.
 - **`body`** is `null` or:
   ```json
   {"mode": "param", "param": {"name": "parameters", "required": true, "type": TypeRef},
@@ -115,6 +118,7 @@ This is the contract between the TypeScript emitter and the Clojure runtime. Bot
   - **`mode: "spread"`:** the TypeSpec op spreads a model into the body. The request map then carries the model's properties at top level, and `params` lists them with `"in": "body-property"` and their `wire` names. The runtime assembles the body from those keys. The body shape is `{"mode":"spread","type":TypeRef,"content-types":[…]}`.
   - **Binary bodies:** `content-types` like `application/octet-stream` with `type` `{"kind":"bytes","encoding":"binary"}`. The request value may be bytes, a String or an InputStream.
   - **Request-map rule:** for `mode: "param"`, the request key is the param `name`, e.g. `:parameters`.
+  - The selected request content type supplies the `content-type` header when a body is present; fixtures use the first (and only) entry unless a constant header declares it.
 - **`responses`** is ordered and contains success responses only:
   ```json
   {"status": [200, 201], "type": TypeRef | null, "content-types": ["application/json"],
@@ -140,8 +144,9 @@ This is the contract between the TypeScript emitter and the Clojure runtime. Bot
 - **`continuation`** (token-based paging, instead of a next link):
   ```json
   {"request-param": "max-page-token",
-   "response": {"in": "header" | "body", "path": ["@nextToken"], "header": "x-ms-continuation"}}
+   "response": {"in": "header", "header": "x-ms-continuation"}}
   ```
+  Body continuation instead uses `{"in":"body","path":["@nextToken"]}`. Only the selected response shape's fields appear. Token paging has null `next-link-path` and `next-link-op`, and an empty `next-link-reinject`. Next-link paging has a non-null `next-link-path` and null `continuation`; the two mechanisms cannot be combined.
 
 ## 7. LRO
 ```json
@@ -156,6 +161,7 @@ This is the contract between the TypeScript emitter and the Clojure runtime. Bot
 - `result-path`: wire path into the final body when the logical result is nested (TCGC `resultSegments`).
 - The runtime chooses the polling strategy from response headers, in this order: `Operation-Location`, then `Azure-AsyncOperation`, then `Location`, then status on the resource. `final-state-via` decides where the final result comes from. Terminal statuses (case-insensitive) are `succeeded`, `failed` and `canceled`/`cancelled`.
 - For `lro-paging` ops, `paging` describes the final result.
+- `custom-link` and `custom-operation-reference` are reserved strategy tokens in v1. The draft does not yet define the extra strategy data needed to execute them. Their fixtures cover structural representation only; consumers must request a contract extension before relying on such data, not guess a strategy.
 
 ## 8. TypeRef
 A TypeRef is a JSON object with a `kind`:
@@ -176,7 +182,7 @@ A TypeRef is a JSON object with a `kind`:
 | `dict` | `values`: TypeRef | map, **string keys, not converted** |
 | `ref` | `name`: key in `types` | per referenced Type |
 | `union` | `variants`: [TypeRef] | first variant that decodes; unions of string literals are an `enum` instead |
-| `constant` | `value` | the literal |
+| `constant` | `value`: string, number, boolean or null | the literal |
 | `nullable` | `type`: TypeRef | value or nil |
 | `unknown` | | decoded JSON, **string keys, not converted** |
 
@@ -204,6 +210,7 @@ The `java.time` mappings are what the codec (W3.4) produces. In `.cljc` code, th
    "extensible": true, "values": [{"name": "purgeable", "value": "Purgeable", "docs": "…"}]}
   ```
   Values are passed through as wire values (strings or numbers). `extensible: false` lets the malli layer validate membership.
+  `value-type` is `string` or `number`; each value must match that JSON wire family.
 
 ## 10. Request and result maps (runtime view)
 - **Request map keys** are the `name`s of non-constant operation params, client params (as overrides), and, for `mode: "param"` bodies, the body param name. With spread bodies, the model property names are top-level keys. Path, query and header values are serialized from TypeRefs: datetimes per encoding, arrays per `style`, booleans as `true`/`false`.
@@ -227,3 +234,50 @@ Hand-written, schema-valid descriptors under `spec/descriptor/fixtures/`. Runtim
 | `codec-edge-cases.json` | `additional-properties`, unknown props, `nullable`, every datetime/bytes/duration encoding, spread body, binary body, naming like `e-tag` |
 
 Each fixture has a companion `*.examples.edn` with request map → expected wire HTTP request, and wire HTTP response → expected result. The codec and client tests are table-driven from these, so the two sides agree byte for byte.
+
+### Example record format
+
+```clojure
+{:descriptor "kv-secrets-mini.json"
+ :examples [{:name "Get a secret"
+             :operation "get-secret"
+             :client-params {:vault-base-url "https://myvault.vault.azure.net"}
+             :request {:secret-name "foo"}
+             :wire-request {:method :get
+                            :url "https://myvault.vault.azure.net/secrets/foo/"
+                            :query {"api-version" "7.5"}
+                            :headers {"accept" "application/json"}}
+             :wire-response {:status 200
+                             :headers {"content-type" "application/json"}
+                             :body "{\"value\":\"hello\"}"}
+             :result {:value "hello"}}]}
+```
+
+Every example includes these seven fields; optional `:result-meta` holds
+`:cloazure/headers` and `:cloazure/response` expectations separately from the result.
+Wire exchanges follow architecture section 4.1 and ADR 0002, before pipeline
+policies add auth or other headers. `:query` is separate from the URL. JSON bodies
+are exact UTF-8 strings (sorted keys, compact, no trailing newline); adapters turn
+response strings into bytes/streams for transports. Descriptor formatting rules
+still apply to the descriptor JSON files themselves, not these body strings.
+LRO examples show the initiating exchange's decoded response, not the eventual
+polling result or an LRO handle. Paging examples show one decoded page.
+
+EDN readers for future test adapters:
+
+| Tag | Payload | Runtime value |
+|---|---|---|
+| `cloazure/bytes` | vector of unsigned octets | byte array (compare by contents) |
+| `cloazure/instant` | ISO instant string | `java.time.Instant` |
+| `cloazure/date` | ISO date string | `java.time.LocalDate` |
+| `cloazure/time` | ISO time string | `java.time.LocalTime` |
+| `cloazure/duration` | ISO duration string | `java.time.Duration` |
+
+Decimal EDN literals use `M`. The base64url fixture uses RFC 4648 URL-safe
+alphabet with padding; RFC 7231 datetimes use IMF-fixdate in GMT. Dictionary,
+unknown and additional-property keys stay strings even when nested. Synthetic
+fixtures use `cloazure/handwritten` provenance and a zero commit SHA.
+
+The standalone [contract checks](../spec/descriptor/README.md) validate schema,
+references/coverage, example readability and WC.1 wire shapes, without pretending
+to implement the later codec/client/paging/LRO work items.

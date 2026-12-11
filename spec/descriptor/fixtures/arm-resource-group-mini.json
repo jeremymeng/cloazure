@@ -1,0 +1,290 @@
+{
+  "auth": [
+    {
+      "scopes": [
+        "https://management.azure.com/.default"
+      ],
+      "type": "oauth2"
+    }
+  ],
+  "clients": {
+    "resource-groups-client": {
+      "endpoint": {
+        "params": [],
+        "template": "https://management.azure.com"
+      },
+      "name": "resource-groups-client",
+      "operations": [
+        "create-resource-group",
+        "delete-resource"
+      ],
+      "params": [
+        {
+          "client-param": true,
+          "in": "path",
+          "name": "subscription-id",
+          "required": true,
+          "style": null,
+          "type": {
+            "format": "uuid",
+            "kind": "string"
+          },
+          "wire": "subscriptionId"
+        },
+        {
+          "client-param": true,
+          "default": "2024-03-01",
+          "in": "query",
+          "name": "api-version",
+          "required": true,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "api-version"
+        }
+      ],
+      "parent": null
+    }
+  },
+  "descriptor-version": 1,
+  "operations": {
+    "create-resource-group": {
+      "body": {
+        "content-types": [
+          "application/json"
+        ],
+        "mode": "param",
+        "param": {
+          "name": "parameters",
+          "required": true,
+          "type": {
+            "kind": "ref",
+            "name": "ResourceGroup"
+          }
+        }
+      },
+      "client": "resource-groups-client",
+      "deprecated": false,
+      "error": null,
+      "http": {
+        "method": "put",
+        "path": "/subscriptions/{subscriptionId}/resourcegroups/{resourceGroupName}"
+      },
+      "kind": "lro",
+      "lro": {
+        "final-state-via": "azure-async-operation",
+        "final-type": {
+          "kind": "ref",
+          "name": "ResourceGroup"
+        },
+        "polling": {
+          "default-interval-ms": 1000
+        },
+        "result-path": null
+      },
+      "name": "create-resource-group",
+      "paging": null,
+      "params": [
+        {
+          "client-param": true,
+          "name": "subscription-id"
+        },
+        {
+          "client-param": true,
+          "name": "api-version"
+        },
+        {
+          "client-param": false,
+          "in": "path",
+          "name": "resource-group-name",
+          "required": true,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "resourceGroupName"
+        }
+      ],
+      "responses": [
+        {
+          "content-types": [
+            "application/json"
+          ],
+          "headers": [
+            {
+              "name": "async-operation",
+              "type": {
+                "format": "url",
+                "kind": "string"
+              },
+              "wire": "Azure-AsyncOperation"
+            }
+          ],
+          "status": [
+            200,
+            201,
+            202
+          ],
+          "type": {
+            "kind": "ref",
+            "name": "ResourceGroup"
+          }
+        }
+      ],
+      "wire": "createResourceGroup"
+    },
+    "delete-resource": {
+      "body": null,
+      "client": "resource-groups-client",
+      "deprecated": false,
+      "error": null,
+      "http": {
+        "method": "delete",
+        "path": "/{resourceId}"
+      },
+      "kind": "lro",
+      "lro": {
+        "final-state-via": "location",
+        "final-type": null,
+        "polling": {
+          "default-interval-ms": 1000
+        },
+        "result-path": null
+      },
+      "name": "delete-resource",
+      "paging": null,
+      "params": [
+        {
+          "client-param": true,
+          "name": "api-version"
+        },
+        {
+          "client-param": false,
+          "in": "path",
+          "name": "resource-id",
+          "required": true,
+          "style": {
+            "allow-reserved": true
+          },
+          "type": {
+            "format": "armId",
+            "kind": "string"
+          },
+          "wire": "resourceId"
+        }
+      ],
+      "responses": [
+        {
+          "content-types": [],
+          "headers": [
+            {
+              "name": "location",
+              "type": {
+                "format": "url",
+                "kind": "string"
+              },
+              "wire": "Location"
+            }
+          ],
+          "status": [
+            202,
+            204
+          ],
+          "type": null
+        }
+      ],
+      "wire": "deleteResource"
+    }
+  },
+  "provenance": {
+    "emitter": "handwritten-v1",
+    "spec-commit": "0000000000000000000000000000000000000000",
+    "spec-directory": "fixtures/arm-resource-group-mini",
+    "spec-repo": "cloazure/handwritten",
+    "tcgc": "not-generated",
+    "typespec-compiler": "not-generated"
+  },
+  "service": {
+    "api-version": "2024-03-01",
+    "api-versions": [
+      "2024-03-01"
+    ],
+    "id": "arm.resources",
+    "title": "ARM resource groups (synthetic)"
+  },
+  "types": {
+    "ResourceGroup": {
+      "additional-properties": null,
+      "base": null,
+      "discriminator": null,
+      "discriminator-value": null,
+      "kind": "model",
+      "name": "ResourceGroup",
+      "properties": [
+        {
+          "name": "id",
+          "read-only": true,
+          "required": false,
+          "type": {
+            "format": "armId",
+            "kind": "string"
+          },
+          "wire": "id"
+        },
+        {
+          "name": "location",
+          "read-only": false,
+          "required": true,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "location"
+        },
+        {
+          "name": "tags",
+          "read-only": false,
+          "required": false,
+          "type": {
+            "kind": "dict",
+            "values": {
+              "kind": "string"
+            }
+          },
+          "wire": "tags"
+        },
+        {
+          "name": "properties",
+          "read-only": true,
+          "required": false,
+          "type": {
+            "kind": "ref",
+            "name": "ResourceGroupProperties"
+          },
+          "wire": "properties"
+        }
+      ],
+      "subtypes": {}
+    },
+    "ResourceGroupProperties": {
+      "additional-properties": null,
+      "base": null,
+      "discriminator": null,
+      "discriminator-value": null,
+      "kind": "model",
+      "name": "ResourceGroupProperties",
+      "properties": [
+        {
+          "name": "provisioning-state",
+          "read-only": true,
+          "required": false,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "provisioningState"
+        }
+      ],
+      "subtypes": {}
+    }
+  }
+}

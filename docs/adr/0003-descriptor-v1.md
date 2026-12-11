@@ -1,0 +1,72 @@
+# ADR 0003: Descriptor v1 schema and executable fixtures
+
+- Status: proposed (H5 review)
+- Date: 2026-12-11
+- Sources: [WC.2](https://github.com/jeremymeng/cloazure/issues/13),
+  [descriptor spec](../descriptor-spec.md), [ADR 0002](0002-core-contracts.md)
+
+## Context
+
+The emitter and runtime need a shared, closed structural contract before either
+exists. The draft specifies most fields but leaves some shapes, omission rules,
+and the EDN examples format undefined. These decisions are proposals for H5,
+not changes to runtime implementations.
+
+## Decisions
+
+- JSON Schema 2020-12 validates structure, not cross-object relationships.
+  Object fields shown in the spec are required except `docs`, string `format`,
+  and parameter `default`/`constant`. Nullable fields are emitted explicitly.
+  A missing default/constant differs from an explicit JSON null: presence
+  declares a default/constant even when its value is null. Scalar TypeRef
+  constants admit strings, numbers, booleans and null.
+- A client parameter is declared once in `client.params`. An operation references
+  it with `{"name":"api-version","client-param":true}` rather than repeating its
+  definition. Lookup uses the owning client and its ancestors. Endpoint parameters
+  remain complete parameters in `endpoint.params`. Client hierarchy consistency,
+  reference resolution, duplicate names, inheritance flattening, and placeholder
+  binding are semantic checks, not guarantees of JSON Schema.
+- Continuation paging is exclusive with next-link paging. Header responses use
+  `{"in":"header","header":"x-ms-continuation"}`; body responses use
+  `{"in":"body","path":["@nextToken"]}`. The inactive alternative's fields are
+  absent. Token paging emits null next-link path/op and an empty reinjection list.
+  Operation `kind` determines whether paging/LRO metadata must be non-null.
+- Enum `value-type` is `string` or `number` (JSON wire families); every value must
+  agree with it. Enum membership validation remains the optional Malli layer's
+  concern. String `format` and temporal/bytes encodings are descriptor tokens,
+  not JSON Schema instance-format assertions.
+- Each EDN companion is `{:descriptor "file.json" :examples [...]}`. Each example
+  names an operation and carries `:client-params`, `:request`, `:wire-request`,
+  `:wire-response`, and `:result`; optional `:result-meta` is separate because EDN
+  cannot attach metadata to every value. Wire maps follow ADR 0002. JSON bodies
+  are exact strings, with sorted keys and no whitespace. Queries remain separate
+  from the URL; response header names are lower-case. EDN tagged literals
+  `#cloazure/bytes`, `#cloazure/instant`, `#cloazure/date`, `#cloazure/time`, and
+  `#cloazure/duration` represent byte vectors and ISO text for later test adapters.
+  Numbers with `M` represent BigDecimal. Binary examples represent bytes, not an
+  assertion about streaming identity. LRO examples describe the initiating HTTP
+  exchange and its decoded response, not the later polling sequence.
+- Body examples supply `content-type` from their single `content-types` entry
+  unless already declared as a constant header. Base64url golden values use
+  RFC 4648 URL-safe alphabet with padding; RFC 7231 values use IMF-fixdate in GMT.
+  These wire expectations are explicit so later codec/client work does not
+  silently choose a different representation.
+- Ajv 8 and networknt JSON Schema Validator 1.5.6 are test-only dependencies in
+  standalone manifests under `spec/descriptor/`; no published module gains them.
+  JVM checks use Clojure's built-in test runner and networknt's Jackson tree API,
+  avoiding another JSON dependency. Commands are documented in that directory.
+
+## Consequences
+
+All seven fixtures can be consumed before emitter/codec/client implementations
+exist. Both validators exercise the same valid fixtures and invalid mutations.
+EDN examples are parsed and checked for shape, operation references and WC.1 wire
+request compatibility; they are golden expectations, not a codec implementation
+or evidence that serialization/paging/polling is implemented. No network calls
+are needed. Root CI integration is left to the scaffold/tooling owner; this work
+stays within WC.2's owned paths, plus this explicitly requested ADR.
+
+The draft mentions custom-link/custom-operation-reference final-state strategies
+but supplies no strategy-specific fields. The fixtures preserve those enum
+values without inventing fields or promising executable polling support; a
+future consumer needing more data must request a coordinated contract change.

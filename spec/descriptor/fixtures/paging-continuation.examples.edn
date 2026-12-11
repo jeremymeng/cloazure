@@ -1,0 +1,14 @@
+{:descriptor "paging-continuation.json"
+ :examples
+ [{:name "Header continuation token, before authentication policy"
+   :operation "list-items" :client-params {} :request {:max-page-token "page-2"}
+   :wire-request {:method :get :url "https://example.test/items" :query {} :headers {"x-ms-continuation" "page-2"}}
+   :wire-response {:status 200 :headers {"content-type" "application/json" "x-ms-continuation" "page-3"} :body "{\"value\":[1,2]}"}
+   :result {:value [1 2]}
+   :result-meta {:cloazure/headers {:continuation "page-3"}
+                 :cloazure/response {:status 200 :headers {"content-type" "application/json" "x-ms-continuation" "page-3"}}}}
+  {:name "Body continuation uses an unchanged wire path"
+   :operation "list-body-items" :client-params {} :request {:max-page-token "page-2"}
+   :wire-request {:method :get :url "https://example.test/items/body" :query {"pageToken" "page-2"} :headers {}}
+   :wire-response {:status 200 :headers {"content-type" "application/json"} :body "{\"@nextToken\":\"page-3\",\"value\":[3]}"}
+   :result {:next-token "page-3" :value [3]}}]}
