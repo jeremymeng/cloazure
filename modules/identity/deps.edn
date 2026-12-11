@@ -1,0 +1,4 @@
+;; io.github.jeremymeng/cloazure-identity (docs/architecture.md §3)
+{:paths ["src" "resources"]
+ :deps {org.clojure/clojure {:mvn/version "1.12.0"}
+        io.github.jeremymeng/cloazure-core {:local/root "../core"}}}

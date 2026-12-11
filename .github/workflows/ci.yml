@@ -1,0 +1,116 @@
+name: CI
+
+# PR CI runs lint, formatting, unit (+ recorded) tests and jar builds only.
+# Live Azure tests need OIDC credentials (docs/plan.md H3, W5.5) and are not
+# part of this workflow.
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CLOJURE_CLI_VERSION: "1.12.0.1479"
+
+jobs:
+  lint:
+    name: Lint (clj-kondo, reflection, cljfmt)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - uses: DeLaGuardo/setup-clojure@12.5
+        with:
+          cli: ${{ env.CLOJURE_CLI_VERSION }}
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.m2/repository
+            ~/.gitlibs
+          key: clj-lint-${{ hashFiles('deps.edn', 'modules/*/deps.edn') }}
+          restore-keys: clj-lint-
+      - name: clojure -M:lint
+        run: clojure -M:lint
+
+  test:
+    name: Test and build (JDK ${{ matrix.java }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        java: ["11", "17", "21"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: ${{ matrix.java }}
+      - uses: DeLaGuardo/setup-clojure@12.5
+        with:
+          cli: ${{ env.CLOJURE_CLI_VERSION }}
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.m2/repository
+            ~/.gitlibs
+          key: clj-test-${{ hashFiles('deps.edn', 'modules/*/deps.edn') }}
+          restore-keys: clj-test-
+      - name: Unit and recorded tests (clojure -M:test)
+        run: clojure -M:test
+      - name: Build core jar (clojure -T:build jar :module core)
+        run: clojure -T:build jar :module core
+      - name: Build every module jar
+        run: clojure -T:build jar-all
+      - name: Check module poms use Maven coordinates
+        run: |
+          pom() { echo "target/$1/classes/META-INF/maven/io.github.jeremymeng/cloazure-$1/pom.xml"; }
+          check() {
+            module=$1; shift
+            for dep in "$@"; do
+              grep -q "<artifactId>cloazure-$dep</artifactId>" "$(pom "$module")" \
+                || { echo "::error::cloazure-$module pom lacks cloazure-$dep"; exit 1; }
+            done
+          }
+          check http-jdk core
+          check identity core
+          check identity-java core identity
+          check descriptor core
+          check client core descriptor http-jdk
+          check malli descriptor
+          check otel core
+          check async core
+          check test core client
+      - name: Install core locally (clojure -T:build install :module core)
+        run: clojure -T:build install :module core
+
+  emitter:
+    name: Emitter (npm lint, build, test)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: emitter
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Install
+        run: |
+          if [ -f package-lock.json ]; then npm ci; else npm install --no-audit --no-fund; fi
+      - run: npm run lint
+      - run: npm run build
+      - run: npm test
+      - name: Upload package-lock.json
+        uses: actions/upload-artifact@v4
+        with:
+          name: emitter-package-lock
+          path: emitter/package-lock.json

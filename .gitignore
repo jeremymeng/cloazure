@@ -1,0 +1,18 @@
+# Clojure
+.cpcache/
+.nrepl-port
+.rebel_readline_history
+.lsp/.cache/
+.clj-kondo/.cache/
+.calva/
+target/
+
+# Node
+node_modules/
+emitter/dist/
+
+# Editors and OS
+.idea/
+.vscode/
+*.iml
+.DS_Store

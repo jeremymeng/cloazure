@@ -1,0 +1,5 @@
+;; io.github.jeremymeng/cloazure-core (docs/architecture.md §3)
+{:paths ["src" "resources"]
+ :deps {org.clojure/clojure {:mvn/version "1.12.0"}
+        metosin/jsonista {:mvn/version "0.3.13"}
+        org.clojure/tools.logging {:mvn/version "1.3.0"}}}

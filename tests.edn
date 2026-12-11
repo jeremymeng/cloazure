@@ -1,0 +1,28 @@
+#kaocha/v1
+{:tests [{:id :cloazure
+          :source-paths ["modules/core/src"
+                         "modules/http-jdk/src"
+                         "modules/identity/src"
+                         "modules/identity-java/src"
+                         "modules/descriptor/src"
+                         "modules/client/src"
+                         "modules/malli/src"
+                         "modules/otel/src"
+                         "modules/async/src"
+                         "modules/test/src"
+                         "tools/src"]
+          :test-paths ["modules/core/test"
+                       "modules/http-jdk/test"
+                       "modules/identity/test"
+                       "modules/identity-java/test"
+                       "modules/descriptor/test"
+                       "modules/client/test"
+                       "modules/malli/test"
+                       "modules/otel/test"
+                       "modules/async/test"
+                       "modules/test/test"
+                       "tools/test"]}]
+ ;; Test tiers (docs/architecture.md §10): ^:recorded, ^:live, ^:integration,
+ ;; otherwise unit. See cloazure.dev.kaocha-tiers.
+ :plugins [:cloazure.dev/kaocha-tiers]
+ :cloazure.dev.kaocha-tiers/default [:unit :recorded]}

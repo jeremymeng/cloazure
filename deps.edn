@@ -1,0 +1,82 @@
+;; cloazure monorepo root (docs/architecture.md §3).
+;; Each module under modules/ has its own deps.edn and is published separately
+;; as io.github.jeremymeng/cloazure-<module>. The root aliases pull every
+;; module in through :local/root for development, tests, lint and builds.
+{:paths []
+ :deps {org.clojure/clojure {:mvn/version "1.12.0"}}
+
+ :aliases
+ {;; REPL with every module and its tests: clojure -M:dev
+  :dev {:extra-deps {io.github.jeremymeng/cloazure-core {:local/root "modules/core"}
+                     io.github.jeremymeng/cloazure-http-jdk {:local/root "modules/http-jdk"}
+                     io.github.jeremymeng/cloazure-identity {:local/root "modules/identity"}
+                     io.github.jeremymeng/cloazure-identity-java {:local/root "modules/identity-java"}
+                     io.github.jeremymeng/cloazure-descriptor {:local/root "modules/descriptor"}
+                     io.github.jeremymeng/cloazure-client {:local/root "modules/client"}
+                     io.github.jeremymeng/cloazure-malli {:local/root "modules/malli"}
+                     io.github.jeremymeng/cloazure-otel {:local/root "modules/otel"}
+                     io.github.jeremymeng/cloazure-async {:local/root "modules/async"}
+                     io.github.jeremymeng/cloazure-test {:local/root "modules/test"}}
+        :extra-paths ["modules/core/test"
+                      "modules/http-jdk/test"
+                      "modules/identity/test"
+                      "modules/identity-java/test"
+                      "modules/descriptor/test"
+                      "modules/client/test"
+                      "modules/malli/test"
+                      "modules/otel/test"
+                      "modules/async/test"
+                      "modules/test/test"]}
+
+  ;; Kaocha (tests.edn). Tiers per docs/architecture.md §10:
+  ;;   clojure -M:test                           unit + recorded (default)
+  ;;   clojure -M:test --focus-meta :unit        one tier: :unit, :recorded,
+  ;;   clojure -M:test --focus-meta :live        :live or :integration
+  :test {:extra-deps {lambdaisland/kaocha {:mvn/version "1.91.1392"}
+                      io.github.jeremymeng/cloazure-core {:local/root "modules/core"}
+                      io.github.jeremymeng/cloazure-http-jdk {:local/root "modules/http-jdk"}
+                      io.github.jeremymeng/cloazure-identity {:local/root "modules/identity"}
+                      io.github.jeremymeng/cloazure-identity-java {:local/root "modules/identity-java"}
+                      io.github.jeremymeng/cloazure-descriptor {:local/root "modules/descriptor"}
+                      io.github.jeremymeng/cloazure-client {:local/root "modules/client"}
+                      io.github.jeremymeng/cloazure-malli {:local/root "modules/malli"}
+                      io.github.jeremymeng/cloazure-otel {:local/root "modules/otel"}
+                      io.github.jeremymeng/cloazure-async {:local/root "modules/async"}
+                      io.github.jeremymeng/cloazure-test {:local/root "modules/test"}}
+         :extra-paths ["modules/core/test"
+                       "modules/http-jdk/test"
+                       "modules/identity/test"
+                       "modules/identity-java/test"
+                       "modules/descriptor/test"
+                       "modules/client/test"
+                       "modules/malli/test"
+                       "modules/otel/test"
+                       "modules/async/test"
+                       "modules/test/test"
+                       "tools/src"
+                       "tools/test"]
+         :main-opts ["-m" "kaocha.runner"]}
+
+  ;; tools.build (build.clj):
+  ;;   clojure -T:build jar :module core
+  ;;   clojure -T:build jar-all | install :module core | deploy :module core
+  :build {:deps {io.github.clojure/tools.build {:mvn/version "0.10.5"}
+                 slipset/deps-deploy {:mvn/version "0.2.2"}}
+          :ns-default build}
+
+  ;; clj-kondo + reflection warnings + cljfmt: clojure -M:lint
+  ;; Rewrite formatting:                       clojure -M:lint fix
+  :lint {:extra-deps {clj-kondo/clj-kondo {:mvn/version "2024.11.14"}
+                      dev.weavejester/cljfmt {:mvn/version "0.13.0"}
+                      io.github.jeremymeng/cloazure-core {:local/root "modules/core"}
+                      io.github.jeremymeng/cloazure-http-jdk {:local/root "modules/http-jdk"}
+                      io.github.jeremymeng/cloazure-identity {:local/root "modules/identity"}
+                      io.github.jeremymeng/cloazure-identity-java {:local/root "modules/identity-java"}
+                      io.github.jeremymeng/cloazure-descriptor {:local/root "modules/descriptor"}
+                      io.github.jeremymeng/cloazure-client {:local/root "modules/client"}
+                      io.github.jeremymeng/cloazure-malli {:local/root "modules/malli"}
+                      io.github.jeremymeng/cloazure-otel {:local/root "modules/otel"}
+                      io.github.jeremymeng/cloazure-async {:local/root "modules/async"}
+                      io.github.jeremymeng/cloazure-test {:local/root "modules/test"}}
+         :extra-paths ["tools/src"]
+         :main-opts ["-m" "cloazure.dev.lint"]}}}

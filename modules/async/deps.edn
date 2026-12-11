@@ -1,0 +1,5 @@
+;; io.github.jeremymeng/cloazure-async (docs/architecture.md §3)
+{:paths ["src" "resources"]
+ :deps {org.clojure/clojure {:mvn/version "1.12.0"}
+        org.clojure/core.async {:mvn/version "1.6.681"}
+        io.github.jeremymeng/cloazure-core {:local/root "../core"}}}
