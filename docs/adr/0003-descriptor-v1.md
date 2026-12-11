@@ -79,8 +79,8 @@ exist. Both validators exercise the same valid fixtures and invalid mutations.
 EDN examples are parsed and checked for shape, operation references and WC.1 wire
 request compatibility; they are golden expectations, not a codec implementation
 or evidence that serialization/paging/polling is implemented. No network calls
-are needed. Root CI integration is left to the scaffold/tooling owner; this work
-stays within WC.2's owned paths, plus this explicitly requested ADR.
+are needed. Root CI now runs both validators: Ajv on Node 22 and networknt on the
+JDK 11/17/21 matrix.
 
 TypeSpec Azure core's `FinalStateValue` also defines `custom-link` and
 `custom-operation-reference`. v1 excludes both from the `final-state-via` enum;

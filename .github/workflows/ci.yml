@@ -64,9 +64,12 @@ jobs:
           path: |
             ~/.m2/repository
             ~/.gitlibs
-          key: clj-test-${{ hashFiles('deps.edn', 'modules/*/deps.edn') }}
+          key: clj-test-${{ hashFiles('deps.edn', 'modules/*/deps.edn', 'spec/descriptor/deps.edn') }}
           restore-keys: clj-test-
       - name: Unit and recorded tests (clojure -M:test)
+        run: clojure -M:test
+      - name: Descriptor contracts (networknt)
+        working-directory: spec/descriptor
         run: clojure -M:test
       - name: Build core jar (clojure -T:build jar :module core)
         run: clojure -T:build jar :module core
@@ -93,6 +96,22 @@ jobs:
           check test core client
       - name: Install core locally (clojure -T:build install :module core)
         run: clojure -T:build install :module core
+
+  descriptor:
+    name: Descriptor contracts (Ajv)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: spec/descriptor
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: spec/descriptor/package-lock.json
+      - run: npm ci
+      - run: npm test
 
   emitter:
     name: Emitter (npm lint, build, test)
