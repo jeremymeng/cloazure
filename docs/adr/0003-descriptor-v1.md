@@ -47,8 +47,15 @@ not changes to runtime implementations.
   assertion about streaming identity. LRO examples describe the initiating HTTP
   exchange and its decoded response, not the later polling sequence.
 - Body examples supply `content-type` from their single `content-types` entry
-  unless already declared as a constant header. Base64url golden values use
-  RFC 4648 URL-safe alphabet with padding; RFC 7231 values use IMF-fixdate in GMT.
+  unless already declared as a constant header. Base64url encoders emit the
+  RFC 4648 URL-safe alphabet without `=` padding; decoders accept both padded
+  and unpadded input. Standard base64 retains padding. This follows
+  [TypeSpec's HTTP encoding scenarios](https://github.com/microsoft/typespec/blob/main/packages/http-specs/specs/encode/bytes/main.tsp)
+  and Azure SDK [Java Base64Url](https://github.com/Azure/azure-sdk-for-java/blob/main/sdk/core/azure-core/src/main/java/com/azure/core/util/Base64Url.java)
+  and [.NET Base64Url](https://github.com/Azure/azure-sdk-for-net/blob/main/sdk/core/Azure.Core/src/Shared/Base64Url.cs),
+  rather than requiring the optional padding allowed by RFC 4648.
+  The fixtures cover unpadded encoding and both input forms for decoding.
+  RFC 7231 values use IMF-fixdate in GMT.
   These wire expectations are explicit so later codec/client work does not
   silently choose a different representation.
 - Ajv 8 and networknt JSON Schema Validator 1.5.6 are test-only dependencies in

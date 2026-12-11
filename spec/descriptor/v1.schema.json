@@ -241,6 +241,7 @@
         },
         {
           "type": "object", "additionalProperties": false, "required": ["kind", "encoding"],
+          "description": "Bytes encoding: base64 retains padding; base64url uses the RFC 4648 URL-safe alphabet, emits no '=' padding, and accepts padded or unpadded input when decoding.",
           "properties": {"kind": {"const": "bytes"}, "encoding": {"enum": ["base64", "base64url", "binary"]}}
         },
         {

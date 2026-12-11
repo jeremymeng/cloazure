@@ -188,6 +188,10 @@ A TypeRef is a JSON object with a `kind`:
 
 The `java.time` mappings are what the codec (W3.4) produces. In `.cljc` code, these conversions sit behind reader conditionals.
 
+For bytes with `encoding: "base64url"`, encoders emit the RFC 4648 URL-safe
+alphabet without `=` padding. Decoders accept both padded and unpadded input.
+Standard `base64` encoding retains padding.
+
 ## 9. Type
 - **Model:**
   ```json
@@ -273,10 +277,11 @@ EDN readers for future test adapters:
 | `cloazure/time` | ISO time string | `java.time.LocalTime` |
 | `cloazure/duration` | ISO duration string | `java.time.Duration` |
 
-Decimal EDN literals use `M`. The base64url fixture uses RFC 4648 URL-safe
-alphabet with padding; RFC 7231 datetimes use IMF-fixdate in GMT. Dictionary,
-unknown and additional-property keys stay strings even when nested. Synthetic
-fixtures use `cloazure/handwritten` provenance and a zero commit SHA.
+Decimal EDN literals use `M`. The base64url fixtures encode `[251 255]` as `-_8`
+and decode both `-_8` and `-_8=` to those bytes; RFC 7231 datetimes use IMF-fixdate
+in GMT. Dictionary, unknown and additional-property keys stay strings even when
+nested. Synthetic fixtures use `cloazure/handwritten` provenance and a zero
+commit SHA.
 
 The standalone [contract checks](../spec/descriptor/README.md) validate schema,
 references/coverage, example readability and WC.1 wire shapes, without pretending
