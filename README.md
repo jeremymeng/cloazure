@@ -25,7 +25,7 @@ opt-in ([`docs/architecture.md`](docs/architecture.md) §3).
 |---|---|---|---|
 | `modules/core` | `io.github.jeremymeng/cloazure-core` | `cloazure.core.*` | — |
 | `modules/http-jdk` | `io.github.jeremymeng/cloazure-http-jdk` | `cloazure.http.jdk` | core |
-| `modules/identity` | `io.github.jeremymeng/cloazure-identity` | `cloazure.identity.*` | core |
+| `modules/identity` | `io.github.jeremymeng/cloazure-identity` | `cloazure.identity.*` | core, http-jdk |
 | `modules/identity-java` | `io.github.jeremymeng/cloazure-identity-java` | `cloazure.identity.java` | core, identity |
 | `modules/descriptor` | `io.github.jeremymeng/cloazure-descriptor` | `cloazure.descriptor.*` | core |
 | `modules/client` | `io.github.jeremymeng/cloazure-client` | `cloazure.client` | core, descriptor, http-jdk |
