@@ -49,5 +49,11 @@ Transport timeouts and connection failures use `unavailable`; failures
 before headers complete the future exceptionally, and body-read failures
 throw anomaly-bearing `ex-info` from the stream.
 
+On JDK 11–15, `HttpClient` cannot abort an exchange that is still waiting for
+response headers (JDK-8245462, fixed in JDK 16). The returned future still
+fails with `interrupted` immediately, and a late response body is closed as
+soon as it arrives, but the underlying connection is released only then (or
+when a transport timeout fires).
+
 Always close response bodies, even when ignoring an HTTP error response.
 Closing or reaching EOF releases timers and cancellation listeners.
