@@ -39,5 +39,6 @@ pipeline policies (no authorization, retry or user-agent additions). Synthetic
 provenance uses a zero SHA and `handwritten-v1`, not a claim of generated Azure
 API compatibility.
 
-Contract clarifications and remaining custom LRO strategy gaps are recorded
+Contract clarifications, including why the custom LRO final-state values are
+excluded from v1, are recorded
 in [ADR 0003](../../docs/adr/0003-descriptor-v1.md), proposed for H5 review.

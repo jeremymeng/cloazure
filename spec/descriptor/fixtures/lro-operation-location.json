@@ -13,9 +13,7 @@
       "name": "jobs-client",
       "operations": [
         "begin-job",
-        "begin-original",
-        "begin-custom-link",
-        "begin-custom-operation"
+        "begin-original"
       ],
       "params": [],
       "parent": null
@@ -23,86 +21,6 @@
   },
   "descriptor-version": 1,
   "operations": {
-    "begin-custom-link": {
-      "body": null,
-      "client": "jobs-client",
-      "deprecated": false,
-      "error": null,
-      "http": {
-        "method": "post",
-        "path": "/jobs/custom-link"
-      },
-      "kind": "lro",
-      "lro": {
-        "final-state-via": "custom-link",
-        "final-type": {
-          "kind": "string"
-        },
-        "polling": {
-          "default-interval-ms": 1000
-        },
-        "result-path": [
-          "result"
-        ]
-      },
-      "name": "begin-custom-link",
-      "paging": null,
-      "params": [],
-      "responses": [
-        {
-          "content-types": [
-            "application/json"
-          ],
-          "headers": [],
-          "status": [
-            202
-          ],
-          "type": {
-            "kind": "unknown"
-          }
-        }
-      ],
-      "wire": "beginCustomLink"
-    },
-    "begin-custom-operation": {
-      "body": null,
-      "client": "jobs-client",
-      "deprecated": false,
-      "error": null,
-      "http": {
-        "method": "post",
-        "path": "/jobs/custom-operation"
-      },
-      "kind": "lro",
-      "lro": {
-        "final-state-via": "custom-operation-reference",
-        "final-type": {
-          "kind": "string"
-        },
-        "polling": {
-          "default-interval-ms": 1000
-        },
-        "result-path": null
-      },
-      "name": "begin-custom-operation",
-      "paging": null,
-      "params": [],
-      "responses": [
-        {
-          "content-types": [
-            "application/json"
-          ],
-          "headers": [],
-          "status": [
-            202
-          ],
-          "type": {
-            "kind": "unknown"
-          }
-        }
-      ],
-      "wire": "beginCustomOperation"
-    },
     "begin-job": {
       "body": null,
       "client": "jobs-client",

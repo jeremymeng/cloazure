@@ -11,14 +11,4 @@
   {:name "Original URI final state may have no result"
    :operation "begin-original" :client-params {} :request {}
    :wire-request {:method :put :url "https://example.test/jobs/original" :query {} :headers {}}
-   :wire-response {:status 202 :headers {} :body nil} :result nil}
-  {:name "Custom-link shape only; polling semantics require a later contract"
-   :operation "begin-custom-link" :client-params {} :request {}
-   :wire-request {:method :post :url "https://example.test/jobs/custom-link" :query {} :headers {}}
-   :wire-response {:status 202 :headers {"content-type" "application/json"} :body "{\"pollUrl\":\"https://example.test/polls/1\"}"}
-   :result {"pollUrl" "https://example.test/polls/1"}}
-  {:name "Custom-operation-reference shape only"
-   :operation "begin-custom-operation" :client-params {} :request {}
-   :wire-request {:method :post :url "https://example.test/jobs/custom-operation" :query {} :headers {}}
-   :wire-response {:status 202 :headers {"content-type" "application/json"} :body "{\"operationId\":\"1\"}"}
-   :result {"operationId" "1"}}]}
+   :wire-response {:status 202 :headers {} :body nil} :result nil}]}

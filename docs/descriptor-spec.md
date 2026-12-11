@@ -160,11 +160,11 @@ This is the contract between the TypeScript emitter and the Clojure runtime. Bot
   "polling": {"default-interval-ms": 1000}
 }
 ```
-- `final-state-via`: `operation-location` | `azure-async-operation` | `location` | `original-uri` | `custom-link` | `custom-operation-reference`. Values follow TCGC/Azure LRO semantics.
+- `final-state-via`: `operation-location` | `azure-async-operation` | `location` | `original-uri`. Values follow TCGC/Azure LRO semantics.
 - `result-path`: wire path into the final body when the logical result is nested (TCGC `resultSegments`).
 - The runtime chooses the polling strategy from response headers, in this order: `Operation-Location`, then `Azure-AsyncOperation`, then `Location`, then status on the resource. `final-state-via` decides where the final result comes from. Terminal statuses (case-insensitive) are `succeeded`, `failed` and `canceled`/`cancelled`.
 - For `lro-paging` ops, `paging` describes the final result.
-- `custom-link` and `custom-operation-reference` are reserved strategy tokens in v1. The draft does not yet define the extra strategy data needed to execute them. Their fixtures cover structural representation only; consumers must request a contract extension before relying on such data, not guess a strategy.
+- TypeSpec Azure core's `custom-link` and `custom-operation-reference` final-state values are not part of v1. The emitter maps `custom-operation-reference` to `operation-location` and emits a warning naming the operation. It fails emission with a clear diagnostic naming the operation on `custom-link`. Supporting `custom-link` (a final-result link in a response-body field) needs a future contract extension. See [ADR 0003](adr/0003-descriptor-v1.md).
 
 ## 8. TypeRef
 A TypeRef is a JSON object with a `kind`:

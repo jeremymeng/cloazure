@@ -167,8 +167,9 @@ Design: `cloazure-architecture.md` (cited as **A§n**). Descriptor contract: `cl
   - Acceptance: vitest cases from small inline `.tsp` programs, including a shadowed client param that emits the warning; the output validates against `v1.schema.json`.
 - **W3.2**
   - D§6–7 paging/LRO, `lro-paging`, one file per api-version, provenance.
+  - LRO final state per D§7: map TypeSpec `custom-operation-reference` to `operation-location` with a warning; fail emission with a clear diagnostic on `custom-link` (a future contract extension is needed if a pilot service hits it).
   - Golden tests compile Key Vault Secrets, App Configuration and ARM Resources at pinned SHAs (recorded in `emitter/test/goldens/specs.json`) using the specs repo's lockfile at that SHA.
-  - Acceptance: goldens stable across two runs; schema-valid; ARM Resources includes resource-group create (LRO) and list (paging).
+  - Acceptance: goldens stable across two runs; schema-valid; ARM Resources includes resource-group create (LRO) and list (paging); vitest cases from inline `.tsp` programs show `custom-operation-reference` emitted as `operation-location` with a warning and `custom-link` failing with the diagnostic.
 - **W3.3**
   - Loads JSON (file, classpath, string) and validates `descriptor-version`.
   - Keywordizes per A§6; builds indexes: ops by name, types by name, `name↔wire` tables per model and op, client tree.

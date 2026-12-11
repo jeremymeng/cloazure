@@ -82,7 +82,34 @@ or evidence that serialization/paging/polling is implemented. No network calls
 are needed. Root CI integration is left to the scaffold/tooling owner; this work
 stays within WC.2's owned paths, plus this explicitly requested ADR.
 
-The draft mentions custom-link/custom-operation-reference final-state strategies
-but supplies no strategy-specific fields. The fixtures preserve those enum
-values without inventing fields or promising executable polling support; a
-future consumer needing more data must request a coordinated contract change.
+TypeSpec Azure core's `FinalStateValue` also defines `custom-link` and
+`custom-operation-reference`. v1 excludes both from the `final-state-via` enum;
+an earlier draft kept them as structural-only reserved tokens, which no
+consumer could execute. Research behind the decision:
+
+- TypeSpec Azure core
+  ([final-state.ts](https://github.com/Azure/typespec-azure/blob/main/packages/typespec-azure-core/src/state/final-state.ts),
+  [lro-helpers.ts](https://github.com/Azure/typespec-azure/blob/main/packages/typespec-azure-core/src/lro-helpers.ts))
+  produces `custom-link` when the final-result link is a response-body field,
+  and `custom-operation-reference` when the status monitor or final result is a
+  referenced operation. Header links already resolve to the four standard
+  values.
+- The C# emitter
+  ([operation-final-state-via.ts](https://github.com/microsoft/typespec/blob/main/packages/http-client-csharp/emitter/src/type/operation-final-state-via.ts))
+  maps `custom-operation-reference` to `operation-location`, as a workaround
+  for specs that should have produced `operation-location`, and throws
+  "Unsupported LRO final state value" for `custom-link`.
+- The JS/TS emitter
+  ([autorest.typescript typespec-ts](https://github.com/Azure/autorest.typescript/tree/main/packages/typespec-ts))
+  writes `resourceLocationConfig` only for the four standard values;
+  [core-lro's `ResourceLocationConfig`](https://github.com/Azure/azure-sdk-for-js/blob/main/sdk/core/core-lro/src/http/models.ts)
+  accepts only `azure-async-operation`, `location`, `original-uri` and
+  `operation-location`. Java chooses polling from polling metadata; Python's
+  TypeSpec emitter doesn't pass final-state-via through; Go uses it only with
+  `@useFinalStateVia`.
+
+Decision: like C#, the emitter maps `custom-operation-reference` to
+`operation-location` with a warning, and fails emission with a clear diagnostic
+on `custom-link` (descriptor spec §7, plan W3.2). If a pilot service hits
+`custom-link`, supporting it needs a coordinated v1 contract extension that
+defines the body-link strategy data, not a guessed strategy.

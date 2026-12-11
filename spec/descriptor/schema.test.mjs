@@ -129,7 +129,7 @@ test("fixtures cover every TypeRef, encoding, format and strategy", () => {
   covers("format", ["uri", "uuid", "url", "eTag", "armId"]);
   covers("collection", ["csv", "ssv", "tsv", "pipes", "multi"]);
   covers("final-state-via", ["operation-location", "azure-async-operation", "location",
-    "original-uri", "custom-link", "custom-operation-reference"]);
+    "original-uri"]);
   covers("type", ["oauth2", "api-key", "none"]);
   covers("in", ["endpoint", "path", "query", "header", "body-property", "body"]);
   covers("mode", ["param", "spread"]);
