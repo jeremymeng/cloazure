@@ -142,8 +142,20 @@
         messages (map :message entries)]
     (is (= 200 (:status response)))
     (is (= 2 (count (filter #(str/starts-with? % "Request [") messages))))
-    (is (some #(re-find #"Response \[\] 503 " %) messages))
-    (is (some #(re-find #"Response \[\] 200 " %) messages))))
+    (is (some #(str/starts-with? % "Request [] attempt 1 GET https://h.test/") messages))
+    (is (some #(re-find #"Response \[\] attempt 1 503 " %) messages))
+    (is (some #(str/starts-with? % "Request [] attempt 2 GET https://h.test/") messages))
+    (is (some #(re-find #"Response \[\] attempt 2 200 " %) messages))))
+
+(deftest failure-records-include-the-attempt
+  (let [policy (logging/logging-policy)
+        send (policy (fn [_] (future/failed (ex-info "reset" {:cognitect.anomalies/category
+                                                              :cognitect.anomalies/fault}))))
+        [_ entries] (capture #(try (await (send {:method :get :url "https://h.test/"
+                                                 :cloazure/ctx {:attempt 3}}))
+                                   (catch ExceptionInfo e e)))]
+    (is (some #(re-find #"Request \[\] attempt 3 failed \(\d+ ms\): fault: reset" %)
+              (map :message entries)))))
 
 (deftest disabled-level-logs-nothing
   (let [[response entries] (capture #{:info}
@@ -161,14 +173,33 @@
                    {:additional-allowed-query-params "sig"}]]
     (is (thrown-with-msg? ExceptionInfo #"Logging options" (logging/logging-policy options)))))
 
+(deftest cancel-callback-logger-installation
+  (let [previous (cancel/set-callback-error-handler! nil)]
+    (try
+      (testing "creating a policy installs the logger once when no handler is set"
+        (logging/logging-policy)
+        (is (= logging/log-cancel-callback-error (cancel/callback-error-handler)))
+        (is (false? (logging/install-cancel-callback-logger!)) "idempotent"))
+      (testing "a user's own handler is never replaced"
+        (let [mine (fn [_ _])]
+          (cancel/set-callback-error-handler! mine)
+          (logging/logging-policy)
+          (is (false? (logging/install-cancel-callback-logger!)))
+          (is (identical? mine (cancel/callback-error-handler)))))
+      (finally (cancel/set-callback-error-handler! previous)))))
+
 (deftest cancel-callback-errors-are-logged-at-warn
-  (let [token (cancel/token)
+  (let [previous (cancel/set-callback-error-handler! nil)
+        _ (logging/logging-policy)
+        token (cancel/token)
         boom (RuntimeException. "callback failed")
         ran (atom false)
-        [_ entries] (capture (fn []
-                               (cancel/on-cancel token (fn [_] (throw boom)))
-                               (cancel/on-cancel token (fn [_] (reset! ran true)))
-                               (cancel/cancel! token)))]
+        [_ entries] (try
+                      (capture (fn []
+                                 (cancel/on-cancel token (fn [_] (throw boom)))
+                                 (cancel/on-cancel token (fn [_] (reset! ran true)))
+                                 (cancel/cancel! token)))
+                      (finally (cancel/set-callback-error-handler! previous)))]
     (is @ran)
     (is (= 1 (count entries)))
     (let [{:keys [level throwable message]} (first entries)]

@@ -144,7 +144,11 @@
    retry once it is cancelled, and a cancel aborts a pending sleep with the
    token's reason. With [:cloazure/ctx :timeout-ms], a retry whose delay would
    reach the overall deadline is not attempted; the last response or failure
-   is returned instead."
+   is returned instead.
+
+   Each attempt's request carries its 1-based attempt number at
+   [:cloazure/ctx :attempt] (1 for the first try, as Java's requestRetryCount
+   and Go's Try=n count it)."
   ([] (retry-policy {}))
   ([options]
    (let [{:keys [max-retries max-delay-ms clock] :as options}
@@ -167,7 +171,7 @@
                    (send-attempt [n]
                      (try
                        (cancel/throw-if-cancelled! token)
-                       (let [attempt (next request)]
+                       (let [attempt (next (assoc-in request [:cloazure/ctx :attempt] (inc n)))]
                          (when-not (instance? CompletableFuture attempt)
                            (throw (failure anomaly/incorrect "A send function must return CompletableFuture")))
                          (.whenComplete ^CompletableFuture attempt

@@ -94,3 +94,11 @@ into a service error. `retry` plugs into the existing `:retry` slot.
 Acceptance is table-driven unit tests using the stub transport and a fake
 clock. The only real waits are a 10 ms fixed delay and a 20 ms pipeline
 timeout.
+
+## Notes
+
+- 2026-12-11 (W1.4, ADR 0006): retry now passes each attempt's request with
+  its 1-based attempt number at `[:cloazure/ctx :attempt]` (1 for the first
+  try, as Java and Go count it; .NET's `RetryNumber` is this minus 1). The
+  rest of the request, `:cloazure/ctx` included, is unchanged. The logging
+  policy includes the number in its records. No retry behavior changed.

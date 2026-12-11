@@ -1,10 +1,7 @@
 (ns cloazure.core.policies.logging
   "HTTP logging policy for the :logging SDK slot (W1.4) and logging of
    on-cancel callback exceptions. See ADR 0006 for the allow-lists, levels and
-   message format.
-
-   Loading this namespace installs log-cancel-callback-error as the
-   cloazure.core.cancel callback error handler."
+   message format."
   (:require [cloazure.core.anomaly :as anomaly]
             [cloazure.core.cancel :as cancel]
             [clojure.string :as str]
@@ -138,6 +135,19 @@
                            ":additional-allowed-headers and :additional-allowed-query-params"))))
   options)
 
+(defn log-cancel-callback-error
+  "cloazure.core.cancel callback error handler: logs an exception thrown by an
+   on-cancel callback at warning level, with the cancel reason's message."
+  [exception reason]
+  (log/warn exception (str "An on-cancel callback threw; cancel reason: " (ex-message reason))))
+
+(defn install-cancel-callback-logger!
+  "Installs log-cancel-callback-error as the cloazure.core.cancel callback
+   error handler if no handler is set, so a user's own handler is never
+   replaced. Idempotent. Returns true if this call installed it."
+  []
+  (cancel/compare-and-set-callback-error-handler! nil log-cancel-callback-error))
+
 (defn logging-policy
   "Returns middleware for the :logging SDK slot of pipeline/assemble. It sits
    inside retry and redirect, so it logs every HTTP attempt. Options:
@@ -149,6 +159,8 @@
 
    Logs one record per request and one per response or failure, under the
    cloazure.core.policies.logging logger, only when the level is enabled.
+   Records include [:cloazure/ctx :attempt] (set by the retry policy) when
+   present. Creating the policy calls install-cancel-callback-logger!.
    Header and query values not on the allow-lists become \"REDACTED\"; names
    are matched case-insensitively. Bodies are never logged or read: the
    request record names the body type only, and response streams are left
@@ -161,11 +173,14 @@
          headers-allowed (into default-allowed-headers (lower-names additional-allowed-headers))
          query-allowed (into default-allowed-query-params
                              (lower-names additional-allowed-query-params))]
+     (install-cancel-callback-logger!)
      (fn [next]
        (fn [request]
          (if-not (log/enabled? level)
            (next request)
            (let [id (get-in request [:headers "x-ms-client-request-id"] "")
+                 attempt (get-in request [:cloazure/ctx :attempt])
+                 tag (str "[" id "]" (when attempt (str " attempt " attempt)))
                  safe-url (sanitized-url request query-allowed)
                  start (System/nanoTime)
                  elapsed-ms #(quot (- (System/nanoTime) start) 1000000)
@@ -173,13 +188,13 @@
                                (let [error (unwrap error)
                                      category (some-> (ex-data error) :cognitect.anomalies/category name)]
                                  (log/log level
-                                          (str "Request [" id "] failed (" (elapsed-ms) " ms): "
+                                          (str "Request " tag " failed (" (elapsed-ms) " ms): "
                                                (when category (str category ": "))
                                                (scrub (or (ex-message error) (.getName (class error)))
                                                       request safe-url)))))]
              (try
                (log/log level
-                        (str "Request [" id "] " (str/upper-case (name (:method request))) " " safe-url
+                        (str "Request " tag " " (str/upper-case (name (:method request))) " " safe-url
                              " headers: " (pr-str (sanitized-headers (:headers request) headers-allowed))
                              " body: " (body-kind (:body request))))
                (catch Exception _ (log/log level "Failed to log request")))
@@ -195,19 +210,10 @@
                                       (if error
                                         (log-failure error)
                                         (log/log level
-                                                 (str "Response [" id "] " (:status response)
+                                                 (str "Response " tag " " (:status response)
                                                       " (" (elapsed-ms) " ms) headers: "
                                                       (pr-str (sanitized-headers (:headers response)
                                                                                  headers-allowed)))))
                                       (catch Exception _ nil))))))
                result))))))))
 
-(defn log-cancel-callback-error
-  "cloazure.core.cancel callback error handler: logs an exception thrown by an
-   on-cancel callback at warning level, with the cancel reason's message."
-  [exception reason]
-  (log/warn exception (str "An on-cancel callback threw; cancel reason: " (ex-message reason))))
-
-#_{:clj-kondo/ignore [:unused-private-var]}
-(defonce ^:private cancel-handler-installed
-  (do (cancel/set-callback-error-handler! log-cancel-callback-error) true))

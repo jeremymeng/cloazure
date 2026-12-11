@@ -9,8 +9,8 @@
    Functions that read a token accept nil as a token that is never cancelled.
 
    Exceptions thrown by on-cancel callbacks go to set-callback-error-handler!;
-   loading cloazure.core.policies.logging installs a handler that logs them at
-   warning level (ADR 0006)."
+   creating a logging-policy installs a handler that logs them at warning
+   level when no handler is set (ADR 0006)."
   #?(:clj (:require [cloazure.core.anomaly :as anomaly]))
   #?(:clj (:import (clojure.lang ExceptionInfo)
                    (java.util.concurrent CompletableFuture))))
@@ -46,20 +46,32 @@
        (when-let [^CancelToken t (checked t)]
          (.getNow ^CompletableFuture (.-signal t) nil)))
 
-     (defonce ^:private callback-error-handler (atom nil))
+     (defonce ^:private handler-atom (atom nil))
 
      (defn set-callback-error-handler!
        "Sets (handler exception reason), called when an on-cancel callback
-        throws; nil clears it. Loading cloazure.core.policies.logging installs
-        one that logs at warning level; without a handler they are swallowed.
-        The handler's own exceptions are ignored. Returns the previous handler."
+        throws; nil clears it. Creating a cloazure.core.policies.logging
+        logging-policy installs one that logs at warning level if none is set;
+        without a handler they are swallowed. The handler's own exceptions are
+        ignored. Returns the previous handler."
        [handler]
-       (first (reset-vals! callback-error-handler handler)))
+       (first (reset-vals! handler-atom handler)))
+
+     (defn callback-error-handler
+       "Returns the current on-cancel callback error handler, or nil."
+       []
+       @handler-atom)
+
+     (defn compare-and-set-callback-error-handler!
+       "Sets the callback error handler to new only if the current one is
+        identical to old (nil for none). Returns true if it was set."
+       [old new]
+       (compare-and-set! handler-atom old new))
 
      (defn- run-callback [f reason]
        (try (f reason)
             (catch Exception e
-              (when-let [handler @callback-error-handler]
+              (when-let [handler @handler-atom]
                 (try (handler e reason) (catch Exception _ nil))))))
 
      (defn cancelled?

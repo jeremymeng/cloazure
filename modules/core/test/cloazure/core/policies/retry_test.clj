@@ -258,7 +258,10 @@
     (is (= [:request-id :retry :count] (mapv :name entries)))
     (is (= 200 (:status response)))
     (is (= 3 (count @attempts)) "per-retry policies run once per attempt")
-    (is (= 1 (count (set (map #(get-in % [:headers "x-ms-client-request-id"]) @stub)))))))
+    (is (= 1 (count (set (map #(get-in % [:headers "x-ms-client-request-id"]) @stub)))))
+    (testing "each attempt carries its 1-based number in :cloazure/ctx, keeping the rest"
+      (is (= [1 2 3] (mapv #(get-in % [:cloazure/ctx :attempt]) @attempts)))
+      (is (every? #(cancel/token? (get-in % [:cloazure/ctx :cancel])) @attempts)))))
 
 (deftest real-sleep-and-options
   (let [stub (transport/test-transport [{:status 503} {:status 200}])

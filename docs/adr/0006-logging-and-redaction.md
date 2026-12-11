@@ -1,6 +1,6 @@
 # ADR 0006: Logging and redaction policy
 
-- Status: proposed (needs the user's review; see "Decisions for review")
+- Status: accepted (reviewed by the user on 2026-12-11, after a cross-SDK review)
 - Date: 2026-12-11
 - Sources: [W1.4](https://github.com/jeremymeng/cloazure/issues/17),
   [architecture sections 4.3 and 9](../architecture.md),
@@ -56,6 +56,9 @@ through options; bodies off by default.
 [go-san]: https://github.com/Azure/azure-sdk-for-go/blob/main/sdk/azcore/internal/sanitizer/sanitizer.go
 [rust-log]: https://github.com/Azure/azure-sdk-for-rust/blob/main/sdk/core/typespec_client_core/src/http/policies/logging.rs
 [rust-san]: https://github.com/Azure/azure-sdk-for-rust/blob/main/sdk/core/typespec_client_core/src/http/sanitizer.rs
+[java-retry]: https://github.com/Azure/azure-sdk-for-java/blob/main/sdk/core/azure-core/src/main/java/com/azure/core/http/policy/RetryPolicy.java
+[go-retry]: https://github.com/Azure/azure-sdk-for-go/blob/main/sdk/azcore/runtime/policy_retry.go
+[net-retry]: https://github.com/Azure/azure-sdk-for-net/blob/main/sdk/core/Azure.Core/src/Pipeline/RetryPolicy.cs
 
 ## Decisions
 
@@ -87,12 +90,14 @@ through options; bodies off by default.
   `on-cancel` callback exceptions are logged at `:warn` with the exception, as
   ADR 0004 requires.
 - **Records.** One record before each attempt and one after it:
-  - `Request [<x-ms-client-request-id>] GET <url> headers: {…} body: <kind>`
-  - `Response [<id>] 200 (<elapsed> ms) headers: {…}`
-  - `Request [<id>] failed (<elapsed> ms): <category>: <message>`
+  - `Request [<x-ms-client-request-id>] attempt <n> GET <url> headers: {…} body: <kind>`
+  - `Response [<id>] attempt <n> 200 (<elapsed> ms) headers: {…}`
+  - `Request [<id>] attempt <n> failed (<elapsed> ms): <category>: <message>`
 
   Headers are printed as a sorted EDN map. The client request id plays the
   role of .NET's `[requestId]`; it's empty without the request-id policy.
+  `attempt <n>` is omitted when the request has no
+  `[:cloazure/ctx :attempt]` (no retry policy in the pipeline).
 - **Failures.** The anomaly category and message are logged, not the
   exception object, because a backend would print the cause chain unscrubbed.
   Occurrences of the raw request URL in the message are replaced by the
@@ -107,35 +112,48 @@ through options; bodies off by default.
   swallowed (Python does the same). The policy passes the request through
   unchanged and returns `next`'s future itself, so the ADR 0004 cancellation
   contract holds with no cancel code (rule 4: an observe-only policy).
-- **Cancel callback handler.** `log-cancel-callback-error` is public, and
-  loading the namespace installs it once (`defonce`) with
-  `cancel/set-callback-error-handler!`. A user handler set after loading
-  replaces it.
-- **Retry attempt numbers.** Not logged. The retry policy (ADR 0005) doesn't
-  put an attempt number in `:cloazure/ctx`, and W1.4 doesn't change retry.
-  Each attempt is still visible as its own request/response pair with the
-  same client request id.
+- **Cancel callback handler.** `log-cancel-callback-error` is public.
+  Loading the namespace has no side effects. Creating a `logging-policy` calls
+  `install-cancel-callback-logger!`, which installs the logger only when no
+  handler is set (`cancel/compare-and-set-callback-error-handler!` with `nil`),
+  so a user's own handler is never replaced, and repeated calls are no-ops.
+  `cancel/callback-error-handler` returns the current handler. A user can
+  still replace the logger later with `cancel/set-callback-error-handler!`.
+- **Retry attempt numbers.** The retry policy sets `[:cloazure/ctx :attempt]`
+  on each attempt's request (ADR 0005, 2026-12-11 note), and the request,
+  response and failure records include it. It's 1-based: 1 for the first try,
+  2 for the first retry. That matches Java (`RetryPolicy` sets
+  `requestRetryCount` to `tryCount + 1`, which `HttpLoggingPolicy` logs as
+  `tryCount`; [RetryPolicy.java][java-retry]) and Go (`try := int32(1)`,
+  logged as `Try=n`; [policy_retry.go][go-retry]). .NET counts retries
+  instead: `HttpMessage.RetryNumber` is 0 on the first try and is logged only
+  in its "Request retrying" event ([RetryPolicy.cs][net-retry]), so .NET's
+  `RetryNumber` is our attempt minus 1.
 - **`:log-opts`.** The `:cloazure/ctx :log-opts` key reserved in the
   architecture isn't read yet; per-call logging options are left for later.
 - **Dependency.** `org.clojure/tools.logging` 1.3.0 was already a core
   dependency (architecture section 3); no dependency changes.
 
-## Decisions for review
+## Review outcome (2026-12-11)
 
-1. Header list: the .NET/Go list plus `x-ms-error-code`, `retry-after-ms`,
-   `x-ms-retry-after-ms` (rather than one SDK's list exactly).
-2. All HTTP records at one configurable level (default debug), with no
-   warning level for error statuses or failures (unlike .NET and Java).
-3. The cancel-callback handler is installed as a side effect of loading the
-   logging namespace.
-4. No retry attempt number. Alternatives: retry adds `[:cloazure/ctx :attempt]`
-   (a W1.3 follow-up, like Java's `requestRetryCount` context key), or
-   logging counts attempts per call itself, as Go does.
-5. No opt-in body logging in v0.
+1. Header list (.NET/Go list plus `x-ms-error-code`, `retry-after-ms`,
+   `x-ms-retry-after-ms`): accepted.
+2. All HTTP records at one configurable level, default debug, with no
+   warning level for error statuses or failures: accepted.
+3. Cancel-callback handler: changed from "installed when the namespace loads"
+   to "installed when a `logging-policy` is created, only if no handler is
+   set".
+4. Retry attempt number: changed from "not logged" to "retry sets
+   `[:cloazure/ctx :attempt]` and logging includes it". The user approved
+   changing the W1.3 retry files in this PR.
+5. No opt-in body logging in v0: accepted.
 
 ## Consequences
 
-Adds `cloazure.core.policies.logging` to core. Acceptance is unit tests that
+Adds `cloazure.core.policies.logging` to core, `callback-error-handler` and
+`compare-and-set-callback-error-handler!` to `cloazure.core.cancel`, and the
+`:attempt` key to retry's per-attempt requests. Acceptance is unit tests that
 capture `tools.logging` output with `clojure.tools.logging.test` while sending
 `authorization`, `set-cookie`, `sig` in the URL and `SIG` in `:query` through
-the pipeline, and check that none of the secret values appear.
+the pipeline, and check that none of the secret values appear. Further tests
+cover attempt numbers in the records and the handler installation.

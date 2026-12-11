@@ -86,7 +86,7 @@ These maps are the **HTTP/wire level** that policies and transports see. Kebab-c
  :query   {"api-version" "7.5"}                           ; string keys; values String or vector of String
  :headers {"accept" "application/json"}                   ; lower-case string names; String values
  :body    <byte[] | String | InputStream | (fn [] InputStream) | nil> ; a function is called once per send, so it can be replayed
- :cloazure/ctx {:cancel <CancelToken> :try-timeout-ms .. :timeout-ms .. :trace-ctx .. :log-opts ..}}
+ :cloazure/ctx {:cancel <CancelToken> :try-timeout-ms .. :timeout-ms .. :attempt .. :trace-ctx .. :log-opts ..}}
 
 {:status 200 :headers {"content-type" "..."} :body <InputStream|byte[]|nil> :request <request>}
 ```
@@ -320,7 +320,7 @@ TypeSpec services may have sub-clients (operation groups). Each operation record
 - `:validate :request | :response | :both | nil` (default `nil`). `doc` always shows the schema. Malli generators make test data easy.
 
 ## 9. Observability
-- **Logging** via `clojure.tools.logging`. Headers and query params use an allow-list (others are redacted); bodies are off by default. Loading the logging namespace also logs `on-cancel` callback exceptions at warning level (ADR 0006).
+- **Logging** via `clojure.tools.logging`. Headers and query params use an allow-list (others are redacted); bodies are off by default. Records include the retry attempt number (`[:cloazure/ctx :attempt]`, 1-based, set by retry). Creating a logging policy also installs a handler that logs `on-cancel` callback exceptions at warning level, unless a handler is already set (ADR 0006).
 - **Tracing**: the `otel` module adds a span per operation (`az.namespace`, `az.client_request_id`) and per HTTP attempt (`http.request.method`, `server.address`, `http.response.status_code`, …), and propagates W3C `traceparent`. It uses the OTel API only, so the user supplies the SDK.
 
 ## 10. Testing strategy — live first
