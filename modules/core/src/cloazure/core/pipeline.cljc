@@ -138,6 +138,14 @@
          (ex-info message {:cognitect.anomalies/category anomaly/unavailable
                            :cognitect.anomalies/message message})))
 
+     (defn- call-error
+       "Once the call's token is cancelled, any downstream failure reports the
+        token's reason (interrupted or timed out) rather than the abort error."
+       [token error]
+       (try (cancel/throw-if-cancelled! token)
+            (request-error error)
+            (catch ExceptionInfo reason reason)))
+
      (defn- close-body [response]
        (when (instance? InputStream (:body response))
          (.close ^InputStream (:body response))))
@@ -152,8 +160,9 @@
    caller token in the request. It is cancelled when the caller's token is
    cancelled or the returned future is cancelled (reason :interrupted), or
    when the overall :timeout-ms elapses (reason :unavailable). The returned
-   future then fails with that reason at once; policies and the transport see
-   the token and abort their own work (see cloazure.core.protocols)."
+   future then fails with that reason as soon as the token's callbacks have
+   run; policies and the transport see the token and abort their own work
+   (see cloazure.core.protocols)."
        [entries transport]
        (check-entries entries)
        (let [send-fn (cond
@@ -175,14 +184,17 @@
                      token (cancel/token)
                      result (CompletableFuture.)
                      timer (CompletableFuture.)
-                     unregister (cancel/on-cancel token #(.completeExceptionally result %))
-                     unlink (cancel/on-cancel caller #(cancel/cancel! token %))]
+                     ;; Fail the result only after cancel! has run every
+                     ;; callback, so downstream work is already told to abort.
+                     cancel-call (fn [reason]
+                                   (cancel/cancel! token reason)
+                                   (.completeExceptionally result reason))
+                     unlink (cancel/on-cancel caller cancel-call)]
                  (.whenComplete result
                                 (reify BiConsumer
                                   (accept [_ _ _]
                                     (when (.isCancelled result)
                                       (cancel/cancel! token))
-                                    (unregister)
                                     (unlink)
                                     (.complete timer nil))))
                  (when timeout-ms
@@ -190,7 +202,7 @@
                                   (reify BiConsumer
                                     (accept [_ _ error]
                                       (when (instance? TimeoutException error)
-                                        (cancel/cancel! token (timeout-reason timeout-ms)))))))
+                                        (cancel-call (timeout-reason timeout-ms)))))))
                  (when-not (cancel/cancelled? token)
                    (try
                      (let [source (composed (assoc-in request [:cloazure/ctx :cancel] token))]
@@ -200,11 +212,11 @@
                                       (reify BiConsumer
                                         (accept [_ response error]
                                           (if error
-                                            (.completeExceptionally result (request-error error))
+                                            (.completeExceptionally result (call-error token error))
                                             (when-not (.complete result response)
                                               (close-body response)))))))
                      (catch Exception error
-                       (.completeExceptionally result (request-error error)))))
+                       (.completeExceptionally result (call-error token error)))))
                  result)
                (catch Exception error
                  (future/failed (request-error error))))))))))

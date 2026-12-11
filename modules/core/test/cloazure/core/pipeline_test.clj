@@ -211,8 +211,13 @@
   (testing ":timeout-ms cancels with unavailable and leaves the caller's token alone"
     (let [pending (CompletableFuture.)
           caller (cancel/token)
-          stub (transport/test-transport [pending])
-          result ((pipeline/build-pipeline [] stub)
+          ;; A slow abort makes the old race (result failing before the
+          ;; transport is told to abort) fail deterministically.
+          slow-abort (fn [req]
+                       (cancel/on-cancel (get-in req [:cloazure/ctx :cancel])
+                                         (fn [_] (Thread/sleep 100) (.cancel pending true)))
+                       pending)
+          result ((pipeline/build-pipeline [] slow-abort)
                   (assoc request :cloazure/ctx {:cancel caller :timeout-ms 50}))]
       (is (= :cognitect.anomalies/unavailable (category result)))
       (is (.isCancelled pending))
