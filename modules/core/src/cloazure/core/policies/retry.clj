@@ -118,8 +118,9 @@
    retry-after-ms, x-ms-retry-after-ms or retry-after response header replaces
    the computed delay. Discarded response streams are closed.
 
-   Retrying needs a replayable body: if a retry is due and the request body is
-   an InputStream, the call fails with an incorrect anomaly instead.
+   Retrying needs a replayable body: when :max-retries is positive, a request
+   whose body isn't nil, a String or a byte array (an InputStream) fails fast
+   with an incorrect anomaly before any attempt is sent.
 
    Watches the [:cloazure/ctx :cancel] token: never starts an attempt or a
    retry once it is cancelled, and a cancel aborts a pending sleep with the
@@ -168,18 +169,8 @@
                          (let [now (long (now-ms))
                                delay (long (or (when response (server-delay-ms response now))
                                                (backoff-ms options (inc n))))]
-                           (cond
-                             (and deadline (>= (+ now delay) (long deadline)))
+                           (if (and deadline (>= (+ now delay) (long deadline)))
                              (finish response error)
-
-                             (not (replayable? (:body request)))
-                             (do (close-body response)
-                                 (.completeExceptionally
-                                  result
-                                  (failure anomaly/incorrect
-                                           "Cannot replay an InputStream request body on retry" error)))
-
-                             :else
                              (do (close-body response)
                                  (sleep-then n delay)))))
                        (catch Exception cause
@@ -205,5 +196,11 @@
                                           (if error
                                             (.completeExceptionally result error)
                                             (send-attempt (inc n))))))))]
-             (send-attempt 0))
+             (if (and (pos? (long max-retries)) (not (replayable? (:body request))))
+               (.completeExceptionally
+                result
+                (failure anomaly/incorrect
+                         (str "Cannot retry a request with an InputStream body; use a byte array "
+                              "or String body, or :max-retries 0")))
+               (send-attempt 0)))
            result))))))

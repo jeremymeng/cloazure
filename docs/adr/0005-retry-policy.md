@@ -55,22 +55,27 @@ changing ADR 0002 or ADR 0004.
   (`interrupted` or `unavailable`) and to cancel the timer future. It
   unregisters the callback when the sleep ends. It passes the original request,
   `:cloazure/ctx` included, to every attempt.
-- **Non-replayable bodies.** Following the redirect policy, an InputStream body
-  fails only when a retry is actually due. Then the call fails with
-  `incorrect` ("Cannot replay an InputStream request body on retry"). The
-  attempt's failure, if any, becomes the cause, and the response stream is
-  closed. Requests that succeed on the first attempt, or whose last outcome
-  isn't retryable, stream normally. Failing every InputStream request up
-  front would make streaming uploads unusable whenever retry is installed.
-  The deadline rule comes first: if no retry would be attempted anyway, the
-  last outcome is returned.
+- **Non-replayable bodies (fail fast, per W1.3).** When `:max-retries` is
+  positive, retry checks the body before the first attempt. Bodies other than
+  nil, a String or a byte array (an InputStream) fail at once with
+  `incorrect`, and nothing is sent. A replay is never needed when
+  `:max-retries` is 0, so InputStream bodies still stream then. This is
+  stricter than the redirect policy, which only rejects an InputStream when a
+  body-preserving redirect actually happens. A redirect is rare and visible
+  only after the response, so failing up front there would block uploads for
+  no reason. A retry can be due after any attempt, and a failure in the
+  middle of a call would leave a partly consumed stream. Callers that
+  stream uploads either buffer the body or install retry with
+  `:max-retries 0`.
 - **Streams.** Discarded retryable responses have their body stream closed.
   The final response's stream is left open for the caller.
 
 ## Open questions for review
 
-- Up-front failure for InputStream bodies (a stricter reading of "fails fast")
-  instead of failing when a retry is due.
+- Up-front failure for InputStream bodies blocks streaming uploads unless the
+  caller buffers the body or sets `:max-retries 0`. A per-request opt-out (or
+  failing only when a retry is due, as redirect does) is an option if that
+  proves too strict.
 - Returning the last outcome when the next delay would cross the deadline,
   instead of failing early with `unavailable`.
 - Server delays aren't capped by `:max-delay-ms`.

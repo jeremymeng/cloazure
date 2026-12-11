@@ -134,18 +134,18 @@
       (await ((send-fn stub {:clock (fake-clock)}) (assoc request :method :put :body body)))
       (is (= 2 (count @stub)))
       (is (identical? body (:body (second @stub))))))
-  (testing "an InputStream body fails instead of being replayed"
-    (let [closed (atom [])
-          stub (transport/test-transport [{:status 503 :body (tracked-body closed :response)}])
-          error (observed-error ((send-fn stub {:clock (fake-clock)})
-                                 (assoc request :method :put :body (ByteArrayInputStream. (byte-array 1)))))]
-      (is (= :cognitect.anomalies/incorrect (category error)))
-      (is (= [:response] @closed))
-      (is (= 1 (count @stub)))))
-  (testing "an InputStream body is fine when no retry is needed"
-    (let [stub (transport/test-transport [{:status 200}])]
-      (is (= 200 (:status (await ((send-fn stub {:clock (fake-clock)})
-                                  (assoc request :method :put :body (ByteArrayInputStream. (byte-array 1)))))))))))
+  (testing "an InputStream body fails fast before any attempt"
+    (doseq [responses [[{:status 200}] [{:status 503} {:status 200}]]]
+      (let [stub (transport/test-transport responses)
+            error (observed-error ((send-fn stub {:clock (fake-clock)})
+                                   (assoc request :method :put :body (ByteArrayInputStream. (byte-array 1)))))]
+        (is (= :cognitect.anomalies/incorrect (category error)))
+        (is (= 0 (count @stub))))))
+  (testing "an InputStream body streams when retries are disabled"
+    (let [stub (transport/test-transport [{:status 503}])]
+      (is (= 503 (:status (await ((send-fn stub {:clock (fake-clock) :max-retries 0})
+                                  (assoc request :method :put :body (ByteArrayInputStream. (byte-array 1))))))))
+      (is (= 1 (count @stub))))))
 
 (deftest overall-timeout
   (testing "a retry whose delay would reach the deadline is not attempted"
