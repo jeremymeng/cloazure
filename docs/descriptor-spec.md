@@ -177,10 +177,10 @@ A TypeRef is a JSON object with a `kind`:
 | `float32`, `float64` | | Double |
 | `decimal` | | BigDecimal |
 | `bytes` | `encoding`: `base64`, `base64url`, `binary` | byte[] (binary: InputStream on responses) |
-| `datetime` | `encoding`: `rfc3339`, `rfc7231`, `unix-timestamp` | `java.time.Instant` |
+| `datetime` | `encoding`: `rfc3339`, `rfc7231`, `unix-timestamp`; `wire-type`: `integer` (only with `unix-timestamp`, required there) | `java.time.Instant` |
 | `date` | | `java.time.LocalDate` |
 | `time` | | `java.time.LocalTime` |
-| `duration` | `encoding`: `iso8601`, `seconds`, `milliseconds` | `java.time.Duration` |
+| `duration` | `encoding`: `iso8601`, `seconds`, `milliseconds`; `wire-type`: `integer`, `float` (only with `seconds`/`milliseconds`, required there) | `java.time.Duration` |
 | `array` | `items`: TypeRef | vector |
 | `dict` | `values`: TypeRef | map, **string keys, not converted** |
 | `ref` | `name`: key in `types` | per referenced Type |
@@ -194,6 +194,19 @@ The `java.time` mappings are what the codec (W3.4) produces. In `.cljc` code, th
 For bytes with `encoding: "base64url"`, encoders emit the RFC 4648 URL-safe
 alphabet without `=` padding. Decoders accept both padded and unpadded input.
 Standard `base64` encoding retains padding.
+
+Numeric encodings carry the JSON number family of the TCGC `wireType` in
+`wire-type`, so the runtime never guesses whether a service expects an integer:
+- `duration` with `seconds` or `milliseconds`: `integer` when the TypeSpec
+  `@encode` type is an integer type (`int8` to `int64`, `uint*`, `safeint`,
+  `integer`), `float` otherwise (`float32`, `float64`, `float`, `decimal*`,
+  `numeric`). Integer encoders write a whole number and truncate any fraction
+  toward zero (`PT36.25S` is `36`); float encoders write the exact value
+  (`1.5`). Decoders accept either family.
+- `datetime` with `unix-timestamp`: always `integer`, because TypeSpec only
+  allows integer types for `unixTimestamp`. Encoders write whole seconds,
+  floored.
+- Other encodings never have `wire-type`. See [ADR 0008](adr/0008-wire-serde.md).
 
 ## 9. Type
 - **Model:**
@@ -238,7 +251,7 @@ Hand-written, schema-valid descriptors under `spec/descriptor/fixtures/`. Runtim
 | `lro-operation-location.json` | LRO with `final-state-via: operation-location`, `result-path` |
 | `arm-resource-group-mini.json` | ARM: `subscription-id` client param, `allow-reserved` path param, `location`/`azure-async-operation` LRO, `properties` envelope, `dict` tags |
 | `polymorphic.json` | discriminator, subtypes, inherited properties |
-| `codec-edge-cases.json` | `additional-properties`, unknown props, `nullable`, every datetime/bytes/duration encoding, spread body, binary body, naming like `e-tag` |
+| `codec-edge-cases.json` | `additional-properties`, unknown props, `nullable`, every datetime/bytes/duration encoding and `wire-type`, spread body, binary body, naming like `e-tag` |
 
 Each fixture has a companion `*.examples.edn` with request map → expected wire HTTP request, and wire HTTP response → expected result. The codec and client tests are table-driven from these, so the two sides agree byte for byte.
 

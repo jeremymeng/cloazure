@@ -107,7 +107,8 @@
               (is (map? (:cloazure/headers result-meta))))))))))
 
 (deftest base64url-golden-examples
-  (let [examples (filter #(= "echo-types" (:operation %))
+  (let [examples (filter #(and (= "echo-types" (:operation %))
+                               (get-in % [:request :parameters :base64url]))
                          (:examples (read-examples "fixtures/codec-edge-cases.examples.edn")))
         body-data #(tree-data (.readTree (ObjectMapper.) ^String %))
         encoder (.withoutPadding (Base64/getUrlEncoder))

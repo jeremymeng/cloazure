@@ -67,6 +67,15 @@ they are not changes to runtime implementations.
   RFC 7231 values use IMF-fixdate in GMT.
   These wire expectations are explicit so later codec/client work does not
   silently choose a different representation.
+- **Amendment (2026-12-11, W1.6, accepted with ADR 0008):** numeric TypeRefs
+  now require `wire-type`. `duration` with `seconds`/`milliseconds` takes
+  `integer` or `float`; `datetime` with `unix-timestamp` takes only `integer`
+  (TypeSpec only allows integer types there); no other TypeRef has it. The
+  emitter maps it from the TCGC `wireType`. Before this, the runtime had to
+  guess whether a service expected `1.5` or an integer. Integer encoders
+  truncate fractions toward zero. See descriptor spec §8 and ADR 0008; the
+  schema, `codec-edge-cases` fixtures and invalid mutations were updated in
+  the same PR, as section 1's versioning rule requires.
 - Ajv 8 and networknt JSON Schema Validator 1.5.6 are test-only dependencies in
   standalone manifests under `spec/descriptor/`; no published module gains them.
   JVM checks use Clojure's built-in test runner and networknt's Jackson tree API,

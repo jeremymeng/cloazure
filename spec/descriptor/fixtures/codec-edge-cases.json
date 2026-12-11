@@ -297,7 +297,8 @@
           "style": null,
           "type": {
             "encoding": "unix-timestamp",
-            "kind": "datetime"
+            "kind": "datetime",
+            "wire-type": "integer"
           },
           "wire": "at"
         },
@@ -531,7 +532,8 @@
           "required": false,
           "type": {
             "encoding": "unix-timestamp",
-            "kind": "datetime"
+            "kind": "datetime",
+            "wire-type": "integer"
           },
           "wire": "epoch"
         },
@@ -569,7 +571,8 @@
           "required": false,
           "type": {
             "encoding": "seconds",
-            "kind": "duration"
+            "kind": "duration",
+            "wire-type": "float"
           },
           "wire": "seconds"
         },
@@ -579,7 +582,8 @@
           "required": false,
           "type": {
             "encoding": "milliseconds",
-            "kind": "duration"
+            "kind": "duration",
+            "wire-type": "integer"
           },
           "wire": "milliseconds"
         },
@@ -707,6 +711,28 @@
             "kind": "string"
           },
           "wire": "IPv6Address"
+        },
+        {
+          "name": "seconds-int",
+          "read-only": false,
+          "required": false,
+          "type": {
+            "encoding": "seconds",
+            "kind": "duration",
+            "wire-type": "integer"
+          },
+          "wire": "secondsInt"
+        },
+        {
+          "name": "milliseconds-float",
+          "read-only": false,
+          "required": false,
+          "type": {
+            "encoding": "milliseconds",
+            "kind": "duration",
+            "wire-type": "float"
+          },
+          "wire": "millisecondsFloat"
         }
       ],
       "subtypes": {}
