@@ -1,0 +1,369 @@
+# cloazure — Azure SDK for Clojure: Architecture
+
+Status: draft v0.2 · Repo: `jeremymeng/cloazure` (to be created) · Companion docs: `cloazure-plan.md` (work items), `cloazure-descriptor-spec.md` (descriptor contract). After work item W0.1, the copies in the repo's `docs/` are the source of truth.
+
+## 1. Goals
+
+1. A **generic, data-driven ServiceClient**: a REST/HTTP client with an Azure-style request pipeline (retry, auth, logging, tracing, …).
+2. **Core packages**: `cloazure.core` (the azure-core equivalent) and `cloazure.identity`.
+3. **No per-service code generation.** TypeSpec service descriptions (compiled to descriptors) are loaded at runtime. They add operations to the generic client: as data (`invoke`), and optionally as interned functions.
+
+Non-goals for v0: ClojureScript support, convenience-layer handwritten models, and AMQP/messaging services.
+
+## 2. Decisions (confirmed)
+
+| Area | Decision |
+|---|---|
+| Runtime | JVM Clojure **1.12+**, **JDK 11+** (CI: 11/17/21); pure-data namespaces written as `.cljc` so a babashka target can be added later (see 12) |
+| HTTP | `java.net.http` (JDK 11+) behind a pluggable `HttpClient` protocol |
+| Async | `CompletableFuture` at the core; sync = `.join`; optional `cloazure.async` core.async adapter |
+| Identity | Pure Clojure credentials in v0 (no MSAL4J). Client-secret, env, client-certificate and interactive/device-code are post-v0. The `identity-java` bridge wraps any Java `azure-identity` credential as the escape hatch. |
+| Spec input | **TypeSpec only**: `.tsp` compiled by our TCGC-based emitter into one internal descriptor format, pre-generated in a `cloazure-descriptors` repo; direct `.tsp` loading for dev. No OpenAPI/Swagger input. |
+| API shape | Data-oriented `invoke` core; optional generated function namespaces on top |
+| Validation | Malli schemas derived from descriptor models (opt-in validation, always-on docs) |
+| Build | `deps.edn` + `tools.build`, multi-module monorepo |
+| v0 features | Paging, LRO, retries/backoff, logging + redaction, OpenTelemetry tracing, streaming bodies, test-proxy record/playback |
+| Pilots | Key Vault Secrets, App Configuration, ARM (Resources) |
+
+## 3. Module layout
+
+```
+cloazure/
+  deps.edn                      ; aliases :dev :test :build, local/root deps between modules
+  build.clj
+  modules/
+    core/          cloazure.core.*         ; pipeline, policies, errors, credential protocol, paging/LRO engines, context, wire serde
+    http-jdk/      cloazure.http.jdk       ; java.net.http transport (default)
+    identity/      cloazure.identity.*     ; credentials implementing cloazure.core.credential/TokenCredential
+    identity-java/ cloazure.identity.java  ; bridge: wrap any com.azure TokenCredential (optional, heavy deps)
+    descriptor/    cloazure.descriptor.*   ; load/validate descriptor JSON, resolution (classpath/cache/fetch), local tsp compile, model codec
+    client/        cloazure.client         ; generic ServiceClient: invoke, ops, doc, pages/items, begin/wait; defservice
+    malli/         cloazure.malli          ; descriptor -> malli schemas, validation
+    otel/          cloazure.otel           ; OpenTelemetry tracing policy (optional dep)
+    async/         cloazure.async          ; core.async adapter (optional dep)
+    test/          cloazure.test           ; test-proxy fixtures, recorded tests helpers
+  spec/descriptor/ v1.schema.json, fixtures/*.json + *.examples.edn  ; the descriptor contract (cloazure-descriptor-spec.md)
+  emitter/         @cloazure/typespec-emitter (TypeScript; not published to npm in v0) -> descriptor JSON
+  services/<svc>/  test-resources.bicep, live/recorded tests, recordings/ (no descriptors; those live in cloazure-descriptors)
+  docs/            architecture.md, plan.md, descriptor-spec.md, adr/
+```
+
+Module dependencies (arrows point to dependencies; no cycles; only `core` may be depended on by everything):
+```
+http-jdk ──► core ◄── identity ◄── identity-java
+             ▲  ▲
+descriptor ──┘  └── otel, async
+   ▲   ▲
+malli  client ──► core, descriptor, http-jdk (default transport)
+          ▲
+         test ──► core, client
+```
+- `client` does not depend on `identity`. Users pass any `TokenCredential`.
+- `client` depends on `malli` only optionally (dynamic `requiring-resolve`). `doc` shows descriptor types without it and Malli schemas with it.
+
+Allowed third-party deps per module:
+| Module | Deps |
+|---|---|
+| core | `metosin/jsonista`, `org.clojure/tools.logging` |
+| descriptor | core's deps, plus the JDK only |
+| malli | `metosin/malli` |
+| otel | `io.opentelemetry/opentelemetry-api` |
+| async | `org.clojure/core.async` |
+| identity-java | `com.azure/azure-identity` |
+| test | none beyond the JDK and the test-proxy binary |
+
+Adding any other dependency requires an ADR.
+
+Each module is published to Clojars separately (e.g. `io.github.jeremymeng/cloazure-core`). This keeps heavy dependencies (MSAL4J, Java azure-identity, OTel, core.async) out of the core module and makes them opt-in.
+
+## 4. cloazure.core
+
+### 4.1 Request and response as data (wire level)
+These maps are the **HTTP/wire level** that policies and transports see. Kebab-case model keys exist only above this layer, in the client and codec.
+```clojure
+{:method  :get                                            ; lower-case keyword
+ :url     "https://myvault.vault.azure.net/secrets/foo"   ; fully built by the client
+ :query   {"api-version" "7.5"}                           ; string keys; values String or vector of String
+ :headers {"accept" "application/json"}                   ; lower-case string names; String values
+ :body    <byte[] | String | InputStream | nil>
+ :cloazure/ctx {:cancel <CancelToken> :try-timeout-ms .. :timeout-ms .. :trace-ctx .. :log-opts ..}}
+
+{:status 200 :headers {"content-type" "..."} :body <InputStream|byte[]|nil> :request <request>}
+```
+Response header names are lower-case strings. Multi-valued headers are joined with `, `.
+
+### 4.2 Transport protocol
+```clojure
+(defprotocol HttpClient
+  (send! [this request] "Returns CompletableFuture<response>."))
+```
+`http-jdk` implements this with `java.net.http.HttpClient/sendAsync`. Bodies are streamed by default (`BodyHandlers/ofInputStream`). Buffering is a policy or caller choice.
+
+### 4.3 Pipeline
+A **policy** is middleware, `(fn [next] (fn [req] -> CompletableFuture<resp>))`. This is the same idea as Ring middleware, but async. The pipeline is plain data, a vector of `{:name kw :position pos :policy f}`, so users can `assoc`, remove, or reorder steps.
+
+Default order (matches the other Azure SDKs):
+1. `request-id` (x-ms-client-request-id)
+2. `user-agent` / telemetry (`azsdk-clj-<pkg>/<ver> (Clojure x; JVM y; OS)`)
+3. *per-call user policies*
+4. `retry` (exponential/fixed, `Retry-After` / `x-ms-retry-after-ms`, rewinds the body or fails if the body is not replayable)
+5. `redirect` (opt-in)
+6. *per-retry user policies*
+7. `auth` (bearer token, CAE/claims challenge; App Configuration HMAC, key and SAS credentials post-v0)
+8. `tracing` (OTel span per HTTP attempt; no-op without the otel module)
+9. `logging` (redacts headers/query params by allow-list)
+10. transport
+
+Helpers: `cloazure.core.future/{then, catch, all, delay}` keep policy code readable without core.async.
+
+### 4.4 Errors
+- Non-success responses **throw `ex-info`** (the mainstream Clojure convention, as in clj-http, hato and next.jdbc). The `ex-data` uses the standard **Cognitect anomaly vocabulary** plus Azure details:
+  `{:cognitect.anomalies/category :cognitect.anomalies/not-found, :cognitect.anomalies/message "...", :status 404, :error-code "SecretNotFound", :headers {...}, :body {...}, :request-id "...", :cloazure/response <raw response>}`.
+  Keywords only; no dependency on the anomalies library.
+- Category mapping: 400/422 → `incorrect`, 401/403 → `forbidden`, 404 → `not-found`, 409/412 → `conflict`, 429/503 → `busy`, other 5xx → `fault`, 501 → `unsupported`, connect/DNS/timeout → `unavailable`, cancellation → `interrupted`.
+- The Azure error body (`{"error":{"code","message","details"}}`, including OData/ARM variants) is parsed into `:error-code`, `:cognitect.anomalies/message` and kebab-cased `:error`.
+- Async: the `CompletableFuture` completes exceptionally with the same `ex-info`; `deref` unwraps `ExecutionException` to the original. The core.async adapter puts the exception object on the channel, following the common `<?` convention.
+- Opt-out: `{:throw? false}` per call returns the response map with `:status` instead of throwing, which is handy for existence checks (e.g. a HEAD 404). Expected-status lists come from the descriptor.
+
+### 4.5 Context, cancellation, timeouts
+Per-call options live under `:cloazure/ctx`:
+- a cancel token: cancelling it, or the returned future, aborts the in-flight request;
+- `:try-timeout-ms`, a per-attempt timeout;
+- `:timeout-ms`, an overall timeout.
+
+### 4.6 Serialization
+JSON via `jsonista` (fast, Jackson-based). **Keys follow Clojure convention: unqualified kebab-case keywords** (`:display-name`, `:content-type`), for both model properties and operation parameters.
+- **Conversion is driven by the descriptor, not by guessing.** The emitter writes both `name` (kebab) and `wire` for every property and parameter; the runtime never converts case itself (see `cloazure-descriptor-spec.md` §1).
+- **The loader builds per-model `name <-> wire` tables**, so round-trips are lossless.
+- **Layering:** `cloazure.core.serde` owns wire codecs: JSON bytes ↔ string-keyed data, plus scalar encodings. `cloazure.descriptor.codec` owns descriptor-driven model mapping.
+- **Not converted:** dictionary/`additionalProperties` maps (tags, ARM `properties` bags without a schema, App Config labels), unknown properties not in the model, and values. These stay as string keys, so user data is never rewritten.
+- **Enum values** stay as wire strings (`"Succeeded"`); optional keywordized enums can come later.
+- **Escape hatch:** `:keys :wire` (client option or per-call `:opts`) returns and accepts raw wire-name keywords. `:return :raw` returns the undecoded response (see 7).
+- **Unqualified, not namespaced** keys (`:display-name`, not `:keyvault.secret/display-name`), matching aws-api/most data APIs and keeping destructuring simple. Pipeline/meta keys we own use the `:cloazure/` namespace.
+
+Also supported: XML (needed for Blob later; not v0), binary/stream, and form encoding.
+
+### 4.7 Paging and LRO engines
+The engines live in core and **do not know about clients or descriptors' Clojure form**. Each takes:
+- `send-fn`: `(fn [wire-request] -> CompletableFuture<wire-response>)`, normally the client's pipeline;
+- the plain `paging` / `lro` metadata map from the descriptor (wire paths; `cloazure-descriptor-spec.md` §6–7);
+- the initial wire request.
+
+Model decoding happens in the client after the engine returns raw pages or the final response.
+- **Paging**: `cloazure.core.paging/pages` returns a lazy seq of wire responses. `pages-async` returns a `CompletableFuture` per page. The client wraps both as `az/pages` / `az/items`, decoding each page.
+- **LRO**: a poller is a record implementing `poll!`, `done?`, `result` and `resume-token`.
+  - Strategies are selected from response headers: `Operation-Location`, then `Azure-AsyncOperation`, then `Location`, then status on the resource. `final-state-via` decides where the final result comes from.
+  - Poll intervals honor `Retry-After`, defaulting to `polling.default-interval-ms`.
+  - The client exposes `az/begin` (returns a poller) and `az/wait` (returns `CompletableFuture<decoded result>`).
+
+## 5. cloazure.identity
+
+The protocol lives in **core** (`cloazure.core.credential`), as in azure-core, so that `bearer-token-policy` and `client` don't depend on the identity module:
+```clojure
+(defprotocol TokenCredential
+  (get-token [this {:keys [scopes claims tenant-id]}]   ; -> CompletableFuture<{:token String :expires-on Instant :refresh-on Instant?}>
+  ))
+```
+- **Pure Clojure** credentials (v0): `azure-cli`, `azure-developer-cli`, `managed-identity` (IMDS, App Service, Arc, …), `workload-identity`, `chained`, and `default` (DefaultAzureCredential ordering minus deferred credentials: workload-identity → managed-identity → azure-cli → azure-developer-cli).
+- **Deferred (post-v0):** `client-secret`, `env`, `client-certificate`, `interactive`/`device-code`. v0 has no MSAL4J dependency.
+  - Adding `client-secret` later is cheap: `workload-identity` already implements the Entra `client_credentials` token-endpoint call with a `client_assertion`, so `client-secret` just swaps in `client_secret`.
+  - Until then, the `identity-java` bridge covers these credentials via Java `azure-identity`.
+- **Token cache** in core, with proactive refresh (refresh-on / 5-minute window) and single-flight to avoid a thundering herd.
+- `identity-java` lets you use any `com.azure.core.credential.TokenCredential` (for example Java's full `DefaultAzureCredential`) as a cloazure credential.
+- `bearer-token-policy` lives in core.
+
+## 6. Service descriptor (the heart of the design)
+
+One normalized JSON format that the emitter produces and the client consumes. **The normative contract is `cloazure-descriptor-spec.md`** (v1), together with `spec/descriptor/v1.schema.json` and the fixtures in the repo. Summary:
+- One file per service per api-version. Keys are kebab-case, so Clojure keywordizes them as-is.
+- Top-level sections: `provenance`, `service`, `auth`, `clients` (with endpoint and client-level params), `operations` (http, params, body, responses, error, paging, lro) and `types` (models, enums).
+- Every property and param carries `name` (kebab, computed by the emitter) and `wire`.
+- Paging and LRO metadata use wire paths, so the core engines need no codec.
+
+Excerpt (as loaded into EDN):
+```clojure
+{:descriptor-version 1
+ :service {:id "keyvault.secrets" :api-version "7.5" :api-versions ["7.4" "7.5"]}
+ :auth [{:type "oauth2" :scopes ["https://vault.azure.net/.default"]}]
+ :clients {:secret-client {:endpoint {:template "{vaultBaseUrl}"
+                                      :params [{:name "vault-base-url" :wire "vaultBaseUrl" :in "endpoint" :required true}]}
+                           :params [{:name "api-version" :wire "api-version" :in "query" :default "7.5" :client-param true}]}}
+ :operations {:get-secret {:wire "getSecret" :client "secret-client" :kind "basic"
+                           :http {:method "get" :path "/secrets/{secret-name}/{secret-version}"}
+                           :params [{:name "secret-name" :wire "secret-name" :in "path" :required true :type {:kind "string"}} ...]
+                           :responses [{:status [200] :type {:kind "ref" :name "SecretBundle"}}]}}
+ :types {:SecretBundle {:kind "model" :properties [{:name "content-type" :wire "contentType" ...}]}}}
+```
+The loader (W3.3) turns enum-like strings such as `"get"` and `"path"` into keywords, and `name`s into keywords, when it indexes the descriptor.
+
+### Source
+TypeSpec is the only input. Services without TypeSpec are out of scope.
+
+| Source | How | When |
+|---|---|---|
+| **TypeSpec** | `@cloazure/typespec-emitter`, a TS emitter built on `@azure-tools/typespec-client-generator-core` (TCGC), compiles `.tsp` into descriptor JSON | Every service that has TypeSpec. Best fidelity: client hierarchy, client names, paging/LRO, versioning, access/usage. |
+
+Compilation normally runs **ahead of time in CI**, not in the user's app (see 6.1). At runtime the client only reads descriptor JSON, so apps never need Node.
+
+### 6.1 Generated descriptor repo: `jeremymeng/cloazure-descriptors`
+A separate repo holding the generated descriptors, so pinned outputs are reviewed, versioned and reused rather than recompiled by every user.
+
+```
+cloazure-descriptors/
+  manifest.edn            ; which services/versions to generate, and from where
+  toolchain/              ; emitter.edn: cloazure repo + pinned commit of emitter/ (built in CI; not on npm)
+  descriptors/
+    keyvault.secrets/7.5.json
+    keyvault.secrets/7.6.json
+    appconfig/2024-09-01.json
+    arm.resources/2024-03-01.json
+  index.json              ; catalog: service -> api-versions -> file, sha256
+```
+
+`manifest.edn` entry:
+```clojure
+{:id "keyvault.secrets"
+ :source :typespec
+ :spec {:repo "Azure/azure-rest-api-specs"
+        :commit "4d1c0f5e..."                        ; full SHA
+        :directory "specification/keyvault/Security.KeyVault.Secrets"}
+ :api-versions ["7.5" "7.6"]}                       ; TypeSpec @versioned: one descriptor per version
+```
+
+Generation (GitHub Actions):
+- Sparse-checkout the spec directory at the SHA, `npm ci` the **specs repo's own lockfile at that SHA** (its pinned `@typespec/compiler`, `typespec-azure-core` and TCGC), build our emitter from `jeremymeng/cloazure` at the commit pinned in `toolchain/emitter.edn` and `npm install` it from the local path, and run `tsp compile --emit @cloazure/typespec-emitter --option api-version=<v>`.
+  - Why not one globally pinned TCGC: a `.tsp` at a given commit is written against that commit's library versions, and a newer/older TCGC can fail on decorators. Our emitter declares TCGC as a **peer dependency with a supported range**; CI fails clearly if a spec commit falls outside it.
+- Output is deterministic (sorted keys, no timestamps), so a PR diff *is* the API diff.
+- Each descriptor embeds `provenance` (spec repo/commit/directory, compiler/TCGC/emitter versions) and `descriptor-version`; content hashes live in `index.json`.
+- Triggers: manifest PRs regenerate the affected services; bumping `toolchain/emitter.edn` regenerates everything in one PR; a scheduled job looks for new api-versions or newer spec commits and opens bump PRs.
+- Releases are git tags (e.g. `2026.12.0`). Publishing each service as a small Clojars jar (`cloazure-descriptors/keyvault.secrets`) is a later option.
+
+So descriptors are as static as you expect: they change only when we bump a spec SHA, add an api-version, or release the emitter.
+
+### 6.2 Runtime resolution
+`cloazure.descriptor/load` (re-exported as `az/descriptor`) takes **one map argument**:
+```clojure
+(az/descriptor {:service "keyvault.secrets" :api-version "7.5"
+                :ref "2026.12.0"})       ; tag or SHA of cloazure-descriptors; default = ref pinned in the cloazure-descriptor module's resources
+```
+First hit wins:
+1. **Classpath** `cloazure/descriptors/<service>/<api-version>.json`: from a descriptor jar or `prefetch` into `resources/`. Production path.
+2. **Local cache** `~/.cloazure/cache/<ref>/...`: immutable for SHAs; tags are resolved to a SHA once.
+3. **Fetch** raw from `cloazure-descriptors` at the ref (`GITHUB_TOKEN` and mirror URL honored); verified against `index.json` hashes. `{:fetch? false}` / `CLOAZURE_OFFLINE=1` turns a miss into an error.
+
+`clj -T:cloazure prefetch` reads a project `cloazure.edn` (services + ref) and bakes them into `resources/`.
+
+### 6.3 Direct `.tsp` loading (dev / unreleased specs)
+For specs not in the descriptor repo yet (a spec PR branch, a private spec, local edits), load TypeSpec directly. The same emitter and pipeline run locally; this path needs Node:
+```clojure
+(az/descriptor {:source :typespec :path "../azure-rest-api-specs/specification/keyvault/Security.KeyVault.Secrets"
+                :api-version "7.6-preview"})
+(az/descriptor {:source :typespec :spec {:commit "..." :directory "specification/..."} :api-version "..."})
+```
+Results are cached by (spec content hash or SHA, emitter version, api-version). Production code should use 6.2.
+
+## 7. cloazure.client — the generic ServiceClient
+
+```clojure
+(require '[cloazure.client :as az] '[cloazure.identity :as id])
+
+(def kv (az/client {:descriptor  (az/descriptor {:service "keyvault.secrets" :api-version "7.5"})
+                    :endpoint    {:vault-base-url "https://myvault.vault.azure.net"}
+                    :credential  (id/default-credential)
+                    :pipeline    {:retry {:max-retries 5}}}))
+
+(az/ops kv)                                   ; => (:get-secret :set-secret ...)
+(az/doc kv :get-secret)                        ; docs + param/result types (Malli schemas if cloazure.malli is on the classpath)
+(az/invoke kv {:op :get-secret :request {:secret-name "foo"}})       ; sync, throws on error
+(az/invoke-async kv {:op :get-secret :request {...}})              ; CompletableFuture
+(az/items kv {:op :get-secrets})                                     ; lazy seq via paging
+(-> (az/begin kv {:op :delete-secret ...}) az/wait deref)            ; LRO
+(az/invoke kv {:op :get-secret :request {...} :opts {:return :response}})
+```
+
+Invocation map: `{:op kw, :request map, :opts map}`. `:opts` is the only place for per-call options, and client-level defaults use the same keys under `(az/client {... :opts {...}})`.
+
+| Opt | Values (default first) | Meaning |
+|---|---|---|
+| `:return` | `:body`, `:response`, `:raw` | `:body`: decoded result, with response info in metadata (descriptor spec §10). `:response`: `{:status :headers :body <decoded>}`. `:raw`: the undecoded wire response, with the body as an `InputStream`. |
+| `:throw?` | `true`, `false` | `false` returns the response for non-success statuses instead of throwing. Implies `:return :response`. |
+| `:keys` | `:kebab`, `:wire` | Key style for request and result maps. |
+| `:validate` | `nil`, `:request`, `:response`, `:both` | Requires `cloazure.malli`. |
+| `:timeout-ms`, `:try-timeout-ms`, `:cancel` | | Copied into `:cloazure/ctx`. |
+| `:headers` | map | Extra wire headers, e.g. `if-match`. |
+
+### Optional function namespaces
+```clojure
+(az/defservice kv-ops kv)          ; macro, at load time: interns kv-ops/get-secret etc. with docstrings + :malli/schema
+(kv-ops/get-secret {:secret-name "foo"})
+```
+Generated vars are thin wrappers around `invoke`, so there are no semantic differences. Names are kebab-cased from operation ids. The macro can run at AOT time to produce static namespaces for IDE completion, which is a later option.
+
+### Client hierarchy
+TypeSpec services may have sub-clients (operation groups). Each operation records its `client` (descriptor spec §3). `(az/sub-client kv :secret-client)` narrows `ops` to that client's own operations. For ARM, client params such as the subscription id can be bound once with `(az/with-defaults client {:subscription-id ...})`.
+
+## 8. Validation (cloazure.malli)
+- Malli schemas (registry) are derived from descriptor `:types`, and each operation gets `[:map ...]` request/result schemas.
+- `:validate :request | :response | :both | nil` (default `nil`). `doc` always shows the schema. Malli generators make test data easy.
+
+## 9. Observability
+- **Logging** via `clojure.tools.logging`. Headers and query params use an allow-list (others are redacted); bodies are off by default.
+- **Tracing**: the `otel` module adds a span per operation (`az.namespace`, `az.client_request_id`) and per HTTP attempt (`http.request.method`, `server.address`, `http.response.status_code`, …), and propagates W3C `traceparent`. It uses the OTel API only, so the user supplies the SDK.
+
+## 10. Testing strategy — live first
+**Live tests are the primary signal.** They are end-to-end: real TLS, real auth, real service behavior. They are the only tests that prove the emitter → descriptor → codec → pipeline → Azure chain actually works. A green unit suite with no live run proves little for an SDK whose correctness depends on matching real services.
+
+| Tier | Metadata | Role | Needs | Runs in |
+|---|---|---|---|---|
+| **Live** | `^:live` | **Primary acceptance gate** for anything that talks to Azure | Azure resources + a credential | by agents before every PR touching Azure-facing code; nightly in CI (W5.5); on demand via a PR label |
+| Recorded | `^:recorded` | Fast CI replay of live tests. Never a substitute: each recorded test *is* a live test run in playback mode | test-proxy playback + recordings in `services/<svc>/recordings/` | every PR |
+| Unit | (none) | Supporting. Pure logic (naming, codecs, pipeline order) and conditions that can't be triggered live on demand (503/429 retries, timeouts, cancellation, CAE challenges, IMDS/App Service/Arc shapes) | stub transport `cloazure.core.test-transport`, fixtures, emitter goldens | every PR on JDK 11/17/21 |
+
+**Rules**
+- An Azure-facing feature without a `^:live` test is not done. Each pilot has a `live-coverage.edn` that lists its in-scope ops, and CI fails if any op has no live test.
+- Recordings are regenerated only from live runs. Hand-editing recordings is not allowed except via sanitizers.
+- When a live test and a unit test disagree about service behavior, the live test wins. Fix the code and the unit test.
+- Malli `:validate :both` is on in live suites, so drift between spec, descriptor and the real service surfaces as failures.
+- A red nightly live run blocks releases.
+
+**Details**
+- **Recorded**: `cloazure.test` integrates the Azure SDK **test-proxy**. It handles start/stop and sets the `x-recording-id` / `x-recording-mode` headers via a policy. Sanitizers scrub vault names, tokens, subscription ids and secrets. Recordings are committed to this repo (no assets repo in v0).
+- **Live testing by agents:**
+  - Agents run live tests with `azure-cli` credentials (`az` CLI or Azure PowerShell login on the machine).
+  - If no valid login exists, or a resource needs interactive consent, the agent **stops and asks the user** to run `az login`. Agents never handle secrets or create service principals.
+  - Resources are deployed from `services/<svc>/test-resources.bicep` into a resource group named `cloazure-test-<svc>-<short-id>` and deleted afterward (`az group delete --no-wait`).
+- **Live in CI:** a nightly GitHub Actions workflow with OIDC federated credentials (H3, W5.5), required for v0.
+
+## 11. Risks and open questions
+1. **Descriptor fidelity vs TCGC churn.** Owning an emitter means keeping up with TCGC. Mitigation: version the descriptor format; TCGC as a peer-dependency range; CI in `cloazure-descriptors` regenerates everything on emitter release so breakage shows up as a reviewed diff.
+2. ~~**Swagger quirks.**~~ **Decided:** no OpenAPI/Swagger input; TypeSpec only. Services without TypeSpec are unsupported.
+3. ~~**Keyword vs string keys and casing.**~~ **Decided:** kebab-case keywords via descriptor-driven mapping; dictionary keys stay strings; `{:keys :wire}` escape hatch (see Serialization).
+4. ~~**Throw vs return anomalies.**~~ **Decided:** throw `ex-info` whose `ex-data` carries Cognitect anomaly categories; `{:throw? false}` opt-out (see Errors).
+5. ~~**Descriptor distribution.**~~ **Decided:** TypeSpec only, pre-generated into a `cloazure-descriptors` repo from pinned spec SHAs; runtime reads JSON only (classpath → cache → fetch); direct `.tsp` compile for dev. Repo name: `cloazure-descriptors`.
+6. ~~**App Configuration HMAC auth.**~~ **Deferred:** v0 uses Entra ID only (audience `https://azconfig.io/.default`, per-cloud). Post-v0: connection-string parsing + an HMAC-SHA256 signing policy placed after `retry` so every attempt is re-signed.
+7. **Naming / branding.** **Decided:** `cloazure`; Clojars group `io.github.jeremymeng`. Namespaces are `cloazure.*`, independent of the group id.
+8. **Managed identity verification.** IMDS, App Service and Arc can only be tested live on those hosts. In v0 they are verified with stub-transport tests against documented request/response shapes; live verification is optional and human-owned.
+
+## 12. Engineering conventions (for every work item)
+**Code**
+- Clojure 1.12+, JDK 11+. Every namespace starts with `(set! *warn-on-reflection* true)`, and reflection warnings in `src/` fail CI.
+- `.cljc` for pure-data namespaces: pipeline assembly, error mapping, descriptor indexing, key mapping, paging/LRO state logic, malli derivation. JVM interop goes in `.clj` files or `#?(:clj ...)` branches. Don't use `:bb` branches yet.
+- Public vars have docstrings. Implementation details go in `*.impl.*` namespaces or `defn-`. No `def`-level side effects such as threads, clients or I/O at load time.
+- Async code returns `CompletableFuture`. It never blocks inside a policy, and uses `cloazure.core.future` helpers. Sync wrappers deref at the outermost API only.
+- Errors follow 4.4. Never throw raw Java exceptions across a public API; wrap them in `ex-info` with an anomaly category.
+
+**Layout and tests**
+- Module layout: `modules/<m>/{deps.edn,src,test,resources}`. Namespaces are `cloazure.<module>.*` (core: `cloazure.core.*`).
+- Tests live in `modules/<m>/test/cloazure/..._test.clj(c)` and run under kaocha with tiers per section 10.
+
+**Gates**
+- `clj-kondo --lint` with zero warnings.
+- `cljfmt check`.
+- `clojure -M:test` (unit + recorded) green.
+- **For Azure-facing changes, `clojure -M:test --focus-meta :live` for the affected modules and services is green against real Azure. This is the primary gate (A§10).**
+- The emitter additionally runs `npm test` and `npm run lint`.
+
+**Process**
+- One work item is one branch and one PR, linked to its GitHub issue. Stay inside the files the work item owns (plan "Owns" column).
+- **Contracts** are the descriptor spec/schema/fixtures, the protocols (`HttpClient`, `TokenCredential`), the wire request/response maps, the policy shape, the `ex-data` shape and the invocation/opts map. They change only through a PR that updates the docs, fixtures and an ADR together, and is flagged to the coordinator. Anyone else who needs a contract change stops and reports back instead of working around it.
+- New third-party dependencies need an ADR (see the allowed-deps table in section 3).
