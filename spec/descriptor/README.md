@@ -24,6 +24,9 @@ They also check base64url goldens against the JDK encoder/decoder: requests
 emit unpadded values, responses cover padded and unpadded input, and standard
 base64 retains padding. These checks validate fixture expectations, not a
 cloazure codec implementation.
+The parameter `default`/`constant` null rules (descriptor spec §4) are
+enforced by the schema itself, so both validators check them through the shared
+invalid mutations.
 These are standalone test manifests; their dependencies are not published or
 included in runtime modules. They do not run as part of the root test alias or
 the current CI workflow.

@@ -632,8 +632,11 @@
           "read-only": false,
           "required": false,
           "type": {
-            "kind": "constant",
-            "value": null
+            "kind": "nullable",
+            "type": {
+              "kind": "constant",
+              "value": "none"
+            }
           },
           "wire": "nothing"
         },

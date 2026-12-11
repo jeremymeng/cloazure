@@ -17,9 +17,16 @@ not changes to runtime implementations.
 - JSON Schema 2020-12 validates structure, not cross-object relationships.
   Object fields shown in the spec are required except `docs`, string `format`,
   and parameter `default`/`constant`. Nullable fields are emitted explicitly.
-  A missing default/constant differs from an explicit JSON null: presence
-  declares a default/constant even when its value is null. Scalar TypeRef
-  constants admit strings, numbers, booleans and null.
+  An absent default/constant means none is declared; emitters omit the key and
+  never write JSON null to mean "none". `"default": null` is a declared nil
+  default and is valid only when the parameter type is `nullable`. Param
+  `constant` and TypeRef `constant` values are never null: an always-null
+  parameter is meaningless, and "literal or null" is a `nullable` wrapping a
+  non-null `constant`. The schema enforces all three rules with `not` and
+  `if`/`then`, so no extra semantic check is needed. Loaders keep a missing
+  `:default` distinct from `:default nil`; clients test `(find param :default)`,
+  following the Clojure/Malli split between an optional (missing) key and a
+  `[:maybe T]` value.
 - A client parameter is declared once in `client.params`. An operation references
   it with `{"name":"api-version","client-param":true}` rather than repeating its
   definition. Lookup uses the owning client and its ancestors. Endpoint parameters
