@@ -85,7 +85,9 @@
 (deftest app-service-request
   (doseq [[selector wire] [[:client-id "client_id"] [:object-id "object_id"]
                            [:resource-id "mi_res_id"]]]
-    (let [[token [request]] (acquire {:environment (assoc app-env "IMDS_ENDPOINT" "http://localhost:40342")
+    (let [[token [request]] (acquire {:environment (assoc app-env
+                                                          "IMDS_ENDPOINT" "http://localhost:40342"
+                                                          "AZURE_POD_IDENTITY_AUTHORITY_HOST" "http://mock-imds:8080")
                                       selector "identity"} [token-response])]
       (is (= "fake-token" (:token token)))
       (is (= :get (:method request)))
@@ -112,6 +114,34 @@
     (is (= anomaly/unavailable (:cognitect.anomalies/category (ex-data error))))
     (is (= 1 (count requests)))))
 
+(deftest imds-authority-host-override
+  (doseq [[base endpoint] [["http://mock-imds:8080" "http://mock-imds:8080/metadata/identity/oauth2/token"]
+                           ["https://imds-proxy.test/" "https://imds-proxy.test/metadata/identity/oauth2/token"]
+                           ["" "http://169.254.169.254/metadata/identity/oauth2/token"]]]
+    (let [[_ requests] (acquire {:environment {"AZURE_POD_IDENTITY_AUTHORITY_HOST" base}
+                                 :probe-imds? true
+                                 :object-id "identity"} [{:status 400} token-response])
+          [probe request] requests]
+      (is (= [endpoint endpoint] (mapv :url requests)))
+      (is (= {"api-version" "2018-02-01"
+              "resource" "https://management.azure.com"
+              "object_id" "identity"}
+             (:query probe) (:query request)))
+      (is (= {} (:headers probe)))
+      (is (= {"metadata" "true"} (:headers request))))))
+
+(deftest invalid-imds-authority-host
+  (doseq [base ["mock-imds:8080" "ftp://mock-imds" "http://fake-secret@mock-imds"
+                "http://mock-imds?x=fake-secret" "http://mock-imds#fake-secret"
+                "http://mock-imds:99999" "http://mock-imds/unexpected"]]
+    (let [http (transport/test-transport [])
+          error (error-of #(mi/managed-identity
+                            {:environment {"AZURE_POD_IDENTITY_AUTHORITY_HOST" base}
+                             :http-client http}))]
+      (is (= anomaly/incorrect (:cognitect.anomalies/category (ex-data error))))
+      (is (not (.contains (pr-str (Throwable->map error)) "fake-secret")))
+      (is (empty? @http)))))
+
 (defn- with-arc-file [contents f]
   (let [root (Files/createTempDirectory "cloazure-arc-" (make-array java.nio.file.attribute.FileAttribute 0))
         path (.resolve root "challenge.key")]
@@ -133,7 +163,8 @@
       (doseq [[selector wire echo] [[nil nil nil] [:client-id "client_id" "client_id"]
                                     [:object-id "object_id" "object_id"]
                                     [:resource-id "msi_res_id" "mi_res_id"]]]
-        (let [options (cond-> {:environment arc-env} selector (assoc selector "IDENTITY"))
+        (let [options (cond-> {:environment (assoc arc-env "AZURE_POD_IDENTITY_AUTHORITY_HOST" "http://mock-imds:8080")}
+                        selector (assoc selector "IDENTITY"))
               response {:status 200 :body (json/encode (cond-> {"access_token" "fake-token"
                                                                 "expires_on" 4102444800}
                                                          echo (assoc echo "identity")))}
@@ -141,6 +172,7 @@
                                                    [{:status 401 :headers {"www-authenticate" (str "Basic realm=\"" path "\"")}}
                                                     response])]
           (is (= "fake-token" (:token token)))
+          (is (= (get arc-env "IDENTITY_ENDPOINT") (:url challenge) (:url request)))
           (is (nil? (get-in challenge [:headers "authorization"])))
           (is (= "2020-06-01" (get-in request [:query "api-version"])))
           (is (= "https://management.azure.com" (get-in request [:query "resource"])))

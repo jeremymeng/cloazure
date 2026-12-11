@@ -1,6 +1,6 @@
 # ADR 0010: Managed identity sources and safe token acquisition
 
-- Status: proposed for user review
+- Status: accepted (reviewed by the user on 2026-12-11)
 - Date: 2026-12-11
 - Work item: [W2.3](https://github.com/jeremymeng/cloazure/issues/22)
 - Contracts: architecture section 5, ADRs 0004-0007
@@ -62,7 +62,7 @@ and avoids a source-specific spelling for object IDs.
   [IMDS token request and errors](https://learn.microsoft.com/entra/identity/managed-identities-azure-resources/how-to-use-vm-token),
   [Arc authentication](https://learn.microsoft.com/azure/azure-arc/servers/managed-identity-authentication).
 
-## Decisions proposed for review
+## Decisions
 
 1. **Detection and versions.** App Service requires IDENTITY_ENDPOINT and
    IDENTITY_HEADER; Arc requires IDENTITY_ENDPOINT and IMDS_ENDPOINT; otherwise
@@ -121,13 +121,49 @@ and avoids a source-specific spelling for object IDs.
    Use merged W1.6's string-keyed JSON codec. Implement a plain TokenCredential:
    W2.1's cache or W2.5's chain owns caching/single-flight. Do not edit their
    files or introduce a second cache.
+8. **IMDS authority override.** For legacy AKS pod identity and IMDS mocks
+   (including VNet and Docker Compose), `AZURE_POD_IDENTITY_AUTHORITY_HOST`
+   replaces only the IMDS base URL. Accept an absolute HTTP(S) URL with an
+   optional port and trailing slash, but no credentials, non-root path, query,
+   or fragment. Unset or blank uses `http://169.254.169.254`; invalid
+   nonblank settings fail as `incorrect` without echoing the value. Keep
+   `/metadata/identity/oauth2/token`, `api-version=2018-02-01`, resource and
+   selector query unchanged. Apply the same URL to the optional IMDS probe
+   and token acquisition. Do not change source precedence or probe policy.
+
+### IMDS authority override across SDKs
+
+- **.NET:** [MSAL.NET IMDS acquisition](https://github.com/AzureAD/microsoft-authentication-library-for-dotnet/blob/6889c674c0f9afe7650cccb5899b07edcd2d06a0/src/client/Microsoft.Identity.Client/ManagedIdentity/ImdsManagedIdentitySource.cs)
+  and the [Azure SDK probe](https://github.com/Azure/azure-sdk-for-net/blob/e4526217a579687eec756dd651844792da7e1b2d/sdk/core/Azure.Core/src/Identity/ImdsManagedIdentityProbeSource.cs)
+  read the override and set the standard path on a URI builder.
+- **Python:** [Azure SDK IMDS](https://github.com/Azure/azure-sdk-for-python/blob/e5345c9da5382ac718401360bd48bda350e3e3c3/sdk/identity/azure-identity/azure/identity/_credentials/imds.py)
+  and [MSAL Python](https://github.com/AzureAD/microsoft-authentication-library-for-python/blob/58efb896bd5d332d0afc5c74230a1682187a4087/msal/managed_identity.py)
+  strip trailing slashes before appending the token path. The SDK skips its
+  chain probe when the override is present.
+- **JS:** [MSAL Node IMDS](https://github.com/AzureAD/microsoft-authentication-library-for-js/blob/e8baec9968e02f598da6ecf155a399880c9bc3d0/lib/msal-node/src/client/ManagedIdentitySources/Imds.ts)
+  appends the token path to the configured value. The
+  [Azure SDK IMDS wrapper](https://github.com/Azure/azure-sdk-for-js/blob/c84a3ae3481ad501bf3c1c13a5898b7ce71e907c/sdk/identity/identity/src/credentials/managedIdentityCredential/imdsMsi.ts)
+  resolves the path against that base and skips its probe when the override is set.
+- **Go:** [MSAL Go declares the variable](https://github.com/AzureAD/microsoft-authentication-library-for-go/blob/2f73061fb8047164b536a428639351bc171103c3/apps/managedidentity/managedidentity.go#L95-L102)
+  but its current [IMDS request builder](https://github.com/AzureAD/microsoft-authentication-library-for-go/blob/2f73061fb8047164b536a428639351bc171103c3/apps/managedidentity/managedidentity.go#L809-L840)
+  still uses the constant endpoint, as does the [Azure SDK's probe](https://github.com/Azure/azure-sdk-for-go/blob/ebcf913f7a0f90c1a3d0e1520c2752041c6c2695/sdk/azidentity/managed_identity_client.go).
+- **Java:** The [Azure SDK probe](https://github.com/Azure/azure-sdk-for-java/blob/706d0c8d43a513f1a19d07f3dd40b580afbd2d65/sdk/identity/azure-identity/src/main/java/com/azure/identity/implementation/IdentityClient.java#L956-L978)
+  strips trailing slashes, but [MSAL4J acquisition](https://github.com/AzureAD/microsoft-authentication-library-for-java/blob/56bd9e9dc74e93941c85cdb49e88390eec2f311f/msal4j-sdk/src/main/java/com/microsoft/aad/msal4j/IMDSManagedIdentitySource.java)
+  appends the path directly. Cloazure constructs one URL for both.
+- **Rust:** The [VM source](https://github.com/Azure/azure-sdk-for-rust/blob/5163901a0845f5a8202ff42c76e686d9d5d2e721/sdk/identity/azure_identity/src/virtual_machine_managed_identity_credential.rs)
+  uses a fixed endpoint and does not read this override.
+
+## Review outcome
+
+On 2026-12-11 the user accepted the ADR as written and requested the additional
+IMDS authority override recorded above. The live Azure acceptance gate is
+unchanged.
 
 ## Verification boundary
 
-Stub tests cover each source/selector, Arc file bounds and identity verification,
-token parsing/refresh, retry schedules, deadlines/cancellation and secret-free
-errors. The live test is explicitly gated by
+Stub tests cover each source/selector, the IMDS authority override, Arc file
+bounds and identity verification, token parsing/refresh, retry schedules,
+deadlines/cancellation and secret-free errors. The live test is gated by
 `CLOAZURE_LIVE_MANAGED_IDENTITY=1`; it requests an ARM-scoped token only and
 does not enumerate subscriptions or create resources. Until run on an Azure
-host, service compatibility remains unverified. These decisions remain proposed,
-not silently accepted contracts.
+host, service compatibility remains unverified.

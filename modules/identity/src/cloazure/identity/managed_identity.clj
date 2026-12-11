@@ -108,16 +108,27 @@
              (cond-> (assoc (ex-data error) :cognitect.anomalies/message message)
                unavailable? (assoc :cognitect.anomalies/category anomaly/unavailable)))))
 
-(defn- checked-endpoint [endpoint]
+(defn- checked-endpoint ^URI [endpoint]
   (try
     (let [uri (URI. ^String endpoint)]
       (when-not (and (#{"http" "https"} (.getScheme uri))
                      (.getHost uri) (nil? (.getUserInfo uri))
                      (nil? (.getRawQuery uri)) (nil? (.getFragment uri)))
         (throw (failure anomaly/incorrect "Invalid managed identity endpoint")))
-      endpoint)
+      uri)
     (catch Exception _
       (throw (failure anomaly/incorrect "Invalid managed identity endpoint")))))
+
+(defn- imds-url [env]
+  (let [override (get env "AZURE_POD_IDENTITY_AUTHORITY_HOST")
+        base (checked-endpoint (if (or (nil? override)
+                                       (and (string? override) (str/blank? override)))
+                                 "http://169.254.169.254"
+                                 override))]
+    (when-not (and (#{"" "/"} (.getRawPath base))
+                   (or (= -1 (.getPort base)) (<= 1 (.getPort base) 65535)))
+      (throw (failure anomaly/incorrect "AZURE_POD_IDENTITY_AUTHORITY_HOST must be an HTTP(S) base URL")))
+    (str (.resolve base "/metadata/identity/oauth2/token"))))
 
 (defn- challenge-secret [header ^Path root]
   (try
@@ -197,11 +208,11 @@
       (throw (failure anomaly/unsupported "Service Fabric managed identity is not supported"))
 
       (and (nonblank? endpoint) (nonblank? header))
-      {:source :app-service :url (checked-endpoint endpoint)
+      {:source :app-service :url (str (checked-endpoint endpoint))
        :headers {"x-identity-header" header} :api-version "2019-08-01"}
 
       (and (nonblank? endpoint) (nonblank? arc))
-      {:source :arc :url (checked-endpoint endpoint)
+      {:source :arc :url (str (checked-endpoint endpoint))
        :headers {"metadata" "true"} :api-version "2020-06-01"}
 
       (or (nonblank? endpoint) (nonblank? header) (nonblank? arc)
@@ -209,7 +220,7 @@
       (throw (failure anomaly/unavailable "Managed identity environment is incomplete or unsupported"))
 
       :else
-      {:source :imds :url "http://169.254.169.254/metadata/identity/oauth2/token"
+      {:source :imds :url (imds-url env)
        :headers {"metadata" "true"} :api-version "2018-02-01"})))
 
 (defn- arc-directory ^Path [env]
@@ -274,6 +285,7 @@
    get-token takes one resource or /.default scope and optional :cloazure/ctx.
    The context's :cancel, :timeout-ms and :try-timeout-ms are honoured; default
    overall/attempt timeouts are 90s/10s. Optional IMDS probing omits Metadata.
+   AZURE_POD_IDENTITY_AUTHORITY_HOST overrides the IMDS base URL only.
    Claims and tenant overrides are unsupported.
    No logging, token caching or fallback to another configured source."
   ([] (managed-identity {}))

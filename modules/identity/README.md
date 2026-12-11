@@ -23,6 +23,11 @@ unsupported endpoint configurations fail explicitly. Arc requires Windows or
 Linux and access to its agent token directory. User-assigned Arc requests
 fail closed unless the agent echoes the requested identity.
 
+For legacy AKS pod identity or mock IMDS in a VNet or Docker Compose, set
+`AZURE_POD_IDENTITY_AUTHORITY_HOST` to an HTTP(S) base URL such as
+`http://mock-imds:8080`. It changes only the IMDS base URL, not the token
+path, query, or App Service and Arc endpoints.
+
 Options include `:http-client` (a core HttpClient implementation),
 `:environment` (an environment snapshot override), and `:probe-imds? true`
 (a 1s no-retry IMDS reachability check, intended for credential chains).
