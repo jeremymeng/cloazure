@@ -1,0 +1,330 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/jeremymeng/cloazure/spec/descriptor/v1.schema.json",
+  "title": "cloazure service descriptor v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["descriptor-version", "provenance", "service", "auth", "clients", "operations", "types"],
+  "properties": {
+    "descriptor-version": {"const": 1},
+    "provenance": {"$ref": "#/$defs/provenance"},
+    "service": {"$ref": "#/$defs/service"},
+    "auth": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/auth"}},
+    "clients": {"type": "object", "minProperties": 1, "propertyNames": {"$ref": "#/$defs/name"}, "additionalProperties": {"$ref": "#/$defs/client"}},
+    "operations": {"type": "object", "propertyNames": {"$ref": "#/$defs/name"}, "additionalProperties": {"$ref": "#/$defs/operation"}},
+    "types": {"type": "object", "propertyNames": {"$ref": "#/$defs/text"}, "additionalProperties": {"$ref": "#/$defs/type"}}
+  },
+  "$defs": {
+    "text": {"type": "string", "minLength": 1},
+    "name": {"type": "string", "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"},
+    "wire-path": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/text"}},
+    "content-types": {"type": "array", "uniqueItems": true, "items": {"$ref": "#/$defs/text"}},
+    "provenance": {
+      "type": "object", "additionalProperties": false,
+      "required": ["spec-repo", "spec-commit", "spec-directory", "typespec-compiler", "tcgc", "emitter"],
+      "properties": {
+        "spec-repo": {"$ref": "#/$defs/text"},
+        "spec-commit": {"type": "string", "pattern": "^[0-9a-f]{40}$"},
+        "spec-directory": {"$ref": "#/$defs/text"},
+        "typespec-compiler": {"$ref": "#/$defs/text"},
+        "tcgc": {"$ref": "#/$defs/text"},
+        "emitter": {"$ref": "#/$defs/text"}
+      }
+    },
+    "service": {
+      "type": "object", "additionalProperties": false,
+      "required": ["id", "title", "api-version", "api-versions"],
+      "properties": {
+        "id": {"type": "string", "pattern": "^[a-z0-9]+(?:[.-][a-z0-9]+)*$"},
+        "title": {"$ref": "#/$defs/text"},
+        "api-version": {"$ref": "#/$defs/text"},
+        "api-versions": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"$ref": "#/$defs/text"}},
+        "docs": {"type": "string"}
+      }
+    },
+    "auth": {
+      "oneOf": [
+        {
+          "type": "object", "additionalProperties": false, "required": ["type", "scopes"],
+          "properties": {"type": {"const": "oauth2"}, "scopes": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"$ref": "#/$defs/text"}}}
+        },
+        {
+          "type": "object", "additionalProperties": false, "required": ["type", "in", "name"],
+          "properties": {"type": {"const": "api-key"}, "in": {"const": "header"}, "name": {"$ref": "#/$defs/text"}}
+        },
+        {
+          "type": "object", "additionalProperties": false, "required": ["type"],
+          "properties": {"type": {"const": "none"}}
+        }
+      ]
+    },
+    "client": {
+      "type": "object", "additionalProperties": false,
+      "required": ["name", "parent", "endpoint", "params", "operations"],
+      "properties": {
+        "name": {"$ref": "#/$defs/name"},
+        "parent": {"oneOf": [{"$ref": "#/$defs/name"}, {"type": "null"}]},
+        "docs": {"type": "string"},
+        "endpoint": {
+          "type": "object", "additionalProperties": false, "required": ["template", "params"],
+          "properties": {"template": {"$ref": "#/$defs/text"}, "params": {"type": "array", "items": {"$ref": "#/$defs/endpoint-param"}}}
+        },
+        "params": {"type": "array", "items": {"$ref": "#/$defs/param"}},
+        "operations": {"type": "array", "uniqueItems": true, "items": {"$ref": "#/$defs/name"}}
+      }
+    },
+    "endpoint-param": {
+      "allOf": [{"$ref": "#/$defs/param"}, {"properties": {"in": {"const": "endpoint"}}}]
+    },
+    "param": {
+      "type": "object", "additionalProperties": false,
+      "required": ["name", "wire", "in", "required", "type", "client-param", "style"],
+      "properties": {
+        "name": {"$ref": "#/$defs/name"},
+        "wire": {"$ref": "#/$defs/text"},
+        "in": {"enum": ["path", "query", "header", "endpoint", "body-property"]},
+        "required": {"type": "boolean"},
+        "type": {"$ref": "#/$defs/type-ref"},
+        "docs": {"type": "string"},
+        "default": {},
+        "constant": {},
+        "client-param": {"type": "boolean"},
+        "style": {
+          "oneOf": [
+            {"type": "null"},
+            {
+              "type": "object", "additionalProperties": false, "minProperties": 1,
+              "properties": {"collection": {"enum": ["csv", "ssv", "tsv", "pipes", "multi"]}, "allow-reserved": {"type": "boolean"}}
+            }
+          ]
+        }
+      },
+      "allOf": [
+        {
+          "if": {"properties": {"style": {"type": "object", "required": ["collection"], "properties": {"collection": {}}}}},
+          "then": {"properties": {"type": {"properties": {"kind": {"const": "array"}}}}}
+        },
+        {
+          "if": {"properties": {"style": {"type": "object", "required": ["allow-reserved"], "properties": {"allow-reserved": {}}}}},
+          "then": {"properties": {"in": {"const": "path"}}}
+        }
+      ]
+    },
+    "client-param-ref": {
+      "type": "object", "additionalProperties": false, "required": ["name", "client-param"],
+      "properties": {"name": {"$ref": "#/$defs/name"}, "client-param": {"const": true}}
+    },
+    "operation": {
+      "type": "object", "additionalProperties": false,
+      "required": ["name", "wire", "client", "kind", "deprecated", "http", "params", "body", "responses", "error", "paging", "lro"],
+      "properties": {
+        "name": {"$ref": "#/$defs/name"},
+        "wire": {"$ref": "#/$defs/text"},
+        "client": {"$ref": "#/$defs/name"},
+        "kind": {"enum": ["basic", "paging", "lro", "lro-paging"]},
+        "docs": {"type": "string"},
+        "deprecated": {"type": "boolean"},
+        "http": {
+          "type": "object", "additionalProperties": false, "required": ["method", "path"],
+          "properties": {"method": {"enum": ["get", "put", "post", "patch", "delete", "head", "options", "trace"]}, "path": {"type": "string", "pattern": "^/"}}
+        },
+        "params": {"type": "array", "items": {"oneOf": [{"$ref": "#/$defs/param"}, {"$ref": "#/$defs/client-param-ref"}]}},
+        "body": {"oneOf": [{"type": "null"}, {"$ref": "#/$defs/body"}]},
+        "responses": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/response"}},
+        "error": {
+          "oneOf": [
+            {"type": "null"},
+            {"type": "object", "additionalProperties": false, "required": ["type"], "properties": {"type": {"$ref": "#/$defs/type-ref"}}}
+          ]
+        },
+        "paging": {"oneOf": [{"type": "null"}, {"$ref": "#/$defs/paging"}]},
+        "lro": {"oneOf": [{"type": "null"}, {"$ref": "#/$defs/lro"}]}
+      },
+      "allOf": [
+        {
+          "if": {"properties": {"kind": {"enum": ["paging", "lro-paging"]}}},
+          "then": {"properties": {"paging": {"$ref": "#/$defs/paging"}}},
+          "else": {"properties": {"paging": {"type": "null"}}}
+        },
+        {
+          "if": {"properties": {"kind": {"enum": ["lro", "lro-paging"]}}},
+          "then": {"properties": {"lro": {"$ref": "#/$defs/lro"}}},
+          "else": {"properties": {"lro": {"type": "null"}}}
+        }
+      ]
+    },
+    "body": {
+      "oneOf": [
+        {
+          "type": "object", "additionalProperties": false, "required": ["mode", "param", "content-types"],
+          "properties": {
+            "mode": {"const": "param"},
+            "param": {
+              "type": "object", "additionalProperties": false, "required": ["name", "required", "type"],
+              "properties": {"name": {"$ref": "#/$defs/name"}, "required": {"type": "boolean"}, "type": {"$ref": "#/$defs/type-ref"}}
+            },
+            "content-types": {"$ref": "#/$defs/content-types"}
+          }
+        },
+        {
+          "type": "object", "additionalProperties": false, "required": ["mode", "type", "content-types"],
+          "properties": {"mode": {"const": "spread"}, "type": {"$ref": "#/$defs/type-ref"}, "content-types": {"$ref": "#/$defs/content-types"}}
+        }
+      ]
+    },
+    "response": {
+      "type": "object", "additionalProperties": false, "required": ["status", "type", "content-types", "headers"],
+      "properties": {
+        "status": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"type": "integer", "minimum": 200, "maximum": 299}},
+        "type": {"oneOf": [{"type": "null"}, {"$ref": "#/$defs/type-ref"}]},
+        "content-types": {"$ref": "#/$defs/content-types"},
+        "headers": {
+          "type": "array", "items": {
+            "type": "object", "additionalProperties": false, "required": ["name", "wire", "type"],
+            "properties": {"name": {"$ref": "#/$defs/name"}, "wire": {"$ref": "#/$defs/text"}, "type": {"$ref": "#/$defs/type-ref"}}
+          }
+        }
+      }
+    },
+    "paging": {
+      "type": "object", "additionalProperties": false,
+      "required": ["item-path", "next-link-path", "next-link-op", "next-link-reinject", "continuation"],
+      "properties": {
+        "item-path": {"$ref": "#/$defs/wire-path"},
+        "next-link-path": {"oneOf": [{"type": "null"}, {"$ref": "#/$defs/wire-path"}]},
+        "next-link-op": {"oneOf": [{"type": "null"}, {"$ref": "#/$defs/name"}]},
+        "next-link-reinject": {"type": "array", "uniqueItems": true, "items": {"$ref": "#/$defs/name"}},
+        "continuation": {
+          "oneOf": [
+            {"type": "null"},
+            {
+              "type": "object", "additionalProperties": false, "required": ["request-param", "response"],
+              "properties": {
+                "request-param": {"$ref": "#/$defs/name"},
+                "response": {
+                  "oneOf": [
+                    {"type": "object", "additionalProperties": false, "required": ["in", "header"], "properties": {"in": {"const": "header"}, "header": {"$ref": "#/$defs/text"}}},
+                    {"type": "object", "additionalProperties": false, "required": ["in", "path"], "properties": {"in": {"const": "body"}, "path": {"$ref": "#/$defs/wire-path"}}}
+                  ]
+                }
+              }
+            }
+          ]
+        }
+      },
+      "oneOf": [
+        {"properties": {"next-link-path": {"$ref": "#/$defs/wire-path"}, "continuation": {"type": "null"}}},
+        {"properties": {"next-link-path": {"type": "null"}, "next-link-op": {"type": "null"}, "next-link-reinject": {"maxItems": 0}, "continuation": {"type": "object"}}}
+      ]
+    },
+    "lro": {
+      "type": "object", "additionalProperties": false, "required": ["final-state-via", "final-type", "result-path", "polling"],
+      "properties": {
+        "final-state-via": {"enum": ["operation-location", "azure-async-operation", "location", "original-uri", "custom-link", "custom-operation-reference"]},
+        "final-type": {"oneOf": [{"type": "null"}, {"$ref": "#/$defs/type-ref"}]},
+        "result-path": {"oneOf": [{"type": "null"}, {"$ref": "#/$defs/wire-path"}]},
+        "polling": {
+          "type": "object", "additionalProperties": false, "required": ["default-interval-ms"],
+          "properties": {"default-interval-ms": {"type": "integer", "minimum": 0}}
+        }
+      }
+    },
+    "type-ref": {
+      "oneOf": [
+        {
+          "type": "object", "additionalProperties": false, "required": ["kind"],
+          "properties": {"kind": {"enum": ["boolean", "int32", "int64", "safeint", "float32", "float64", "decimal", "date", "time", "unknown"]}}
+        },
+        {
+          "type": "object", "additionalProperties": false, "required": ["kind"],
+          "properties": {"kind": {"const": "string"}, "format": {"enum": ["uri", "uuid", "url", "eTag", "armId"]}}
+        },
+        {
+          "type": "object", "additionalProperties": false, "required": ["kind", "encoding"],
+          "properties": {"kind": {"const": "bytes"}, "encoding": {"enum": ["base64", "base64url", "binary"]}}
+        },
+        {
+          "type": "object", "additionalProperties": false, "required": ["kind", "encoding"],
+          "properties": {"kind": {"const": "datetime"}, "encoding": {"enum": ["rfc3339", "rfc7231", "unix-timestamp"]}}
+        },
+        {
+          "type": "object", "additionalProperties": false, "required": ["kind", "encoding"],
+          "properties": {"kind": {"const": "duration"}, "encoding": {"enum": ["iso8601", "seconds", "milliseconds"]}}
+        },
+        {
+          "type": "object", "additionalProperties": false, "required": ["kind", "items"],
+          "properties": {"kind": {"const": "array"}, "items": {"$ref": "#/$defs/type-ref"}}
+        },
+        {
+          "type": "object", "additionalProperties": false, "required": ["kind", "values"],
+          "properties": {"kind": {"const": "dict"}, "values": {"$ref": "#/$defs/type-ref"}}
+        },
+        {
+          "type": "object", "additionalProperties": false, "required": ["kind", "name"],
+          "properties": {"kind": {"const": "ref"}, "name": {"$ref": "#/$defs/text"}}
+        },
+        {
+          "type": "object", "additionalProperties": false, "required": ["kind", "variants"],
+          "properties": {"kind": {"const": "union"}, "variants": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/type-ref"}}}
+        },
+        {
+          "type": "object", "additionalProperties": false, "required": ["kind", "value"],
+          "properties": {"kind": {"const": "constant"}, "value": {"type": ["string", "number", "boolean", "null"]}}
+        },
+        {
+          "type": "object", "additionalProperties": false, "required": ["kind", "type"],
+          "properties": {"kind": {"const": "nullable"}, "type": {"$ref": "#/$defs/type-ref"}}
+        }
+      ]
+    },
+    "type": {"oneOf": [{"$ref": "#/$defs/model"}, {"$ref": "#/$defs/enum"}]},
+    "model": {
+      "type": "object", "additionalProperties": false,
+      "required": ["kind", "name", "properties", "additional-properties", "base", "discriminator", "discriminator-value", "subtypes"],
+      "properties": {
+        "kind": {"const": "model"},
+        "name": {"$ref": "#/$defs/text"},
+        "docs": {"type": "string"},
+        "properties": {
+          "type": "array", "items": {
+            "type": "object", "additionalProperties": false, "required": ["name", "wire", "type", "required", "read-only"],
+            "properties": {"name": {"$ref": "#/$defs/name"}, "wire": {"$ref": "#/$defs/text"}, "type": {"$ref": "#/$defs/type-ref"}, "required": {"type": "boolean"}, "read-only": {"type": "boolean"}, "docs": {"type": "string"}}
+          }
+        },
+        "additional-properties": {"oneOf": [{"type": "null"}, {"$ref": "#/$defs/type-ref"}]},
+        "base": {"oneOf": [{"type": "null"}, {"$ref": "#/$defs/text"}]},
+        "discriminator": {
+          "oneOf": [
+            {"type": "null"},
+            {"type": "object", "additionalProperties": false, "required": ["property"], "properties": {"property": {"$ref": "#/$defs/name"}}}
+          ]
+        },
+        "discriminator-value": {"type": ["string", "null"]},
+        "subtypes": {"type": "object", "additionalProperties": {"$ref": "#/$defs/text"}}
+      }
+    },
+    "enum": {
+      "type": "object", "additionalProperties": false, "required": ["kind", "name", "value-type", "extensible", "values"],
+      "properties": {
+        "kind": {"const": "enum"},
+        "name": {"$ref": "#/$defs/text"},
+        "docs": {"type": "string"},
+        "value-type": {"enum": ["string", "number"]},
+        "extensible": {"type": "boolean"},
+        "values": {
+          "type": "array", "minItems": 1, "items": {
+            "type": "object", "additionalProperties": false, "required": ["name", "value"],
+            "properties": {"name": {"$ref": "#/$defs/name"}, "value": {"type": ["string", "number"]}, "docs": {"type": "string"}}
+          }
+        }
+      },
+      "allOf": [
+        {
+          "if": {"properties": {"value-type": {"const": "string"}}},
+          "then": {"properties": {"values": {"items": {"properties": {"value": {"type": "string"}}}}}},
+          "else": {"properties": {"values": {"items": {"properties": {"value": {"type": "number"}}}}}}
+        }
+      ]
+    }
+  }
+}

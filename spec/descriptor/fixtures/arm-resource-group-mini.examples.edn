@@ -1,0 +1,20 @@
+{:descriptor "arm-resource-group-mini.json"
+ :examples
+ [{:name "ARM envelope is preserved and tag keys stay strings"
+   :operation "create-resource-group"
+   :client-params {:subscription-id "00000000-0000-0000-0000-000000000001"}
+   :request {:resource-group-name "demo" :parameters {:location "westus" :tags {"OwnerName" "fixture"}}}
+   :wire-request {:method :put :url "https://management.azure.com/subscriptions/00000000-0000-0000-0000-000000000001/resourcegroups/demo"
+                  :query {"api-version" "2024-03-01"} :headers {"content-type" "application/json"}
+                  :body "{\"location\":\"westus\",\"tags\":{\"OwnerName\":\"fixture\"}}"}
+   :wire-response {:status 202 :headers {"content-type" "application/json" "azure-asyncoperation" "https://management.azure.com/operations/1"}
+                   :body "{\"location\":\"westus\",\"properties\":{\"provisioningState\":\"Creating\"},\"tags\":{\"OwnerName\":\"fixture\"}}"}
+   :result {:location "westus" :properties {:provisioning-state "Creating"} :tags {"OwnerName" "fixture"}}}
+  {:name "Reserved resource path retains slashes, Location final state has no body"
+   :operation "delete-resource"
+   :client-params {:subscription-id "00000000-0000-0000-0000-000000000001"}
+   :request {:resource-id "subscriptions/00000000-0000-0000-0000-000000000001/resourcegroups/demo"}
+   :wire-request {:method :delete :url "https://management.azure.com/subscriptions/00000000-0000-0000-0000-000000000001/resourcegroups/demo"
+                  :query {"api-version" "2024-03-01"} :headers {}}
+   :wire-response {:status 202 :headers {"location" "https://management.azure.com/operations/2"} :body nil}
+   :result nil}]}

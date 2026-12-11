@@ -1,0 +1,276 @@
+{
+  "auth": [
+    {
+      "type": "none"
+    }
+  ],
+  "clients": {
+    "jobs-client": {
+      "endpoint": {
+        "params": [],
+        "template": "https://example.test"
+      },
+      "name": "jobs-client",
+      "operations": [
+        "begin-job",
+        "begin-original",
+        "begin-custom-link",
+        "begin-custom-operation"
+      ],
+      "params": [],
+      "parent": null
+    }
+  },
+  "descriptor-version": 1,
+  "operations": {
+    "begin-custom-link": {
+      "body": null,
+      "client": "jobs-client",
+      "deprecated": false,
+      "error": null,
+      "http": {
+        "method": "post",
+        "path": "/jobs/custom-link"
+      },
+      "kind": "lro",
+      "lro": {
+        "final-state-via": "custom-link",
+        "final-type": {
+          "kind": "string"
+        },
+        "polling": {
+          "default-interval-ms": 1000
+        },
+        "result-path": [
+          "result"
+        ]
+      },
+      "name": "begin-custom-link",
+      "paging": null,
+      "params": [],
+      "responses": [
+        {
+          "content-types": [
+            "application/json"
+          ],
+          "headers": [],
+          "status": [
+            202
+          ],
+          "type": {
+            "kind": "unknown"
+          }
+        }
+      ],
+      "wire": "beginCustomLink"
+    },
+    "begin-custom-operation": {
+      "body": null,
+      "client": "jobs-client",
+      "deprecated": false,
+      "error": null,
+      "http": {
+        "method": "post",
+        "path": "/jobs/custom-operation"
+      },
+      "kind": "lro",
+      "lro": {
+        "final-state-via": "custom-operation-reference",
+        "final-type": {
+          "kind": "string"
+        },
+        "polling": {
+          "default-interval-ms": 1000
+        },
+        "result-path": null
+      },
+      "name": "begin-custom-operation",
+      "paging": null,
+      "params": [],
+      "responses": [
+        {
+          "content-types": [
+            "application/json"
+          ],
+          "headers": [],
+          "status": [
+            202
+          ],
+          "type": {
+            "kind": "unknown"
+          }
+        }
+      ],
+      "wire": "beginCustomOperation"
+    },
+    "begin-job": {
+      "body": null,
+      "client": "jobs-client",
+      "deprecated": false,
+      "error": null,
+      "http": {
+        "method": "post",
+        "path": "/jobs"
+      },
+      "kind": "lro-paging",
+      "lro": {
+        "final-state-via": "operation-location",
+        "final-type": {
+          "kind": "ref",
+          "name": "JobPage"
+        },
+        "polling": {
+          "default-interval-ms": 1000
+        },
+        "result-path": [
+          "result"
+        ]
+      },
+      "name": "begin-job",
+      "paging": {
+        "continuation": null,
+        "item-path": [
+          "value"
+        ],
+        "next-link-op": null,
+        "next-link-path": [
+          "nextLink"
+        ],
+        "next-link-reinject": []
+      },
+      "params": [],
+      "responses": [
+        {
+          "content-types": [
+            "application/json"
+          ],
+          "headers": [
+            {
+              "name": "operation-location",
+              "type": {
+                "format": "url",
+                "kind": "string"
+              },
+              "wire": "Operation-Location"
+            }
+          ],
+          "status": [
+            202
+          ],
+          "type": {
+            "kind": "ref",
+            "name": "JobStatus"
+          }
+        }
+      ],
+      "wire": "beginJob"
+    },
+    "begin-original": {
+      "body": null,
+      "client": "jobs-client",
+      "deprecated": false,
+      "error": null,
+      "http": {
+        "method": "put",
+        "path": "/jobs/original"
+      },
+      "kind": "lro",
+      "lro": {
+        "final-state-via": "original-uri",
+        "final-type": null,
+        "polling": {
+          "default-interval-ms": 1000
+        },
+        "result-path": null
+      },
+      "name": "begin-original",
+      "paging": null,
+      "params": [],
+      "responses": [
+        {
+          "content-types": [],
+          "headers": [],
+          "status": [
+            202
+          ],
+          "type": null
+        }
+      ],
+      "wire": "beginOriginal"
+    }
+  },
+  "provenance": {
+    "emitter": "handwritten-v1",
+    "spec-commit": "0000000000000000000000000000000000000000",
+    "spec-directory": "fixtures/lro-operation-location",
+    "spec-repo": "cloazure/handwritten",
+    "tcgc": "not-generated",
+    "typespec-compiler": "not-generated"
+  },
+  "service": {
+    "api-version": "1",
+    "api-versions": [
+      "1"
+    ],
+    "id": "fixture.jobs",
+    "title": "Long running jobs"
+  },
+  "types": {
+    "JobPage": {
+      "additional-properties": null,
+      "base": null,
+      "discriminator": null,
+      "discriminator-value": null,
+      "kind": "model",
+      "name": "JobPage",
+      "properties": [
+        {
+          "name": "value",
+          "read-only": true,
+          "required": true,
+          "type": {
+            "items": {
+              "kind": "string"
+            },
+            "kind": "array"
+          },
+          "wire": "value"
+        },
+        {
+          "name": "next-link",
+          "read-only": true,
+          "required": false,
+          "type": {
+            "kind": "nullable",
+            "type": {
+              "format": "url",
+              "kind": "string"
+            }
+          },
+          "wire": "nextLink"
+        }
+      ],
+      "subtypes": {}
+    },
+    "JobStatus": {
+      "additional-properties": null,
+      "base": null,
+      "discriminator": null,
+      "discriminator-value": null,
+      "kind": "model",
+      "name": "JobStatus",
+      "properties": [
+        {
+          "name": "status",
+          "read-only": true,
+          "required": true,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "status"
+        }
+      ],
+      "subtypes": {}
+    }
+  }
+}

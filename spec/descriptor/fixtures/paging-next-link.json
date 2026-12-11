@@ -1,0 +1,235 @@
+{
+  "auth": [
+    {
+      "type": "none"
+    }
+  ],
+  "clients": {
+    "items-client": {
+      "endpoint": {
+        "params": [],
+        "template": "https://example.test"
+      },
+      "name": "items-client",
+      "operations": [
+        "list-items",
+        "list-items-via-operation",
+        "next-items"
+      ],
+      "params": [
+        {
+          "client-param": true,
+          "default": "1",
+          "in": "query",
+          "name": "api-version",
+          "required": true,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "api-version"
+        }
+      ],
+      "parent": null
+    }
+  },
+  "descriptor-version": 1,
+  "operations": {
+    "list-items": {
+      "body": null,
+      "client": "items-client",
+      "deprecated": false,
+      "error": null,
+      "http": {
+        "method": "get",
+        "path": "/items"
+      },
+      "kind": "paging",
+      "lro": null,
+      "name": "list-items",
+      "paging": {
+        "continuation": null,
+        "item-path": [
+          "value"
+        ],
+        "next-link-op": null,
+        "next-link-path": [
+          "nextLink"
+        ],
+        "next-link-reinject": [
+          "api-version"
+        ]
+      },
+      "params": [
+        {
+          "client-param": true,
+          "name": "api-version"
+        }
+      ],
+      "responses": [
+        {
+          "content-types": [
+            "application/json"
+          ],
+          "headers": [],
+          "status": [
+            200
+          ],
+          "type": {
+            "kind": "ref",
+            "name": "ItemPage"
+          }
+        }
+      ],
+      "wire": "listItems"
+    },
+    "list-items-via-operation": {
+      "body": null,
+      "client": "items-client",
+      "deprecated": false,
+      "error": null,
+      "http": {
+        "method": "get",
+        "path": "/items/explicit"
+      },
+      "kind": "paging",
+      "lro": null,
+      "name": "list-items-via-operation",
+      "paging": {
+        "continuation": null,
+        "item-path": [
+          "value"
+        ],
+        "next-link-op": "next-items",
+        "next-link-path": [
+          "nextLink"
+        ],
+        "next-link-reinject": []
+      },
+      "params": [
+        {
+          "client-param": true,
+          "name": "api-version"
+        }
+      ],
+      "responses": [
+        {
+          "content-types": [
+            "application/json"
+          ],
+          "headers": [],
+          "status": [
+            200
+          ],
+          "type": {
+            "kind": "ref",
+            "name": "ItemPage"
+          }
+        }
+      ],
+      "wire": "listItemsViaOperation"
+    },
+    "next-items": {
+      "body": null,
+      "client": "items-client",
+      "deprecated": false,
+      "error": null,
+      "http": {
+        "method": "get",
+        "path": "/items/next"
+      },
+      "kind": "basic",
+      "lro": null,
+      "name": "next-items",
+      "paging": null,
+      "params": [
+        {
+          "client-param": true,
+          "name": "api-version"
+        },
+        {
+          "client-param": false,
+          "in": "query",
+          "name": "next-link",
+          "required": true,
+          "style": null,
+          "type": {
+            "format": "url",
+            "kind": "string"
+          },
+          "wire": "nextLink"
+        }
+      ],
+      "responses": [
+        {
+          "content-types": [
+            "application/json"
+          ],
+          "headers": [],
+          "status": [
+            200
+          ],
+          "type": {
+            "kind": "ref",
+            "name": "ItemPage"
+          }
+        }
+      ],
+      "wire": "nextItems"
+    }
+  },
+  "provenance": {
+    "emitter": "handwritten-v1",
+    "spec-commit": "0000000000000000000000000000000000000000",
+    "spec-directory": "fixtures/paging-next-link",
+    "spec-repo": "cloazure/handwritten",
+    "tcgc": "not-generated",
+    "typespec-compiler": "not-generated"
+  },
+  "service": {
+    "api-version": "1",
+    "api-versions": [
+      "1"
+    ],
+    "id": "fixture.paging",
+    "title": "Next link paging"
+  },
+  "types": {
+    "ItemPage": {
+      "additional-properties": null,
+      "base": null,
+      "discriminator": null,
+      "discriminator-value": null,
+      "kind": "model",
+      "name": "ItemPage",
+      "properties": [
+        {
+          "name": "value",
+          "read-only": true,
+          "required": true,
+          "type": {
+            "items": {
+              "kind": "string"
+            },
+            "kind": "array"
+          },
+          "wire": "value"
+        },
+        {
+          "name": "next-link",
+          "read-only": true,
+          "required": false,
+          "type": {
+            "kind": "nullable",
+            "type": {
+              "format": "url",
+              "kind": "string"
+            }
+          },
+          "wire": "nextLink"
+        }
+      ],
+      "subtypes": {}
+    }
+  }
+}

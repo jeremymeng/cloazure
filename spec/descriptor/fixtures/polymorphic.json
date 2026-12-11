@@ -1,0 +1,185 @@
+{
+  "auth": [
+    {
+      "type": "none"
+    }
+  ],
+  "clients": {
+    "pets-client": {
+      "endpoint": {
+        "params": [],
+        "template": "https://example.test"
+      },
+      "name": "pets-client",
+      "operations": [
+        "get-pet"
+      ],
+      "params": [],
+      "parent": null
+    }
+  },
+  "descriptor-version": 1,
+  "operations": {
+    "get-pet": {
+      "body": null,
+      "client": "pets-client",
+      "deprecated": false,
+      "error": null,
+      "http": {
+        "method": "get",
+        "path": "/pet"
+      },
+      "kind": "basic",
+      "lro": null,
+      "name": "get-pet",
+      "paging": null,
+      "params": [],
+      "responses": [
+        {
+          "content-types": [
+            "application/json"
+          ],
+          "headers": [],
+          "status": [
+            200
+          ],
+          "type": {
+            "kind": "ref",
+            "name": "Pet"
+          }
+        }
+      ],
+      "wire": "getPet"
+    }
+  },
+  "provenance": {
+    "emitter": "handwritten-v1",
+    "spec-commit": "0000000000000000000000000000000000000000",
+    "spec-directory": "fixtures/polymorphic",
+    "spec-repo": "cloazure/handwritten",
+    "tcgc": "not-generated",
+    "typespec-compiler": "not-generated"
+  },
+  "service": {
+    "api-version": "1",
+    "api-versions": [
+      "1"
+    ],
+    "id": "fixture.pets",
+    "title": "Polymorphic pets"
+  },
+  "types": {
+    "Cat": {
+      "additional-properties": null,
+      "base": "Pet",
+      "discriminator": null,
+      "discriminator-value": "cat",
+      "kind": "model",
+      "name": "Cat",
+      "properties": [
+        {
+          "name": "pet-kind",
+          "read-only": false,
+          "required": true,
+          "type": {
+            "kind": "constant",
+            "value": "cat"
+          },
+          "wire": "petKind"
+        },
+        {
+          "name": "display-name",
+          "read-only": false,
+          "required": true,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "displayName"
+        },
+        {
+          "name": "lives-left",
+          "read-only": false,
+          "required": true,
+          "type": {
+            "kind": "int32"
+          },
+          "wire": "livesLeft"
+        }
+      ],
+      "subtypes": {}
+    },
+    "Dog": {
+      "additional-properties": null,
+      "base": "Pet",
+      "discriminator": null,
+      "discriminator-value": "dog",
+      "kind": "model",
+      "name": "Dog",
+      "properties": [
+        {
+          "name": "pet-kind",
+          "read-only": false,
+          "required": true,
+          "type": {
+            "kind": "constant",
+            "value": "dog"
+          },
+          "wire": "petKind"
+        },
+        {
+          "name": "display-name",
+          "read-only": false,
+          "required": true,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "displayName"
+        },
+        {
+          "name": "good-dog",
+          "read-only": false,
+          "required": true,
+          "type": {
+            "kind": "boolean"
+          },
+          "wire": "goodDog"
+        }
+      ],
+      "subtypes": {}
+    },
+    "Pet": {
+      "additional-properties": null,
+      "base": null,
+      "discriminator": {
+        "property": "pet-kind"
+      },
+      "discriminator-value": null,
+      "kind": "model",
+      "name": "Pet",
+      "properties": [
+        {
+          "name": "pet-kind",
+          "read-only": false,
+          "required": true,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "petKind"
+        },
+        {
+          "name": "display-name",
+          "read-only": false,
+          "required": true,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "displayName"
+        }
+      ],
+      "subtypes": {
+        "cat": "Cat",
+        "dog": "Dog"
+      }
+    }
+  }
+}

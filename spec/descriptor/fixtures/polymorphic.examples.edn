@@ -1,0 +1,17 @@
+{:descriptor "polymorphic.json"
+ :examples
+ [{:name "Known discriminator selects flattened cat properties"
+   :operation "get-pet" :client-params {} :request {}
+   :wire-request {:method :get :url "https://example.test/pet" :query {} :headers {}}
+   :wire-response {:status 200 :headers {"content-type" "application/json"} :body "{\"displayName\":\"Milo\",\"livesLeft\":9,\"petKind\":\"cat\"}"}
+   :result {:display-name "Milo" :lives-left 9 :pet-kind "cat"}}
+  {:name "Second subtype inherits the same base fields"
+   :operation "get-pet" :client-params {} :request {}
+   :wire-request {:method :get :url "https://example.test/pet" :query {} :headers {}}
+   :wire-response {:status 200 :headers {"content-type" "application/json"} :body "{\"displayName\":\"Rex\",\"goodDog\":true,\"petKind\":\"dog\"}"}
+   :result {:display-name "Rex" :good-dog true :pet-kind "dog"}}
+  {:name "Unknown discriminator falls back and retains unknown keys unchanged"
+   :operation "get-pet" :client-params {} :request {}
+   :wire-request {:method :get :url "https://example.test/pet" :query {} :headers {}}
+   :wire-response {:status 200 :headers {"content-type" "application/json"} :body "{\"displayName\":\"New\",\"petKind\":\"bird\",\"wingSpan\":2}"}
+   :result {:display-name "New" :pet-kind "bird" "wingSpan" 2}}]}
