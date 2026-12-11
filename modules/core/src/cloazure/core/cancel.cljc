@@ -6,7 +6,10 @@
    reason: an ex-info carrying a Cognitect anomaly category (:interrupted for
    cancellation, :unavailable for timeouts).
 
-   Functions that read a token accept nil as a token that is never cancelled."
+   Functions that read a token accept nil as a token that is never cancelled.
+
+   Exceptions thrown by on-cancel callbacks go to set-callback-error-handler!;
+   W1.4 (logging) must log them at warning level."
   #?(:clj (:require [cloazure.core.anomaly :as anomaly]))
   #?(:clj (:import (clojure.lang ExceptionInfo)
                    (java.util.concurrent CompletableFuture))))
@@ -42,8 +45,21 @@
        (when-let [^CancelToken t (checked t)]
          (.getNow ^CompletableFuture (.-signal t) nil)))
 
+     (defonce ^:private callback-error-handler (atom nil))
+
+     (defn set-callback-error-handler!
+       "Sets (handler exception reason), called when an on-cancel callback
+        throws; nil clears it. W1.4 (logging) must install a handler that logs
+        these exceptions at warning level. Until then they are swallowed. The
+        handler's own exceptions are ignored. Returns the previous handler."
+       [handler]
+       (first (reset-vals! callback-error-handler handler)))
+
      (defn- run-callback [f reason]
-       (try (f reason) (catch Exception _ nil)))
+       (try (f reason)
+            (catch Exception e
+              (when-let [handler @callback-error-handler]
+                (try (handler e reason) (catch Exception _ nil))))))
 
      (defn cancelled?
        "True once the token has been cancelled."
@@ -75,7 +91,8 @@
 
      (defn on-cancel
        "Registers (f reason) to run once when the token is cancelled, or right
-        away on this thread if it already is. Exceptions thrown by f are ignored.
+        away on this thread if it already is. An exception thrown by f doesn't
+        stop other callbacks; it goes to set-callback-error-handler!.
         Returns a function that unregisters f; it returns true if f was removed
         before running. Always unregister when the guarded work completes."
        [t f]

@@ -51,3 +51,21 @@
             unregister (cancel/on-cancel t #(reset! late %))]
         (is (identical? (second (first @calls)) @late))
         (is (false? (unregister)))))))
+
+(deftest callback-errors-reach-the-handler
+  (let [t (cancel/token)
+        seen (atom [])
+        boom (IllegalStateException. "boom")
+        previous (cancel/set-callback-error-handler!
+                  (fn [e reason]
+                    (swap! seen conj [e reason])
+                    (throw (RuntimeException. "handler failures are ignored"))))]
+    (try
+      (cancel/on-cancel t (fn [_] (throw boom)))
+      (cancel/on-cancel t #(swap! seen conj [:after %]))
+      (cancel/cancel! t)
+      (let [[[e reason] [label after-reason]] @seen]
+        (is (identical? boom e))
+        (is (= :after label))
+        (is (identical? reason after-reason)))
+      (finally (cancel/set-callback-error-handler! previous)))))

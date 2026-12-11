@@ -1,7 +1,7 @@
 # ADR 0004: Pipeline assembly and redirect behavior
 
-- Status: proposed (user review); the pipeline assembly and ordering and the
-  cancellation-token sections were decided by the user on 2026-12-11
+- Status: accepted (all sections reviewed and decided by the user on
+  2026-12-11)
 - Date: 2026-12-11
 - Sources: [W1.2](https://github.com/jeremymeng/cloazure/issues/15),
   [architecture sections 4.1-4.5](../architecture.md),
@@ -106,7 +106,7 @@ functions.
   shape already reserved `:cancel` in `:cloazure/ctx`, and the `future`
   helpers are unchanged.
 
-## Other decisions proposed for review
+## Other decisions (accepted by the user)
 
 - `build-pipeline` takes the ordered entry vector and an `HttpClient` or async
   send function. It wraps entries once, first entry outermost. An empty vector
@@ -134,13 +134,17 @@ functions.
   This is stricter than the plan's cross-host authorization minimum.
   Downstream auth policies remain responsible for deciding whether to
   authenticate the new target; this policy does not supply an auth allow-list.
-- Token details proposed for review: `build-pipeline` replaces any caller
+- Token details: `build-pipeline` replaces any caller
   token with the per-call token, linked to the caller's token, and unlinks it
   when the call completes. A `:cancel` that isn't a token, or a `:timeout-ms`
   that isn't a positive integer, makes the call fail with `incorrect`.
   `on-cancel` runs callbacks in registration order on the cancelling thread,
-  or at once if the token is already cancelled, and ignores exceptions they
-  throw. `cancel!` requires an `ex-info` reason with an anomaly category.
+  or at once if the token is already cancelled. A throwing callback doesn't
+  stop the others, and its exception isn't silently dropped: it goes to the
+  handler set with `cancel/set-callback-error-handler!`. W1.4 (logging) must
+  install a handler that logs these exceptions at warning level; until then
+  they are swallowed. `cancel!` requires an `ex-info` reason with an anomaly
+  category.
   Per-attempt timeout belongs to W1.1 and overall retry deadlines to W1.3.
 - The test transport derefs to recorded requests and consumes finite scripted
   response maps, exceptions, futures, or request functions atomically. Exhaustion
@@ -151,5 +155,4 @@ functions.
 No dependency is needed. The cancel token adds to the WC.1 contracts without
 changing them, and it adds `cloazure.core.cancel` to the core module. W1.2 has no Azure-facing
 transport, so its acceptance uses order, retry-placement, telemetry, redirect,
-and scripted-transport unit tests rather than live Azure calls. These proposed
-choices need review before dependent work assumes them.
+and scripted-transport unit tests rather than live Azure calls.
