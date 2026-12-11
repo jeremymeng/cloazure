@@ -1,6 +1,6 @@
 # ADR 0003: Descriptor v1 schema and executable fixtures
 
-- Status: proposed (H5 review)
+- Status: accepted
 - Date: 2026-12-11
 - Sources: [WC.2](https://github.com/jeremymeng/cloazure/issues/13),
   [descriptor spec](../descriptor-spec.md), [ADR 0002](0002-core-contracts.md)
@@ -9,8 +9,8 @@
 
 The emitter and runtime need a shared, closed structural contract before either
 exists. The draft specifies most fields but leaves some shapes, omission rules,
-and the EDN examples format undefined. These decisions are proposals for H5,
-not changes to runtime implementations.
+and the EDN examples format undefined. These decisions were accepted in H5;
+they are not changes to runtime implementations.
 
 ## Decisions
 
