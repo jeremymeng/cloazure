@@ -1,6 +1,6 @@
 # ADR 0011: Azure CLI and Azure Developer CLI credentials
 
-- Status: proposed (implementation included; awaiting user review)
+- Status: accepted (reviewed by the user on 2026-12-11)
 - Date: 2026-12-11
 - Sources: [W2.2](https://github.com/jeremymeng/cloazure/issues/21),
   [architecture section 5](../architecture.md), [ADR 0004](0004-pipeline-and-redirects.md),
@@ -40,7 +40,7 @@ The comparison did not establish reliable kill-on-cancel behavior for every
 SDK, nor all builders' validation paths. Cloazure's process-tree behavior is
 therefore tested directly rather than inferred from another implementation.
 
-## Decisions requiring review
+## Decisions
 
 1. **API and ownership.** `cloazure.identity.cli/azure-cli-credential` and
    `cloazure.identity.azd/azure-developer-cli-credential` accept an optional
@@ -120,6 +120,20 @@ that test is reported pending, not passed. W2.1's existing live test also
 becomes runnable and lists subscriptions through its bearer policy.
 Assertions inspect only booleans, so they cannot dump a token on failure.
 No subscription identifiers, account identities or tokens are committed.
+
+## Review outcome
+
+On 2026-12-11, the user accepted ADR 0011 as written, with no changes to
+the implementation:
+
+1. Keep uncached constructors and the documented CLI commands and claims behavior.
+2. Reject combined tenant and subscription selection for Azure CLI.
+3. Validate arguments and require opt-in to override a configured tenant.
+4. Default to a 10-second process timeout and kill the process tree on direct
+   cancellation or timeout. Keep W2.1's shared-cache cancellation boundary.
+5. Prefer Azure CLI's epoch expiration with the legacy local-time fallback;
+   parse Azure Developer CLI expiration as RFC3339.
+6. Return static, actionable diagnostics without exposing raw CLI output.
 
 [net-cli]: https://github.com/Azure/azure-sdk-for-net/blob/e4526217a579687eec756dd651844792da7e1b2d/sdk/core/Azure.Core/src/Identity/Credentials/AzureCliCredential.cs
 [net-azd]: https://github.com/Azure/azure-sdk-for-net/blob/e4526217a579687eec756dd651844792da7e1b2d/sdk/core/Azure.Core/src/Identity/Credentials/AzureDeveloperCliCredential.cs
