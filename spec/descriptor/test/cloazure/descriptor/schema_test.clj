@@ -6,7 +6,8 @@
   (:import (com.fasterxml.jackson.databind JsonNode ObjectMapper)
            (com.networknt.schema JsonSchema JsonSchemaFactory SpecVersion$VersionFlag)
            (java.io File PushbackReader)
-           (java.time Duration Instant LocalDate LocalTime)))
+           (java.time Duration Instant LocalDate LocalTime)
+           (java.util Base64)))
 
 (set! *warn-on-reflection* true)
 
@@ -104,6 +105,28 @@
             (when result-meta
               (is (= (select-keys wire-response [:status :headers]) (:cloazure/response result-meta)))
               (is (map? (:cloazure/headers result-meta))))))))))
+
+(deftest base64url-golden-examples
+  (let [examples (filter #(= "echo-types" (:operation %))
+                         (:examples (read-examples "fixtures/codec-edge-cases.examples.edn")))
+        body-data #(tree-data (.readTree (ObjectMapper.) ^String %))
+        encoder (.withoutPadding (Base64/getUrlEncoder))
+        decoder (Base64/getUrlDecoder)]
+    (is (= #{"-_8" "-_8="}
+           (set (map #(get (body-data (get-in % [:wire-response :body])) "base64url") examples)))
+        "goldens cover both unpadded and padded decode input")
+    (doseq [{:keys [name request wire-request wire-response result]} examples]
+      (testing name
+        (is (= (.encodeToString encoder ^bytes (get-in request [:parameters :base64url]))
+               (get (body-data (:body wire-request)) "base64url"))
+            "base64url request golden uses canonical unpadded encoding")
+        (is (= (seq (:base64url result))
+               (seq (.decode decoder ^String (get (body-data (:body wire-response)) "base64url"))))
+            "response golden decodes to the expected bytes")
+        (when-let [value (get-in request [:parameters :base64])]
+          (is (= (.encodeToString (Base64/getEncoder) ^bytes value)
+                 (get (body-data (:body wire-request)) "base64"))
+              "standard base64 retains padding"))))))
 
 (defn -main
   "Runs the standalone descriptor contract tests; exits nonzero on failure."

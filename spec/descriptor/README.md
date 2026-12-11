@@ -20,6 +20,10 @@ all seven valid descriptors and the same invalid mutations in
 `invalid-cases.json`; the Node checks also check canonical fixture formatting,
 construct coverage and reference consistency. The JVM checks verify every
 operation has an example, JSON bodies parse and wire requests satisfy WC.1.
+They also check base64url goldens against the JDK encoder/decoder: requests
+emit unpadded values, responses cover padded and unpadded input, and standard
+base64 retains padding. These checks validate fixture expectations, not a
+cloazure codec implementation.
 These are standalone test manifests; their dependencies are not published or
 included in runtime modules. They do not run as part of the root test alias or
 the current CI workflow.
