@@ -1,0 +1,6 @@
+{
+  "type": "https://azconfig.io/errors/too-many-requests",
+  "title": "Resource utilization has surpassed the assigned quota",
+  "policy": "Total Requests",
+  "status": 429
+}
