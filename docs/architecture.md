@@ -228,6 +228,8 @@ A separate repo holding the generated descriptors, so pinned outputs are reviewe
 ```
 cloazure-descriptors/
   manifest.edn            ; which services/versions to generate, and from where
+  tspconfig.yaml          ; shared, emitter-agnostic settings (ADR 0014)
+  keyvault.secrets/client.tsp   ; per-service overlay: the compile entrypoint (ADR 0014)
   toolchain/              ; emitter.edn: cloazure repo + pinned commit of emitter/ (built in CI; not on npm)
   descriptors/
     keyvault.secrets/7.5.json
@@ -247,15 +249,18 @@ cloazure-descriptors/
  :api-versions ["7.5" "7.6"]}                       ; TypeSpec @versioned: one descriptor per version
 ```
 
+**Client customizations** live here, never in `azure-rest-api-specs` ([ADR 0014](adr/0014-client-customization-overlays.md)). Every service has an overlay `<id>/client.tsp`, even if it is only one import line. The overlay imports the spec's `client.tsp` (or `main.tsp` if the spec has none) and adds TCGC augment decorators scoped to `"clojure"`, such as `@@clientName(KeyVault.getSecrets, "list-secrets", "clojure")` or `@@access(..., "clojure")`. The overlay is always the compile entrypoint. Unscoped customizations in the spec still apply; ones scoped to other languages don't. The compiler checks overlays, so stale ones fail. The manifest stays the service index, and the overlay holds only TypeSpec.
+
 Generation (GitHub Actions):
-- Sparse-checkout the spec directory at the SHA, `npm ci` the **specs repo's own lockfile at that SHA** (its pinned `@typespec/compiler`, `typespec-azure-core` and TCGC), build our emitter from `jeremymeng/cloazure` at the commit pinned in `toolchain/emitter.edn` and `npm install` it from the local path, and run `tsp compile --emit @cloazure/typespec-emitter --option api-version=<v>`.
+- Check out the spec at the SHA into `.specs/` (gitignored) and install the **specs repo's own lockfile at that SHA** (its pinned `@typespec/compiler`, `typespec-azure-core` and TCGC). Link `node_modules` to `.specs/node_modules`, so the overlay's library imports resolve to the same packages. Build our emitter from `jeremymeng/cloazure` at the commit pinned in `toolchain/emitter.edn` and install it into `.specs/node_modules` as a packed tarball. Then run `tsp compile <id>/client.tsp --config tspconfig.yaml --emit @cloazure/typespec-emitter --option api-version=<v>`, with the other emitter options taken from the manifest. The spec's `tspconfig.yaml` is not used. See ADR 0014 for import resolution.
+- CI fails when a manifest entry and an overlay don't match. It warns when an overlay imports `main.tsp` but the spec now has a `client.tsp`.
   - Why not one globally pinned TCGC: a `.tsp` at a given commit is written against that commit's library versions, and a newer/older TCGC can fail on decorators. Our emitter declares TCGC as a **peer dependency with a supported range**; CI fails clearly if a spec commit falls outside it.
 - Output is deterministic (sorted keys, no timestamps), so a PR diff *is* the API diff.
-- Each descriptor embeds `provenance` (spec repo/commit/directory, compiler/TCGC/emitter versions) and `descriptor-version`; content hashes live in `index.json`.
-- Triggers: manifest PRs regenerate the affected services; bumping `toolchain/emitter.edn` regenerates everything in one PR; a scheduled job looks for new api-versions or newer spec commits and opens bump PRs.
+- Each descriptor embeds `provenance` (spec repo/commit/directory, compiler/TCGC/emitter versions) and `descriptor-version`; content hashes live in `index.json`. Recording the overlay's identity (path and git blob SHA) is a proposed follow-up for W3.2/W3b.1 (ADR 0014 decision 7).
+- Triggers: manifest or overlay PRs regenerate the affected services; bumping `toolchain/emitter.edn` regenerates everything in one PR; a scheduled job looks for new api-versions or newer spec commits and opens bump PRs.
 - Releases are git tags (e.g. `2026.12.0`). Publishing each service as a small Clojars jar (`cloazure-descriptors/keyvault.secrets`) is a later option.
 
-So descriptors are as static as you expect: they change only when we bump a spec SHA, add an api-version, or release the emitter.
+So descriptors are as static as you expect: they change only when we bump a spec SHA, add an api-version, change an overlay, or release the emitter.
 
 ### 6.2 Runtime resolution
 `cloazure.descriptor/load` (re-exported as `az/descriptor`) takes **one map argument**:
@@ -277,7 +282,7 @@ For specs not in the descriptor repo yet (a spec PR branch, a private spec, loca
                 :api-version "7.6-preview"})
 (az/descriptor {:source :typespec :spec {:commit "..." :directory "specification/..."} :api-version "..."})
 ```
-Results are cached by (spec content hash or SHA, emitter version, api-version). Production code should use 6.2.
+Results are cached by (spec content hash or SHA, emitter version, api-version). Production code should use 6.2. The given entrypoint is compiled as-is. A bare spec directory gets no cloazure-descriptors overlay, so names can differ from released descriptors; point `:path` at an overlay in a cloazure-descriptors checkout to reproduce them (ADR 0014).
 
 ## 7. cloazure.client — the generic ServiceClient
 
@@ -318,6 +323,9 @@ Generated vars are thin wrappers around `invoke`, so there are no semantic diffe
 
 ### Client hierarchy
 TypeSpec services may have sub-clients (operation groups). Each operation records its `client` (descriptor spec §3). `(az/sub-client kv :secret-client)` narrows `ops` to that client's own operations. For ARM, client params such as the subscription id can be bound once with `(az/with-defaults client {:subscription-id ...})`.
+
+### Customization layers
+Shared API-surface fixes (names, access, client layout) are TCGC decorators in the service's cloazure-descriptors overlay (6.1, [ADR 0014](adr/0014-client-customization-overlays.md)). Per-application overrides such as aliases, hidden operations and default parameters are Clojure data applied at runtime, alongside `with-defaults` (W5.4) and `defservice` (W6.1); they never rewrite descriptors. Post-emit patching of descriptor JSON is rejected: it isn't validated against the spec and breaks silently when the spec changes.
 
 ## 8. Validation (cloazure.malli)
 - Malli schemas (registry) are derived from descriptor `:types`, and each operation gets `[:map ...]` request/result schemas.

@@ -171,6 +171,7 @@ Design: `cloazure-architecture.md` (cited as **A§n**). Descriptor contract: `cl
   - LRO final state per D§7: map TypeSpec `custom-operation-reference` to `operation-location` with a warning; fail emission with a clear diagnostic on `custom-link` (a future contract extension is needed if a pilot service hits it).
   - Golden tests compile Key Vault Secrets, App Configuration and ARM Resources at pinned SHAs (recorded in `emitter/test/goldens/specs.json`) using the specs repo's lockfile at that SHA.
   - Acceptance: goldens stable across two runs; schema-valid; ARM Resources includes resource-group create (LRO) and list (paging); vitest cases from inline `.tsp` programs show `custom-operation-reference` emitted as `operation-location` with a warning and `custom-link` failing with the diagnostic.
+  - Proposed follow-up (ADR 0014 decision 7): an optional provenance field and emitter options recording the cloazure-descriptors overlay's path and git blob SHA; a contract change (schema, descriptor spec and fixtures together).
 - **W3.3**
   - Loads JSON (file, classpath, string) and validates `descriptor-version`.
   - Keywordizes per A§6; builds indexes: ops by name, types by name, `name↔wire` tables per model and op, client tree.
@@ -201,8 +202,11 @@ Design: `cloazure-architecture.md` (cited as **A§n**). Descriptor contract: `cl
 | W3b.2 | Runtime resolution + `prefetch` tool | Agent | W3.3 | `descriptor/.../{resolve,cache,fetch}.clj`, `modules/descriptor/build/prefetch.clj` |
 
 - **W3b.1**
-  - `manifest.edn` for the three pilots; `toolchain/emitter.edn` (cloazure commit); `descriptors/**`; `index.json` with sha256.
-  - Workflows: regenerate on manifest/toolchain PRs, a scheduled bump check, tag releases.
+  - `manifest.edn` for the three pilots; one overlay `<id>/client.tsp` per service (the compile entrypoint, ADR 0014); a root `tspconfig.yaml`; `toolchain/emitter.edn` (cloazure commit); `descriptors/**`; `index.json` with sha256.
+  - Generation uses the ADR 0014 layout: specs checked out into gitignored `.specs/`, `node_modules` linked to `.specs/node_modules`, and the emitter installed there as a packed tarball.
+  - Onboarding tool: writes the manifest entry and a stub overlay importing the spec's `client.tsp`, or `main.tsp` if it has none.
+  - Checks: fail when a manifest entry and an overlay don't match, or when an overlay's spec import isn't `<spec-directory>/{client,main}.tsp`; warn when an overlay imports `main.tsp` but the spec has a `client.tsp` at the pinned commit.
+  - Workflows: regenerate on manifest/overlay/toolchain PRs, a scheduled bump check, tag releases.
   - Acceptance: tag `2026.12.0` (or the current month) exists with three services; regeneration on a no-op PR produces no diff.
 - **W3b.2**
   - Classpath → cache → fetch (A§6.2), sha256 verification against `index.json`, `GITHUB_TOKEN` and a mirror base URL, `:fetch? false` / `CLOAZURE_OFFLINE`, and the `clj -T:cloazure prefetch` tool driven by `cloazure.edn`.
@@ -282,6 +286,7 @@ All decided, see A§11. The ones that shape work items:
 - Kebab-case keys.
 - `ex-info` with anomaly categories.
 - TypeSpec only, via `cloazure-descriptors`.
+- Client customizations live in `cloazure-descriptors` overlays (`<id>/client.tsp`, `"clojure"`-scoped TCGC decorators), never in the specs repo; descriptors compile only from the overlay (ADR 0014, proposed).
 - Clojure 1.12+/JDK 17+ (raised from 11 on 2026-12-11; ADR 0001).
 - No MSAL4J, `client-secret` or HMAC in v0.
 - Emitter not published to npm.
