@@ -1,7 +1,6 @@
 # ADR 0028: Resource provider namespace in descriptors
 
-- Status: proposed (open questions answered by the user on 2026-12-12; see
-  "Review outcome")
+- Status: accepted (reviewed by the user on 2026-12-12; see "Review outcome")
 - Date: 2026-12-12
 - Work item: [#87](https://github.com/jeremymeng/cloazure/issues/87)
 - Contracts: [descriptor spec §2](../descriptor-spec.md) (service),
@@ -123,7 +122,8 @@ provider namespace option; their `namespace` options are code namespaces
 
 ## Review outcome (2026-12-12)
 
-The user answered the two open questions:
+The user reviewed the proposed decisions and marked this ADR accepted as
+written, after answering the two open questions:
 
 1. **Format.** Lower-case segments are fine, so decision 3 accepts
    `microsoft.insights`.
