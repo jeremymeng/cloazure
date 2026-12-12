@@ -1,6 +1,6 @@
-# ADR 0018: Descriptor-driven model codec
+# ADR 0019: Descriptor-driven model codec
 
-- Status: proposed (decisions 4 to 9 need user review)
+- Status: accepted (reviewed by the user on 2026-12-12; see "Review outcome")
 - Date: 2026-12-12
 - Work item: [W3.4](https://github.com/jeremymeng/cloazure/issues/29)
 - Sources: [architecture section 4.6](../architecture.md#46-serialization),
@@ -73,7 +73,7 @@ on 2026-12-12.
 4. **Read-only properties are not sent.** Encoding a request body drops them
    silently, as .NET, Java, Python, JS and Rust do. This lets a decoded
    result be modified and sent back (get, modify, put) without sending
-   server-owned fields. Go sends them. *Review:* drop silently, or reject?
+   server-owned fields. Go sends them. Accepted in review.
 5. **nil means absent unless the type is nullable.** In a model, nil for a
    non-nullable property omits it, which matches unset fields in every SDK
    and Clojure's nil punning. For a nullable property it is written as JSON
@@ -82,7 +82,7 @@ on 2026-12-12.
    parameter, nil falls through to the next source. nil inside arrays and
    dictionaries is rejected unless the item type is nullable. Absent keys
    are never sent unless they are required constants or have parameter
-   defaults. *Review:* omit nil, or reject it, for non-nullable properties?
+   defaults. Accepted in review.
 6. **Strict keys on encode, lenient data on decode.** An unknown keyword key
    in a model or request map is rejected: Clojure has no compile-time type
    check, and silently dropping a typo (JS and Python behaviour) would lose
@@ -94,16 +94,14 @@ on 2026-12-12.
    undeclared wire keys are kept with string keys (descriptor spec section
    9, like .NET and Python), JSON `null` decodes to nil for any type, and
    required properties are not checked (Malli's `:validate`, W3.7, does
-   that). *Review:* reject unknown keywords, and accept keyword dictionary
-   keys?
+   that). Accepted in review.
 7. **Constants and discriminators.** A required, writable model constant
    that the caller omits is filled in, so a subtype's discriminator never
    has to be repeated (Go writes constants the same way). Optional constants
    are written only when supplied, per the fixtures. A supplied constant must
    equal the declared value. Encoding and decoding follow the discriminator
    to a subtype, repeatedly for nested hierarchies, and fall back to the
-   declaring model for unknown values, as Python and Go do. *Review:* fill
-   in required constants?
+   declaring model for unknown values, as Python and Go do. Accepted in review.
 8. **Numbers stay exact.** Integer kinds accept only Long, Integer, Short,
    Byte, BigInt and BigInteger, never floating-point values, decimals or
    strings, and check the kind's range before writing a Long or BigInteger.
@@ -117,8 +115,7 @@ on 2026-12-12.
    strings only when decoding header values. In bodies, a JSON string never
    decodes as a number, so a `[int32, string]` union keeps `"7"` as a
    string. Unions use the first variant that encodes or decodes. Response
-   header arrays are split on commas. *Review:* is strict body typing right
-   for services that send numbers as strings?
+   header arrays are split on commas. Accepted in review.
 10. **`:keys :wire`.** Model properties, request parameters and response
     headers use `(keyword wire)` (declared spelling, so `:ETag`). A
     whole-body parameter keeps its name, because it has no wire name, and
@@ -136,6 +133,20 @@ on 2026-12-12.
   `content-type`, unix-timestamp attributes) offline.
 - W3.7 should validate required properties and enum membership; the codec
   only rejects values it cannot encode.
+
+## Review outcome (2026-12-12)
+
+The user accepted all five review items as written:
+
+4. Read-only properties are dropped silently from request bodies.
+5. nil omits a non-nullable property and is written as JSON `null` for a
+   nullable one.
+6. Unknown keyword keys are rejected; keyword dictionary keys are accepted
+   and written by name.
+7. Required constants, including subtype discriminators, are filled in
+   when omitted.
+9. A JSON string in a body never decodes as a number; strings are read as
+   numbers or booleans only in response headers.
 
 [net-ro]: https://github.com/Azure/azure-sdk-for-net/blob/e4526217a579687eec756dd651844792da7e1b2d/sdk/keyvault/Azure.Security.KeyVault.Secrets/src/Generated/Models/SecretBundle.Serialization.cs#L84-L128
 [net-unknown]: https://github.com/Azure/azure-sdk-for-net/blob/e4526217a579687eec756dd651844792da7e1b2d/sdk/keyvault/Azure.Security.KeyVault.Secrets/src/Generated/Models/SecretBundle.Serialization.cs#L252-L255

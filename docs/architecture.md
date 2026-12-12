@@ -232,7 +232,7 @@ for the loader decisions and how they relate to generated SDKs.
 lower-case headers and body) and wire responses to results with section 10
 metadata (`decode-response`); `encode-value`, `decode-value` and
 `decode-body` work on a single TypeRef. The client joins the endpoint and
-path into the URL. See [ADR 0018](adr/0018-model-codec.md).
+path into the URL. See [ADR 0019](adr/0019-model-codec.md).
 
 ### Source
 TypeSpec is the only input. Services without TypeSpec are out of scope.
