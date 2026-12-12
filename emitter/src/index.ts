@@ -1,8 +1,13 @@
 /**
- * Entry point of @cloazure/typespec-emitter.
- *
- * Placeholder from the Phase 0 scaffold (W0.1). Work items W3.1 and W3.2 in
- * docs/plan.md add the TCGC-based emitter that compiles TypeSpec into
- * descriptor JSON (docs/descriptor-spec.md).
+ * @cloazure/typespec-emitter: compiles TypeSpec into cloazure service
+ * descriptor JSON (docs/descriptor-spec.md) using TCGC.
  */
 export const emitterName = "@cloazure/typespec-emitter";
+
+export { $lib } from "./lib.js";
+export type { CloazureEmitterOptions } from "./lib.js";
+export { $onEmit, TCGC_EMITTER_NAME } from "./emitter.js";
+export { buildDescriptor } from "./build.js";
+export { canonicalJson } from "./json.js";
+export { kebabName } from "./naming.js";
+export type * from "./descriptor.js";

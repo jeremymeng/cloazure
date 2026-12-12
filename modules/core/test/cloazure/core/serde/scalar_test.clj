@@ -312,7 +312,7 @@
              (set (keep (fn [{:strs [name type]}] (when (get type "wire-type") (keyword name)))
                         (get-in descriptor ["types" "EdgeTypes" "properties"])))))
       (is (every? properties [:epoch :seconds :milliseconds :seconds-int :milliseconds-float])))
-    (is (= 3 (count echo-types)))
+    (is (= 5 (count echo-types)))
     (doseq [{:keys [name request wire-request wire-response result]} echo-types
             :let [request (:parameters request)
                   wire-request (json/decode (:body wire-request) {:bigdecimals? true})

@@ -109,7 +109,7 @@ consumer could execute. Research behind the decision:
   for specs that should have produced `operation-location`, and throws
   "Unsupported LRO final state value" for `custom-link`.
 - The JS/TS emitter
-  ([autorest.typescript typespec-ts](https://github.com/Azure/autorest.typescript/tree/main/packages/typespec-ts))
+  ([typespec-ts `operation-helpers.ts`](https://github.com/Azure/typespec-azure/blob/8f4fc2f3b13f1e534ec76a42011e9f43025ec752/packages/typespec-ts/src/modular/helpers/operation-helpers.ts#L1685-L1694))
   writes `resourceLocationConfig` only for the four standard values;
   [core-lro's `ResourceLocationConfig`](https://github.com/Azure/azure-sdk-for-js/blob/main/sdk/core/core-lro/src/http/models.ts)
   accepts only `azure-async-operation`, `location`, `original-uri` and

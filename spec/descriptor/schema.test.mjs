@@ -121,7 +121,7 @@ test("fixtures cover every TypeRef, encoding, format and strategy", () => {
     const actual = new Set(nodes.map((n) => n[key]));
     for (const value of values) assert.ok(actual.has(value), `missing ${key}: ${value}`);
   };
-  covers("kind", ["string", "boolean", "int32", "int64", "safeint", "float32", "float64", "decimal",
+  covers("kind", ["string", "boolean", "int32", "int64", "uint64", "integer", "safeint", "float32", "float64", "decimal",
     "bytes", "datetime", "date", "time", "duration", "array", "dict", "ref", "union", "constant",
     "nullable", "unknown", "model", "enum", "basic", "paging", "lro", "lro-paging"]);
   covers("encoding", ["base64", "base64url", "binary", "rfc3339", "rfc7231", "unix-timestamp",
