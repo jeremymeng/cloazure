@@ -177,9 +177,11 @@
                                    (when-not (:done? @state)
                                      (let [wire-response
                                            {:status (.statusCode response)
-                                            :headers (into {} (map (fn [[k vs]]
-                                                                     [(.toLowerCase ^String k Locale/ROOT)
-                                                                      (str/join ", " vs)]))
+                                            :headers (into {} (comp
+                                                               (remove (fn [[k _]] (str/starts-with? k ":")))
+                                                               (map (fn [[k vs]]
+                                                                      [(.toLowerCase ^String k Locale/ROOT)
+                                                                       (str/join ", " vs)])))
                                                            (.map (.headers response)))
                                             :body (response-stream body read-timeout life)
                                             :request request}]
