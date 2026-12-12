@@ -8,9 +8,11 @@
            (com.sun.net.httpserver HttpExchange HttpHandler HttpServer)
            (java.io ByteArrayInputStream IOException InputStream OutputStream)
            (java.net InetSocketAddress ServerSocket)
+           (java.net.http HttpClient HttpHeaders HttpResponse)
            (java.nio.charset StandardCharsets)
            (java.util.concurrent CompletableFuture CountDownLatch Executors ExecutorService
-                                 TimeUnit TimeoutException)))
+                                 TimeUnit TimeoutException)
+           (java.util.function BiPredicate)))
 
 (set! *warn-on-reflection* true)
 
@@ -45,6 +47,30 @@
 (defn- category [f]
   (try (f) nil
        (catch ExceptionInfo error (:cognitect.anomalies/category (ex-data error)))))
+
+(deftest response-excludes-http2-pseudo-headers
+  (let [headers (HttpHeaders/of {":status" ["200"]
+                                 ":custom" ["protocol metadata"]
+                                 "Content-Type" ["text/plain"]
+                                 "X-Multi" ["one" "two"]
+                                 "X-Status:Detail" ["retained"]}
+                                (reify BiPredicate (test [_ _ _] true)))
+        response (reify HttpResponse
+                   (statusCode [_] 200)
+                   (headers [_] headers)
+                   (body [_] (ByteArrayInputStream. (.getBytes "ok" StandardCharsets/UTF_8))))
+        client (proxy [HttpClient] []
+                 (sendAsync [_ _] (CompletableFuture/completedFuture response)))
+        request {:method :get :url "https://example.com"}
+        wire-response (result (#'jdk/send-request client request nil))]
+    (is (= 200 (:status wire-response)))
+    (is (= {"content-type" "text/plain"
+            "x-multi" "one, two"
+            "x-status:detail" "retained"}
+           (:headers wire-response)))
+    (is (= request (:request wire-response)))
+    (with-open [body ^InputStream (:body wire-response)]
+      (is (= "ok" (slurp body :encoding "UTF-8"))))))
 
 (deftest wire-round-trip
   (with-server
