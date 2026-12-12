@@ -7,7 +7,8 @@
   mode is one of
     :request     what the codec encodes: read-only properties and required
                  constant properties are optional (the codec drops or fills
-                 them).
+                 them), and dictionary and unknown-data keys may also be
+                 unqualified keywords.
     :response    what the codec decodes from a conforming service: required
                  properties are required, read-only ones included.
     :round-trip  values that encode and decode back unchanged: response
@@ -82,9 +83,10 @@
 
 (defn- additional-form
   [ctx additional]
-  (if additional
-    [:map-of :cloazure/additional-key (type-form ctx additional)]
-    :cloazure/additional-properties))
+  (cond
+    additional [:map-of :cloazure/additional-key (type-form ctx additional)]
+    (= :request (:mode ctx)) [:map-of :cloazure/additional-key :cloazure/request-json]
+    :else :cloazure/additional-properties))
 
 (defn- property-optional?
   [ctx {:keys [required read-only type]}]
@@ -139,17 +141,20 @@
 
 (defn- type-form
   [ctx {:keys [kind] :as type-ref}]
-  (or (get scalar-forms kind)
-      (case kind
-        :bytes (if (= :binary (:encoding type-ref)) :cloazure/binary :cloazure/bytes)
-        :array [:sequential (type-form ctx (:items type-ref))]
-        :dict [:map-of :string (type-form ctx (:values type-ref))]
-        :ref (define! ctx (:name type-ref))
-        :union (let [variants (distinct (map #(type-form ctx %) (:variants type-ref)))]
-                 (if (= 1 (count variants)) (first variants) (into [:or] variants)))
-        :constant [:= (:value type-ref)]
-        :nullable [:maybe (type-form ctx (:type type-ref))]
-        (incorrect! (str "Unsupported TypeRef kind " (pr-str kind)) {:cloazure.malli/type-ref type-ref}))))
+  (let [request? (= :request (:mode ctx))]
+    (or (when (and request? (= :unknown kind)) :cloazure/request-json)
+        (get scalar-forms kind)
+        (case kind
+          :bytes (if (= :binary (:encoding type-ref)) :cloazure/binary :cloazure/bytes)
+          :array [:sequential (type-form ctx (:items type-ref))]
+          ;; The encoder also takes unqualified keyword keys; decoded keys are strings.
+          :dict [:map-of (if request? :cloazure/request-key :string) (type-form ctx (:values type-ref))]
+          :ref (define! ctx (:name type-ref))
+          :union (let [variants (distinct (map #(type-form ctx %) (:variants type-ref)))]
+                   (if (= 1 (count variants)) (first variants) (into [:or] variants)))
+          :constant [:= (:value type-ref)]
+          :nullable [:maybe (type-form ctx (:type type-ref))]
+          (incorrect! (str "Unsupported TypeRef kind " (pr-str kind)) {:cloazure.malli/type-ref type-ref})))))
 
 (defn- with-registry
   [ctx form]

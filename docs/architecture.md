@@ -371,7 +371,7 @@ Shared API-surface fixes (names, access, client layout) are TCGC decorators in t
 
 ## 8. Validation (cloazure.malli)
 - Malli schemas are derived from descriptor `:types` ([ADR 0025](adr/0025-malli-schemas.md)). Each operation gets a closed `[:map ...]` request schema, keyed as the codec keys requests, and a result schema for its decoded body. `(cloazure.malli/operation-schemas descriptor op {:keys :kebab})` returns `{:request <Schema> :result <Schema>}`; it is the provider for `doc` and `defservice`'s `:malli/schema` metadata.
-- Schemas describe the Clojure values of descriptor spec §8. Descriptor types sit in a local registry keyed `:<service-id>/<TypeName>`, and scalars are `:cloazure/*` value schemas (`cloazure.malli/registry`), so `m/form` is plain data. Request schemas make read-only and required constant properties optional; result schemas require every required property.
+- Schemas describe the Clojure values of descriptor spec §8. Descriptor types sit in a local registry keyed `:<service-id>/<TypeName>`, and scalars are `:cloazure/*` value schemas (`cloazure.malli/registry`), so `m/form` is plain data. Request schemas make read-only and required constant properties optional and accept string or unqualified keyword keys in dictionaries and `unknown` data, as the encoder does; result schemas require every required property and take string keys only.
 - `:validate :request | :response | :both | nil` (default `nil`). Invalid requests throw `incorrect`, invalid results `fault`; the ex-data lists `{:in :message}` errors without values. With `cloazure.malli` on the classpath, `doc` shows the schema forms. Malli generators (with `org.clojure/test.check`) make test data that round-trips through the codec.
 
 ## 9. Observability

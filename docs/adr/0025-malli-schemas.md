@@ -1,6 +1,6 @@
 # ADR 0025: Malli schemas from descriptors and the `:validate` hook
 
-- Status: proposed
+- Status: accepted (reviewed by the user on 2026-12-12; see "Review outcome")
 - Date: 2026-12-12
 - Work item: [W3.7](https://github.com/jeremymeng/cloazure/issues/32)
 - Contracts: [architecture §7 and §8](../architecture.md),
@@ -77,8 +77,13 @@ live suites to catch emitter, codec and spec bugs.
    `integer?` with the kind's range (Long, BigInt or BigInteger), not
    Malli's fixed-precision `:int`; `uint64` is
    `[:and integer? [:>= 0] [:<= 18446744073709551615N]]`. Dates and times are
-   `java.time` instances, bytes are byte arrays, `unknown` is JSON data with
-   string keys, dictionaries are `[:map-of :string V]`. Where the codec's
+   `java.time` instances, bytes are byte arrays, `unknown` is JSON data and
+   dictionaries are maps. Keys of dictionaries and `unknown` data follow the
+   direction: result schemas take string keys only, as the codec decodes
+   them (`[:map-of :string V]`, `:cloazure/json`); request schemas also take
+   unqualified keywords, which the encoder writes by name
+   (`:cloazure/request-key`, `:cloazure/request-json`, rejecting two keys
+   with the same name). Where the codec's
    encoder accepts several numeric representations, the schema does too:
    floats take any finite number and decimals a BigDecimal, an integer or a
    finite double. Binary bodies take a byte array, String, InputStream or
@@ -97,7 +102,9 @@ live suites to catch emitter, codec and spec bugs.
    `unknown` types. The codec is more lenient on requests (a `nil` property
    or parameter counts as absent), but Malli treats an optional key and a
    present `nil` value as different things, as descriptor spec §4 does for
-   defaults. A response with `null` for a non-nullable property is a spec
+   defaults. On decode, the codec drops JSON `null` for optional
+   non-nullable properties (ADR 0019 amendment), so results don't carry
+   such `nil`s; a `null` for a required non-nullable property is a spec
    bug to report.
 6. **Two directions.** Request schemas describe what the codec encodes:
    read-only properties (dropped on encode) and required constant
@@ -160,36 +167,39 @@ live suites to catch emitter, codec and spec bugs.
   here. The first run (2026-12-12) validated set-secret, get-secret (sync
   and async) and the not-found error. It failed `get-secrets` paging on
   the last page: Key Vault sends `"nextLink": null` for an optional
-  non-nullable string, which the codec keeps as `{:next-link nil}`. This is
-  filed as [#83](https://github.com/jeremymeng/cloazure/issues/83) (codec
-  or spec; see open question 1). Separately, read-only ARM list operations
+  non-nullable string, which the codec kept as `{:next-link nil}`. This was
+  filed as [#83](https://github.com/jeremymeng/cloazure/issues/83) and fixed
+  in the codec (review outcome 1). After the fix, the whole suite,
+  get-secrets paging included, passes with `:validate :both`.
+  Separately, read-only ARM list operations
   through the `arm.resources` 2025-04-01 golden validated with
   `:validate :both`: providers (subscription and tenant), resource groups,
   resources and tag names, about 1,600 items over many pages.
 - Error-type bodies (`:throw? false`), response headers and LRO final
   results (W4.2) are not validated yet. `type-schema` covers an LRO
   `final-type` when W4.2 wants it.
-- Request validation is stricter than the codec in two places: `nil` for
-  non-nullable values (decision 5), and keyword keys in dictionaries and
-  `unknown` data.
+- Request validation is stricter than the codec in one place: `nil` for
+  non-nullable values (decision 5).
 
-## Open questions for review
+## Review outcome (2026-12-12)
 
-1. `nil` for non-nullable optional keys: rejected (proposed, decision 5),
-   or accepted as absent like the codec? Live Key Vault paging hits this
-   in results ([#83](https://github.com/jeremymeng/cloazure/issues/83));
-   the proposed fix is in the codec, which would drop such `null`s on
-   decode as generated .NET models do, keeping these schemas strict.
-2. Numeric leniency: floats and decimals accept integers and other exact
-   numbers the codec encodes (proposed), or only the decoded types
-   (Double, BigDecimal)?
-3. Dictionary and `unknown` keys: strings only, per descriptor spec §8
-   (proposed), or also unqualified keywords, which the codec's encoder
-   accepts?
-4. Invalid results: `fault` (proposed) or `incorrect`?
-5. `doc` shape: `:malli` with forms (proposed), or Schema instances?
-6. The Key Vault live suite validates permanently (proposed), or only when
-   an environment variable asks for it?
+The user decided the six open review questions:
+
+1. **`nil` for non-nullable optional keys.** The schemas stay strict. The
+   codec drops JSON `null` for optional non-nullable properties on decode,
+   as generated .NET models do, which fixes
+   [#83](https://github.com/jeremymeng/cloazure/issues/83). This is recorded
+   as an amendment to ADR 0019 and in descriptor spec §8, with a
+   `codec-edge-cases` fixture example.
+2. **Numeric leniency.** Accepted as proposed: float and decimal schemas
+   take the exact numbers the codec encodes.
+3. **Dictionary and `unknown` keys.** Split by direction: request schemas
+   accept strings or unqualified keywords, as the encoder does; result
+   schemas accept strings only (decision 3).
+4. **Invalid results.** `fault`; invalid requests stay `incorrect`.
+5. **`doc` shape.** `:malli` holds forms, as proposed.
+6. **Live validation.** The Key Vault live suite always validates with
+   `:validate :both`, as proposed.
 
 [A1]: https://github.com/cognitect-labs/aws-api/blob/1012ba936c5ce4dab72fc890536b525d3b842897/src/cognitect/aws/client/api.clj#L156-L180
 [A2]: https://github.com/cognitect-labs/aws-api/blob/1012ba936c5ce4dab72fc890536b525d3b842897/src/cognitect/aws/client/validation.clj#L39-L43

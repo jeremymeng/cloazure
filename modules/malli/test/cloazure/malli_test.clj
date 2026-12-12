@@ -102,6 +102,15 @@
     (testing "spread bodies take their properties at the top level and string keys as additional properties"
       (is (valid? edge :echo-spread {:display-name "d" :e-tag nil "x-extra" 1}))
       (is (not (valid? edge :echo-spread {:e-tag "e"}))))
+    (testing "dictionary and unknown keys: strings or unqualified keywords in requests, strings in results"
+      (let [request {:parameters {:labels {:k "v" "S" "w"} :opaque {:a [{:b 1}] "c" nil}}}]
+        (is (valid? edge :echo-types request))
+        (is (codec/encode-request edge :echo-types {} request) "the codec encodes what the schema accepts")
+        (is (not (m/validate (cm/result-schema edge :echo-types) (:parameters request)))))
+      (is (m/validate (cm/result-schema edge :echo-types) {:labels {"k" "v"} :opaque {"a" [{"b" 1}]}}))
+      (is (not (valid? edge :echo-types {:parameters {:labels {:ns/k "v"}}})))
+      (is (not (valid? edge :echo-types {:parameters {:opaque {:a 1 "a" 2}}}))
+          "keys that collide after conversion to strings are rejected, as the codec rejects them"))
     (testing "binary bodies"
       (doseq [body [(byte-array 1) "text" (ByteArrayInputStream. (byte-array 0)) (fn [] nil)]]
         (is (valid? edge :echo-binary {:content body})))
@@ -133,9 +142,11 @@
       (is (not (v :cloazure/float64 "1")))
       (is (v :cloazure/decimal 1.5M))
       (is (not (v :cloazure/decimal 1/3))))
-    (testing "JSON data needs string keys"
+    (testing "JSON data needs string keys; request JSON also takes unqualified keywords"
       (is (v :cloazure/json {"a" [1 2.5 nil true {"b" "c"}]}))
       (is (not (v :cloazure/json {:a 1})))
+      (is (v :cloazure/request-json {:a [{:b 1} {"c" nil}]}))
+      (is (not (v :cloazure/request-json {:x/a 1})))
       (is (not (v :cloazure/json (Instant/now)))))
     (testing "java.time values"
       (is (v :cloazure/instant (Instant/now)))

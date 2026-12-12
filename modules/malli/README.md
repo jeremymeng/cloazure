@@ -46,9 +46,10 @@ codec. `request-schema`, `result-schema` and `type-schema` return the parts.
   (`cm/schemas`). Re-parse a form with `{:registry cm/registry}`.
 
 Request schemas follow what the codec encodes: read-only and required
-constant properties are optional. Result schemas follow what it decodes from
-a conforming service: required properties are required. `nil` is valid only
-for `nullable` and `unknown` types.
+constant properties are optional, and dictionary and `unknown` keys may be
+strings or unqualified keywords. Result schemas follow what it decodes from
+a conforming service: required properties are required and those keys are
+strings. `nil` is valid only for `nullable` and `unknown` types.
 
 ## Validation
 

@@ -66,6 +66,20 @@
     (sequential? x) (every? json-value? x)
     :else false))
 
+(defn- request-key?
+  [k]
+  (or (string? k) (simple-keyword? k)))
+
+(defn- request-json-value?
+  "JSON data as the codec encodes it: map keys may also be unqualified
+   keywords, written by name, as long as no two keys share a name."
+  [x]
+  (cond
+    (map? x) (and (every? (fn [[k v]] (and (request-key? k) (request-json-value? v))) x)
+                  (apply distinct? nil (map name (keys x))))
+    (sequential? x) (every? request-json-value? x)
+    :else (json-value? x)))
+
 (defn- int-range
   [lo hi]
   [:and {:gen/schema [:int {:min lo :max hi}]} 'integer? [:>= lo] [:<= hi]])
@@ -103,6 +117,10 @@
      date / time          :cloazure/local-date / :cloazure/local-time
      duration             :cloazure/duration   java.time.Duration
      unknown              :cloazure/json       JSON data with string keys
+                          :cloazure/request-json  (requests) keys may also be
+                                               unqualified keywords
+     dict keys            :string; :cloazure/request-key in requests (a string
+                                               or unqualified keyword)
 
    :cloazure/additional-key is a model's additional-property key (a string)
    and :cloazure/additional-properties the entries of a model without an
@@ -151,6 +169,11 @@
                        (fn [x] (instance? Duration x))]
    :cloazure/json [:fn {:error/message "should be JSON data (string-keyed maps)" :gen/schema json-generator}
                    json-value?]
+   :cloazure/request-json [:fn {:error/message "should be JSON data (string or unqualified keyword keys)"
+                                :gen/schema json-generator}
+                           request-json-value?]
+   :cloazure/request-key [:fn {:error/message "should be a string or unqualified keyword" :gen/schema :string}
+                          request-key?]
    :cloazure/additional-key [:string {:error/message "should be a declared property (additional properties take string keys)"
                                       :gen/fmap (fn [s] (str "extra-" s))}]
    :cloazure/additional-properties [:map-of :cloazure/additional-key :cloazure/json]})
