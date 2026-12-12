@@ -26,23 +26,27 @@
     (invoke-async kv {:op :get-secret :request {...}})  ; CompletableFuture
     (items kv {:op :get-secrets})                       ; lazy seq of items
     (pages kv {:op :get-secrets})                       ; lazy seq of pages
+    (-> (begin arm {:op :resource-groups-delete :request {...}})
+        wait deref)                                     ; LRO result
     (sub-client kv :deleted-secrets)                    ; one operation group
     (defservice kv-ops kv)                              ; kv-ops/get-secret etc.
 
   Operations are encoded and decoded by cloazure.descriptor.codec. Error
   responses become ex-info from cloazure.core.errors. Paging uses
-  cloazure.core.paging (ADR 0023); defservice lives in
-  cloazure.client.defservice (ADR 0026). LRO (W4.2) and with-defaults (W5.4)
-  build on this namespace."
+  cloazure.core.paging (ADR 0023) and LROs cloazure.core.lro (ADR 0024).
+  defservice lives in cloazure.client.defservice (ADR 0026). with-defaults
+  (W5.4) builds on this namespace."
   (:require [clojure.java.io :as io]
             [clojure.pprint :as pprint]
             [clojure.string :as str]
+            [cloazure.client.lro :as client-lro]
             [cloazure.client.paging :as client-paging]
             [cloazure.core.anomaly :as anomaly]
             [cloazure.core.cancel :as cancel]
             [cloazure.core.credential :as credential]
             [cloazure.core.errors :as errors]
             [cloazure.core.future :as future]
+            [cloazure.core.lro :as core-lro]
             [cloazure.core.paging :as core-paging]
             [cloazure.core.pipeline :as pipeline]
             [cloazure.core.policies.bearer-token :as bearer]
@@ -825,6 +829,220 @@
   [client invocation]
   (future/deref-unwrapped (invoke-async client invocation)))
 
+;; Long-running operations ----------------------------------------------------------
+
+(defn- encode-wire
+  "The wire request for operation op and a request map."
+  [client op request key-style]
+  (let [{:keys [method endpoint path query headers] :as encoded}
+        (codec/encode-request (:descriptor client) op (:client-params client) request {:keys key-style})]
+    (cond-> {:method method :url (join-url endpoint path) :query query :headers headers}
+      (contains? encoded :body) (assoc :body (:body encoded)))))
+
+(defn- lro-opts
+  [client opts]
+  (when (some #(contains? opts %) [:return :throw?])
+    (incorrect! "LROs return decoded results and throw service errors; :return and :throw? don't apply"))
+  (dissoc (call-opts client opts) :return :throw?))
+
+(defn- poll-sender
+  "Sends polls through the pipeline with the call's context options but not
+   its :headers, which belong to the initial request."
+  [client opts]
+  (let [opts (dissoc opts :headers)]
+    #((:send client) (with-ctx % opts))))
+
+(defn- raw-result
+  [{:keys [response]}]
+  (when response
+    (with-response-meta (decode-raw-body response) response)))
+
+(defn- check-poll!
+  [poll]
+  (check-keys! poll #{:op :request :pending-statuses} ":poll")
+  (when-not (contains? poll :op)
+    (incorrect! ":poll needs :op, the operation that polls"))
+  (when-not (or (nil? (:request poll)) (map? (:request poll)))
+    (incorrect! ":poll :request must be a map"))
+  (when-not (or (nil? (:pending-statuses poll))
+                (and (coll? (:pending-statuses poll)) (every? pos-int? (:pending-statuses poll))))
+    (incorrect! ":poll :pending-statuses must be a collection of HTTP statuses")))
+
+(defn- operation-lro
+  "{:spec :wire :success? :finish} for beginning a descriptor operation."
+  [client invocation opts]
+  (check-descriptor-client! client)
+  (check-keys! invocation #{:op :request :opts :poll} "LRO invocation")
+  (when-not (or (nil? (:request invocation)) (map? (:request invocation)))
+    (incorrect! ":request must be a map"))
+  (let [{:keys [descriptor]} client
+        op (operation! client (:op invocation))
+        key-style (get opts :keys :kebab)
+        request (or (:request invocation) {})
+        _ (validate! opts :request descriptor op request)
+        poll (:poll invocation)
+        poll-op (when poll (check-poll! poll) (operation! client (:op poll)))
+        spec (cond-> (assoc (client-lro/operation-spec descriptor op (some? poll))
+                            :context (cond-> {:service (get-in descriptor [:service :id]) :op op}
+                                       poll-op (assoc :poll-op poll-op)))
+               poll (assoc :poll {:request (encode-wire client poll-op (or (:request poll) {}) key-style)
+                                  :pending-statuses (set (or (:pending-statuses poll) [404]))
+                                  :success-statuses (client-lro/declared-statuses descriptor poll-op)}))]
+    {:spec spec
+     :wire (encode-wire client op request key-style)
+     :success? #(declared-status? (get-in descriptor [:operations op]) %)
+     :finish #(client-lro/decode-result descriptor % key-style)}))
+
+(defn- request-lro
+  [client invocation]
+  (check-keys! invocation (conj request-keys :lro) "LRO request")
+  (let [lro (:lro invocation)]
+    (check-keys! lro #{:final-state-via} ":lro")
+    {:spec (core-lro/check-spec! {:final-state-via (:final-state-via lro) :context {:raw true}})
+     :wire (raw-wire-request client invocation)
+     :success? #(< % 400)
+     :finish raw-result}))
+
+(defn- resume
+  [client {:keys [resume-token op] :as invocation} opts]
+  (check-keys! invocation #{:resume-token :op :opts} "LRO resume invocation")
+  (let [state (core-lro/from-token resume-token)
+        context (:context state)
+        send-fn (poll-sender client opts)]
+    (if (:raw context)
+      (core-lro/poller send-fn state raw-result)
+      (let [{:keys [descriptor]} client
+            _ (check-descriptor-client! client)
+            _ (when-not (= (:service context) (get-in descriptor [:service :id]))
+                (incorrect! "The resume token belongs to another service"
+                            {:cloazure.client/service (:service context)}))
+            token-op (operation! client (:op context))]
+        (when (:poll-op context) (operation! client (:poll-op context)))
+        (when (and (some? op) (not= token-op (operation! client op)))
+          (incorrect! (str "The resume token is for operation " (name token-op))))
+        (core-lro/poller send-fn state #(client-lro/decode-result descriptor % (get opts :keys :kebab)))))))
+
+(defn begin-async
+  "Starts a long-running operation (LRO) and returns a CompletableFuture of
+   its poller, once the service accepted it. invocation is one of:
+
+     {:op :request :opts}   an operation with lro metadata (descriptor spec
+                            section 7). Its final result decodes as the
+                            operation's LRO final-type at its result-path.
+     {:op :request :opts :poll {:op :request :pending-statuses}}
+                            client-side polling for an operation that isn't
+                            an LRO: after the initial request succeeds, the
+                            :poll operation is sent until its status is not
+                            pending (default #{404}); its decoded response is
+                            the result. For example Key Vault's delete-secret
+                            polled with get-deleted-secret.
+     a raw `request` map    with an optional :lro {:final-state-via kw}; the
+                            result is decoded as for `request`.
+     {:resume-token s :opts}
+                            resumes an operation from `resume-token`, on any
+                            client for the same service (an optional :op must
+                            match the token's).
+
+   The polling strategy comes from the initial response's headers:
+   Operation-Location, then Azure-AsyncOperation, then Location, then the
+   resource's provisioningState for PUT and PATCH. Polls are GETs through the
+   client pipeline with the :opts context options (:timeout-ms applies to
+   each request) and without the initial request's :headers.
+
+   :opts are as for invoke-async except :return and :throw?, which LROs
+   reject. The initial request fails with the service error on an undeclared
+   status. Use the poller with `wait`, `poll!`, `poll-async`, `status`,
+   `done?`, `result` and `resume-token`."
+  [client invocation]
+  (try
+    (check-client! client)
+    (when-not (map? invocation)
+      (incorrect! "The LRO invocation must be a map"))
+    (let [opts (lro-opts client (:opts invocation))]
+      (if (contains? invocation :resume-token)
+        (future/completed (resume client invocation opts))
+        (let [{:keys [spec wire success? finish]} (if (contains? invocation :op)
+                                                    (operation-lro client invocation opts)
+                                                    (request-lro client invocation))
+              send-fn (poll-sender client opts)]
+          (send-async client wire opts
+                      (fn [response]
+                        (if (success? (:status response))
+                          (core-lro/poller send-fn (core-lro/start spec wire response) finish)
+                          (throw (errors/response->ex-info response))))))))
+    (catch Exception error
+      (future/failed error))))
+
+(defn begin
+  "Starts a long-running operation and returns its poller once the service
+   accepted it. See `begin-async`."
+  [client invocation]
+  (future/deref-unwrapped (begin-async client invocation)))
+
+(defn wait
+  "Polls an LRO poller until the operation is done and returns a
+   CompletableFuture of its decoded result. Options:
+
+     :interval-ms  delay between polls when the service sends no Retry-After
+                   (retry-after-ms, x-ms-retry-after-ms or retry-after); by
+                   default the descriptor's polling interval (1000 ms)
+     :timeout-ms   stop waiting after this long (unavailable anomaly)
+     :cancel       a cloazure.core.cancel token that stops waiting
+
+   A failed or canceled operation fails the future with a fault anomaly
+   whose ex-data has :cloazure.lro/status and the service error details.
+   Cancelling the future, the token or a timeout stops polling and cancels
+   the in-flight request; the operation itself continues on the service, and
+   the poller can wait again or be resumed from its token."
+  ([poller] (wait poller nil))
+  ([poller opts]
+   (try
+     (check-keys! opts #{:interval-ms :timeout-ms :cancel} "wait option")
+     (let [{:keys [interval-ms timeout-ms cancel]} opts]
+       (when-not (or (nil? interval-ms) (nat-int? interval-ms))
+         (incorrect! ":interval-ms must be a non-negative integer"))
+       (when-not (or (nil? timeout-ms) (pos-int? timeout-ms))
+         (incorrect! ":timeout-ms must be a positive integer"))
+       (when-not (or (nil? cancel) (cancel/token? cancel))
+         (incorrect! ":cancel must be a cloazure.core.cancel token")))
+     (core-lro/wait-async poller opts)
+     (catch Exception error
+       (future/failed error)))))
+
+(defn poll-async
+  "Polls an LRO poller once and returns a CompletableFuture of its status
+   (see `status`). A done operation does not poll again."
+  [poller]
+  (core-lro/poll-async poller))
+
+(defn poll!
+  "Polls an LRO poller once and returns its status. See `poll-async`."
+  [poller]
+  (future/deref-unwrapped (poll-async poller)))
+
+(defn status
+  "An LRO poller's status: :in-progress, :succeeded, :failed or :canceled."
+  [poller]
+  (core-lro/status poller))
+
+(defn done?
+  "True once an LRO poller's operation has finished, successfully or not."
+  [poller]
+  (core-lro/done? poller))
+
+(defn result
+  "The decoded result of a done LRO poller. Throws the failure of a failed
+   or canceled operation, and an incorrect anomaly while it is running."
+  [poller]
+  (core-lro/result poller))
+
+(defn resume-token
+  "An LRO poller's resume token: an EDN string of its polling state (URLs
+   and statuses, no credentials or bodies) that `begin` accepts as
+   :resume-token, in this or another process."
+  [poller]
+  (core-lro/resume-token poller))
+
 ;; Paging ---------------------------------------------------------------------------
 
 (defn- paging-opts
@@ -844,30 +1062,43 @@
   (check-keys! invocation #{:op :request :opts :continuation} "paging invocation")
   (when-not (or (nil? (:request invocation)) (map? (:request invocation)))
     (incorrect! ":request must be a map"))
-  (let [{:keys [descriptor client-params]} client
+  (let [{:keys [descriptor]} client
         op (operation! client (:op invocation))
         opts (paging-opts client (:opts invocation))
         key-style (get opts :keys :kebab)
         request (or (:request invocation) {})
         _ (validate! opts :request descriptor op request)
-        wire-request (fn [op request]
-                       (let [{:keys [method endpoint path query headers] :as encoded}
-                             (codec/encode-request descriptor op client-params request {:keys key-style})]
-                         (cond-> {:method method :url (join-url endpoint path) :query query :headers headers}
-                           (contains? encoded :body) (assoc :body (:body encoded)))))
+        wire-request #(encode-wire client %1 %2 key-style)
         {:keys [paging next-op]} (client-paging/operation-paging descriptor op request key-style wire-request)
         first-request (wire-request op request)
         page-op #(if (and % next-op) next-op op)
         send-fn #((:send client) (with-ctx % opts))
-        page-opts {:success? (fn [status continuation]
-                               (declared-status? (get-in descriptor [:operations (page-op continuation)]) status))
-                   :decode (fn [page continuation]
-                             (let [op (page-op continuation)
-                                   result (client-paging/decode-page descriptor op (:item-path paging) page key-style)]
-                               (validate! opts :response descriptor op (:body result))
-                               result))}]
+        lro (when (= :lro-paging (get-in descriptor [:operations op :kind]))
+              (get-in descriptor [:operations op :lro]))
+        typed-page (fn [page data]
+                     (client-paging/decode-typed-page descriptor (:final-type lro) (:item-path paging)
+                                                      data page key-style))
+        page-opts (if lro
+                    {:success? (fn [status _] (<= 200 status 299))
+                     :decode (fn [page _] (typed-page page (client-lro/final-data (get-in page [:response :body]) nil)))}
+                    {:success? (fn [status continuation]
+                                 (declared-status? (get-in descriptor [:operations (page-op continuation)]) status))
+                     :decode (fn [page continuation]
+                               (let [op (page-op continuation)
+                                     result (client-paging/decode-page descriptor op (:item-path paging) page key-style)]
+                                 (validate! opts :response descriptor op (:body result))
+                                 result))})]
     (fn [continuation]
-      (core-paging/page-async send-fn paging first-request continuation page-opts))))
+      (if (and lro (nil? continuation))
+        (future/then (begin-async client (select-keys invocation [:op :request :opts]))
+                     (fn [poller]
+                       (future/then (core-lro/wait-async (assoc poller :finish identity)
+                                                         (select-keys opts [:cancel]))
+                                    (fn [{:keys [response]}]
+                                      (let [page (core-paging/read-page paging nil response (:result-path lro))]
+                                        (typed-page page (client-lro/final-data (:body (:response page))
+                                                                                (:result-path lro))))))))
+        (core-paging/page-async send-fn paging first-request continuation page-opts)))))
 
 (defn- request-page-source
   [client invocation]
@@ -910,7 +1141,9 @@
    carry :continuation to fetch the page at that position instead of the
    first. Next links are fetched with GET and the first request's headers;
    reinjected query parameters take the first request's values, replacing
-   any in the link.
+   any in the link. For an lro-paging operation the first page is the LRO's
+   final result (begin, wait, then the page at the LRO result-path); later
+   pages are next-link GETs decoded as the LRO final-type.
 
    :opts are as for invoke-async except :return and :throw?, which paging
    rejects: any undeclared status fails with the service error. Cancelling
