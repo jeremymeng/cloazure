@@ -332,7 +332,11 @@
      (reduce-kv (fn [out k v]
                   (let [path (conj path k)]
                     (if-let [property (get by-wire k)]
-                      (assoc! out (field-key ctx property) (decode ctx (:type property) v path))
+                      ;; null for an optional non-nullable property means
+                      ;; absent, mirroring encode (ADR 0019 amendment, #83).
+                      (if (and (nil? v) (not (:required property)) (not (nullable? (:type property))))
+                        out
+                        (assoc! out (field-key ctx property) (decode ctx (:type property) v path)))
                       (assoc! out k (if additional (decode ctx additional v path) (decode-unknown v))))))
                 (transient {}) value))))
 
@@ -413,7 +417,7 @@
 
 (defn- decode
   "JSON wire value -> Clojure value per TypeRef. JSON null decodes to nil for
-   every type."
+   every type; decode-model drops it for optional non-nullable properties."
   [ctx {:keys [kind] :as type-ref} value path]
   (if (nil? value)
     nil
@@ -469,7 +473,9 @@
 (defn decode-value
   "Decodes JSON wire data (string keys, as cloazure.core.serde.json/decode
    reads it with {:bigdecimals? true}) to a Clojure value per a descriptor
-   TypeRef. Undeclared model keys are kept with their wire string keys."
+   TypeRef. Undeclared model keys are kept with their wire string keys. JSON
+   null for an optional property whose type is not nullable is dropped, as
+   if absent."
   ([descriptor type-ref value]
    (decode-value descriptor type-ref value nil))
   ([descriptor type-ref value opts]

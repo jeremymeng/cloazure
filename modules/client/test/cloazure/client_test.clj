@@ -307,6 +307,17 @@
       (is (true? (:client-param (some #(when (= :api-version (:name %)) %) (:params d)))))
       (is (= [200 201] (:status (first (:responses d))))))
     (is (= (az/doc client "get-secret") (az/doc client :get-secret)))
+    (testing "with cloazure.malli, doc carries the request and result forms"
+      (let [{:keys [request result]} (:malli (az/doc client :get-secret))]
+        (is (= [:secret-name :string] (some #(when (= :secret-name (first %)) %) (rest request))))
+        (is (= [:ref :keyvault.secrets/SecretBundle] (last result))))
+      (is (= :contentType (-> (az/doc (kv-client (tt/test-transport []) {:opts {:keys :wire}}) :get-secret)
+                              (get-in [:malli :result 1 :registry :keyvault.secrets/SecretBundle])
+                              (->> (some #(when (and (vector? %) (= :contentType (first %))) (first %))))))
+          "in the client's default key style"))
+    (testing "without cloazure.malli, doc has no :malli"
+      (with-redefs [requiring-resolve (fn [_] (throw (java.io.FileNotFoundException. "absent")))]
+        (is (not (contains? (az/doc client :get-secret) :malli)))))
     (is (= anomaly/incorrect (category #(az/doc client :nope))))
     (is (= anomaly/incorrect (category #(az/doc sub :get-secret))) "sub-clients narrow operations")))
 
@@ -324,9 +335,21 @@
     (testing ":keys :wire"
       (is (= {:value "v" :contentType "c"}
              (az/invoke client {:op :get-secret :request {:secret-name "a"} :opts {:keys :wire}}))))
+    (testing ":validate checks requests and results with cloazure.malli"
+      (is (= {:value "v" :content-type "c"}
+             (az/invoke client {:op :get-secret :request {:secret-name "a"} :opts {:validate :both}})))
+      (let [data (failure #(az/invoke client {:op :get-secret :request {:secret-name 1} :opts {:validate :request}}))]
+        (is (= anomaly/incorrect (:cognitect.anomalies/category data)))
+        (is (= [[:secret-name]] (map :in (:cloazure.malli/errors data)))))
+      (let [bad (kv-client (tt/test-transport [{:status 200 :headers {"content-type" "application/json"}
+                                                :body "{\"contentType\":\"c\"}"}]))
+            data (failure #(az/invoke bad {:op :get-secret :request {:secret-name "a"} :opts {:validate :response}}))]
+        (is (= anomaly/fault (:cognitect.anomalies/category data)))
+        (is (= :response (:cloazure.malli/direction data)))))
     (testing ":validate needs cloazure.malli"
-      (is (= anomaly/unsupported
-             (category #(az/invoke client {:op :get-secret :request {:secret-name "a"} :opts {:validate :request}})))))
+      (with-redefs [requiring-resolve (fn [_] (throw (java.io.FileNotFoundException. "absent")))]
+        (is (= anomaly/unsupported
+               (category #(az/invoke client {:op :get-secret :request {:secret-name "a"} :opts {:validate :request}}))))))
     (testing "invalid invocations"
       (doseq [invocation [{:request {:secret-name "a"}}
                           {:op :nope}

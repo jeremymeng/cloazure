@@ -50,6 +50,14 @@
    :wire-response {:status 200 :headers {"content-type" "application/json"}
                    :body "{\"base64url\":\"-_8=\"}"}
    :result {:base64url #cloazure/bytes [251 255]}}
+  {:name "JSON null omits optional non-nullable properties and stays nil for nullable and unknown ones"
+   :operation "echo-types" :client-params {}
+   :request {:parameters {}}
+   :wire-request {:method :post :url "https://example.test/types" :query {} :headers {"content-type" "application/json"}
+                  :body "{}"}
+   :wire-response {:status 200 :headers {"content-type" "application/json"}
+                   :body "{\"items\":null,\"labels\":null,\"nothing\":null,\"opaque\":null,\"text\":null}"}
+   :result {:nothing nil :opaque nil}}
   {:name "Integer wire types truncate fractional durations; float wire types keep them"
    :operation "echo-types" :client-params {}
    :request {:parameters {:seconds-int #cloazure/duration "PT36.25S" :milliseconds-float #cloazure/duration "PT0.0362505S"}}
