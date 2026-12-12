@@ -153,7 +153,8 @@
    :per-call slot). For a request whose [:cloazure/ctx :operation] names a
    descriptor operation ({:service :client :op}, set by cloazure.client), it
    starts an INTERNAL span <client>.<op> with
-   azure.resource_provider.namespace (from :namespace) and
+   azure.resource_provider.namespace (the :namespace option, else the
+   descriptor's service resource-provider-namespace, ADR 0028) and
    azure.client.request.id, parented to [:cloazure/ctx :trace-ctx] or the
    current Context. The span's Context is passed on in :trace-ctx, so attempt
    spans on retry threads are its children. Requests without an operation
@@ -165,14 +166,15 @@
          tracer (tracer-fn open-telemetry)]
      (fn [next]
        (fn [request]
-         (if-let [{:keys [client op]} (when-not (.get (parent-context request) ^ContextKey operation-key)
-                                        (get-in request [:cloazure/ctx :operation]))]
+         (if-let [{:keys [client op] :as operation} (when-not (.get (parent-context request) ^ContextKey operation-key)
+                                                      (get-in request [:cloazure/ctx :operation]))]
            (let [parent (parent-context request)
                  span-name (if client (str (name client) "." (name op)) (name op))
                  span (-> (.spanBuilder ^Tracer (tracer) span-name)
                           (.setParent parent)
                           (.setSpanKind SpanKind/INTERNAL)
-                          (put-string resource-provider-namespace ns-value)
+                          (put-string resource-provider-namespace
+                                      (or ns-value (:resource-provider-namespace operation)))
                           (put-string client-request-id-key (get-in request [:headers "x-ms-client-request-id"]))
                           (.startSpan))
                  ctx (.with (.with parent span) ^ContextKey operation-key true)]
@@ -242,7 +244,9 @@
                       GlobalOpenTelemetry, looked up on every call
      :namespace       the service's resource provider namespace for the
                       operation spans' azure.resource_provider.namespace,
-                      e.g. \"Microsoft.KeyVault\"
+                      e.g. \"Microsoft.KeyVault\". Defaults to the
+                      descriptor's service resource-provider-namespace;
+                      when given, it overrides that (ADR 0028)
      :propagator      a TextMapPropagator; default W3C trace context
                       (traceparent and tracestate)
      :additional-allowed-query-params

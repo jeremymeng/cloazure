@@ -498,12 +498,15 @@
 
 (defn- operation-ctx
   "The [:cloazure/ctx :operation] identity of descriptor operation op, read by
-   tracing policies (ADR 0027)."
+   tracing policies (ADR 0027). It carries the descriptor's
+   :resource-provider-namespace, when it has one (ADR 0028)."
   [client op]
-  (let [{:keys [descriptor]} client]
-    {:service (get-in descriptor [:service :id])
-     :client (get-in descriptor [:operations op :client])
-     :op op}))
+  (let [{:keys [descriptor]} client
+        rp-namespace (get-in descriptor [:service :resource-provider-namespace])]
+    (cond-> {:service (get-in descriptor [:service :id])
+             :client (get-in descriptor [:operations op :client])
+             :op op}
+      rp-namespace (assoc :resource-provider-namespace rp-namespace))))
 
 (defn- with-ctx
   ([wire opts] (with-ctx wire opts nil))
