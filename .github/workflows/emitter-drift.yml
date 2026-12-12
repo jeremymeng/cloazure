@@ -1,0 +1,32 @@
+name: Default emitter drift
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "23 8 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  emitter-drift:
+    name: Default descriptors emitter tree
+    runs-on: ubuntu-latest
+    # Emitter changes must merge before descriptors can release a pin to them.
+    continue-on-error: ${{ github.event_name == 'pull_request' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "21"
+      - uses: DeLaGuardo/setup-clojure@6d46099eae24853c33c0482f2bb54edf4f1a4c74 # 13.7.0
+        with:
+          cli: "1.12.0.1479"
+      - name: Compare emitter git trees
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: clojure -M:emitter-drift

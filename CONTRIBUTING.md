@@ -61,6 +61,24 @@ Node 24 and networknt on each JDK), and the emitter's lint, build and tests.
 It runs no live tests and uses no secrets; the nightly live workflow is work
 item W5.5.
 
+The separate `.github/workflows/emitter-drift.yml` compares the checked-out
+`emitter/` git tree SHA with the emitter commit pinned by the default
+cloazure-descriptors release. PR drift is a non-blocking warning; pushes to
+`main`, daily scheduled runs and manual dispatches fail on drift. To resolve
+it, release cloazure-descriptors with the updated emitter, then bump
+`default-ref` in `modules/descriptor/src/cloazure/descriptor/typespec.clj` and
+update the current-default tests/docs. Run the local-loading integration tests
+with Node 22+:
+
+```sh
+clojure -M:test --focus cloazure.descriptor.typespec-test --focus-meta :integration
+```
+
+Run the drift check locally with authenticated `gh` using
+`clojure -M:emitter-drift`. Emitter changes can merge before the descriptors
+release exists; a red main run is expected until the default catches up.
+See [ADR 0022's amendment](docs/adr/0022-local-typespec-loading.md#amendment-default-toolchain-drift-2026-12-12).
+
 ## Process
 
 - One work item is one branch and one PR, linked to its GitHub issue. Stay

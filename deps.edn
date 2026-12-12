@@ -61,6 +61,10 @@
                        "tools/test"]
          :main-opts ["-m" "kaocha.runner"]}
 
+  :emitter-drift {:extra-paths ["tools/src"]
+                  :extra-deps {io.github.jeremymeng/cloazure-descriptor {:local/root "modules/descriptor"}}
+                  :main-opts ["-m" "cloazure.dev.emitter-drift"]}
+
   ;; tools.build (build.clj):
   ;;   clojure -T:build jar :module core
   ;;   clojure -T:build jar-all | install :module core | deploy :module core
