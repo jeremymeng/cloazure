@@ -1,5 +1,6 @@
 (ns cloazure.descriptor.typespec
-  "Compiles TypeSpec into a descriptor locally (docs/architecture.md §6.3, ADR 0014).
+  "Compiles TypeSpec into a descriptor locally (docs/architecture.md §6.3,
+  ADR 0014, ADR 0022).
 
   For development and unreleased specs only; production code loads published
   descriptors (§6.2). Needs Node.js 20+, npm and git on PATH.
@@ -8,7 +9,10 @@
   specs repo's: its package.json, package-lock.json and toolchain/emitter.edn
   are fetched at :ref, installed with `npm ci` into
   <cache-dir>/toolchain/<key>/ (key = lockfile hash and emitter commit), and the
-  emitter built from that commit is installed into the same node_modules."
+  emitter tarball for that commit is installed into the same node_modules. The
+  tarball is the one a cloazure-descriptors release attaches, checked against
+  the sha256 in its release notes; it is built from source only when no
+  release attaches it."
   (:refer-clojure :exclude [load])
   (:require [clojure.edn :as edn]
             [clojure.java.io :as io]
@@ -35,11 +39,11 @@
   "GitHub repository that pins the TypeSpec toolchain."
   "jeremymeng/cloazure-descriptors")
 
-;; Head of jeremymeng/cloazure-descriptors#1 until tag 2026.12.0 is released.
-;; That repo uses SHA-256 object ids, so its commit SHAs have 64 hex digits.
+;; Release 2026.12.0 of cloazure-descriptors. That repo uses SHA-256 object
+;; ids, so its commit SHAs have 64 hex digits.
 (def default-ref
   "cloazure-descriptors tag or commit whose toolchain compiles TypeSpec."
-  "e99569147615e1cc295ce4e87e8230b1fa57e560b32dc15ba6afc477ec27d5cd")
+  "2026.12.0")
 
 (def default-spec-repo
   "Repository of :spec sources when :repo is omitted."
@@ -54,6 +58,8 @@
    :git "git"})
 
 (def ^:private ^:dynamic *base-url* "https://raw.githubusercontent.com")
+
+(def ^:private ^:dynamic *api-url* "https://api.github.com")
 
 ;; ---------------------------------------------------------------------------
 ;; Errors
@@ -388,13 +394,13 @@
              (.connectTimeout (Duration/ofSeconds 30))
              .build)))
 
-(defn- fetch-bytes
-  "GETs a file from a GitHub repository at ref; honors GITHUB_TOKEN."
-  ^bytes [repo ref file]
-  (let [url (str *base-url* "/" repo "/" ref "/" file)
-        token (System/getenv "GITHUB_TOKEN")
+(defn- http-get
+  "GETs url and returns its body; sends GITHUB_TOKEN when auth? is set."
+  ^bytes [url & {:keys [auth? accept]}]
+  (let [token (when auth? (System/getenv "GITHUB_TOKEN"))
         request (cond-> (HttpRequest/newBuilder (URI/create url))
-                  true (.timeout (Duration/ofMinutes 2))
+                  true (.timeout (Duration/ofMinutes 5))
+                  accept (.header "Accept" accept)
                   (seq token) (.header "Authorization" (str "Bearer " token))
                   true .build)
         ^java.net.http.HttpResponse response
@@ -405,9 +411,20 @@
         status (.statusCode response)]
     (when-not (= 200 status)
       (fail! (if (= 404 status) anomaly/not-found (anomaly/status->category status)) :fetch-failed
-             (str "Could not fetch " url " (HTTP " status ")")
+             (str "Could not fetch " url " (HTTP " status ")"
+                  (when (and auth? (empty? token) (#{403 429} status))
+                    ". GitHub limits unauthenticated requests; set GITHUB_TOKEN and retry."))
              {:cloazure.descriptor/url url :status status}))
     ^bytes (.body response)))
+
+(defn- fetch-bytes
+  "GETs a file from a GitHub repository at ref; honors GITHUB_TOKEN."
+  ^bytes [repo ref file]
+  (http-get (str *base-url* "/" repo "/" ref "/" file) :auth? true))
+
+(defn- github-api
+  [& parts]
+  (json/read-value (http-get (apply str *api-url* parts) :auth? true :accept "application/vnd.github+json")))
 
 (def ^:private toolchain-files ["package.json" "package-lock.json" "toolchain/emitter.edn"])
 
@@ -431,6 +448,8 @@
         (fail! anomaly/fault :invalid-toolchain
                (str "Invalid toolchain/emitter.edn in " repo " at " ref) {:cloazure.descriptor/value emitter}))
       {:dir dir
+       :repo repo
+       :ref ref
        :emitter emitter
        :key (subs (sha256-hex lock (:repo emitter) (:commit emitter) (:directory emitter)) 0 16)})))
 
@@ -470,24 +489,85 @@
         (Files/move (path stage (get packed "filename")) (.toPath tgz)
                     (into-array CopyOption [StandardCopyOption/REPLACE_EXISTING]))))))
 
+(defn- notes-sha256
+  "The sha256 that release notes give for asset-name: 64 hex digits after
+  'sha256' in the paragraph that names the asset."
+  [notes asset-name]
+  (some (fn [paragraph]
+          (when (str/includes? paragraph asset-name)
+            (second (re-find #"(?i)sha256\W{0,4}([0-9a-f]{64})" paragraph))))
+        (str/split (str/replace (str notes) "\r\n" "\n") #"\n\s*\n")))
+
+(defn- release-asset
+  "The release of repo that attaches asset-name, preferring the release tagged
+  ref, as {:tag :url :sha256}; nil when no release attaches it. Only the 100
+  most recent releases are searched."
+  [repo ref asset-name]
+  (let [tagged (when-not (sha? ref)
+                 (try (github-api "/repos/" repo "/releases/tags/" ref)
+                      (catch clojure.lang.ExceptionInfo e
+                        (when-not (= anomaly/not-found (:cognitect.anomalies/category (ex-data e)))
+                          (throw e)))))
+        releases (cons tagged (lazy-seq (github-api "/repos/" repo "/releases?per_page=100")))]
+    (some (fn [release]
+            (when-let [asset (some #(when (= asset-name (get % "name")) %) (get release "assets"))]
+              {:tag (get release "tag_name")
+               :url (get asset "browser_download_url")
+               :sha256 (notes-sha256 (get release "body") asset-name)}))
+          (remove nil? releases))))
+
+(defn- download-emitter!
+  "Downloads a release's emitter tarball to tgz after checking it against the
+  sha256 in the release notes."
+  [{:keys [tag url sha256]} ^File tgz]
+  (when-not sha256
+    (fail! anomaly/fault :emitter-unverified
+           (str "Release " tag " attaches " (.getName tgz) " but its notes give no sha256 for it")
+           {:cloazure.descriptor/url url}))
+  ;; Release downloads redirect to signed storage URLs; they get no token.
+  (let [bs (http-get url)
+        actual (hex (.digest (digest "SHA-256") bs))]
+    (when-not (= sha256 actual)
+      (fail! anomaly/fault :emitter-checksum-mismatch
+             (str (.getName tgz) " from release " tag " has sha256 " actual
+                  "; its release notes give " sha256)
+             {:cloazure.descriptor/url url :expected sha256 :actual actual}))
+    (Files/write (.toPath tgz) ^bytes bs ^"[Ljava.nio.file.OpenOption;" (make-array OpenOption 0))))
+
 (defn- emitter-tarball
-  "Builds and packs the emitter at the pinned commit, like cloazure-descriptors'
-  scripts/emitter.mjs, into <cache>/toolchain/emitters/; reuses the tarball."
-  ^File [cache-dir {:keys [commit] :as emitter}]
+  "The emitter tarball for the pinned commit in <cache>/toolchain/emitters/,
+  with a .edn sidecar recording where it came from. Downloads the asset a
+  release of the descriptors repo attaches for that commit and checks its
+  sha256; builds and packs it from source, like cloazure-descriptors'
+  scripts/emitter.mjs, only when no release attaches it."
+  ^File [cache-dir {:keys [repo ref] {:keys [commit] :as emitter} :emitter}]
   (let [dir (io/file cache-dir "toolchain" "emitters")
-        tgz (io/file dir (str "cloazure-typespec-emitter-" commit ".tgz"))]
+        asset-name (str "cloazure-typespec-emitter-" commit ".tgz")
+        tgz (io/file dir asset-name)
+        origin (io/file dir (str "cloazure-typespec-emitter-" commit ".edn"))]
     (with-lock (io/file dir (str commit ".lock"))
       (fn []
-        (when-not (.isFile tgz)
-          (let [src (io/file dir (str "src-" commit))
-                stage (io/file dir (str "stage-" commit))]
+        (when-not (and (.isFile tgz) (.isFile origin))
+          (let [staged (io/file dir (str asset-name ".tmp-" (UUID/randomUUID)))]
             (try
-              (delete-tree! src)
-              (delete-tree! stage)
-              (build-emitter! emitter src stage tgz)
-              (finally
-                (delete-tree! stage)
-                (delete-tree! src)))))))
+              (let [source (if-let [asset (release-asset repo ref asset-name)]
+                             (do (download-emitter! asset staged)
+                                 (assoc asset :source :release))
+                             (let [src (io/file dir (str "src-" commit))
+                                   stage (io/file dir (str "stage-" commit))]
+                               (try
+                                 (delete-tree! src)
+                                 (delete-tree! stage)
+                                 (build-emitter! emitter src stage staged)
+                                 {:source :build :repo (:repo emitter) :commit commit}
+                                 (finally
+                                   (delete-tree! stage)
+                                   (delete-tree! src)))))]
+                (Files/move (.toPath staged) (.toPath tgz)
+                            (into-array CopyOption [StandardCopyOption/REPLACE_EXISTING]))
+                (spit origin (pr-str (assoc source :sha256 (hex (.digest (digest "SHA-256") (Files/readAllBytes (.toPath tgz))))))
+                      :encoding "UTF-8"))
+              (finally (Files/deleteIfExists (.toPath staged))))))))
     tgz))
 
 (def ^:private tspconfig
@@ -498,7 +578,7 @@
 (defn- ensure-toolchain!
   "Installs the pinned toolchain into <cache>/toolchain/<key>/ unless its
   marker already records it; returns that directory."
-  ^File [cache-dir {:keys [dir emitter key]}]
+  ^File [cache-dir {:keys [dir emitter key] :as pin}]
   (let [root (io/file cache-dir "toolchain" key)
         marker (io/file root ".cloazure-toolchain.edn")]
     (when-not (.isFile marker)
@@ -510,7 +590,7 @@
               (io/copy (io/file dir f) (io/file root f)))
             (spit (io/file root "tspconfig.yaml") tspconfig :encoding "UTF-8")
             (exec! :npm ["ci" "--ignore-scripts"] :dir root)
-            (let [tgz (emitter-tarball cache-dir emitter)]
+            (let [tgz (emitter-tarball cache-dir pin)]
               ;; npm fails here when the emitter's peer ranges reject the pinned toolchain.
               (exec! :npm ["install" "--no-save" "--ignore-scripts" (str tgz)] :dir root))
             (spit marker (pr-str {:emitter emitter :key key}) :encoding "UTF-8")))))
