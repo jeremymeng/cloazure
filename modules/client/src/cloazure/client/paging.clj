@@ -52,15 +52,9 @@
    (fn [op request] -> wire request), encoding with the client's parameters.
    Throws an anomaly for an operation that isn't pageable here."
   [descriptor op request key-style wire-request]
-  (let [{:keys [kind paging]} (get-in descriptor [:operations op])]
-    (cond
-      (nil? paging)
+  (let [{:keys [paging]} (get-in descriptor [:operations op])]
+    (when (nil? paging)
       (fail! anomaly/incorrect (str "Operation " (name op) " is not pageable; use invoke")
-             {:cloazure.client/op op})
-
-      (= :lro-paging kind)
-      (fail! anomaly/unsupported
-             (str "Operation " (name op) " is a long-running paging operation, which needs LRO support (W4.2)")
              {:cloazure.client/op op}))
     (let [{:keys [item-path next-link-path next-link-op next-link-reinject continuation]} paging
           reinject (into [] (keep (fn [param-name]
@@ -130,3 +124,13 @@
   "A core page as a client page, with wire JSON items and body."
   [{:keys [response items continuation body]}]
   (client-page items continuation body response))
+
+(defn decode-typed-page
+  "Decodes a page of an lro-paging operation: data is the page's wire JSON
+   (read with exact decimals), which decodes as type-ref, the operation's LRO
+   final-type. The core page supplies the continuation and response."
+  [descriptor type-ref item-path data {:keys [response continuation]} key-style]
+  (let [body (codec/decode-value descriptor type-ref data {:keys key-style})
+        items (when (map? body)
+                (get-in body (item-keys descriptor type-ref item-path key-style)))]
+    (client-page (if (sequential? items) (vec items) []) continuation body response)))
