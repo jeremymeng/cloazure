@@ -1,10 +1,10 @@
 # ADR 0029: App Configuration pilot (Entra ID only)
 
-- Status: proposed (needs review; see "Review questions")
+- Status: accepted (reviewed by the user on 2026-12-12; see "Review outcome")
 - Date: 2026-12-12
 - Work item: [W5.3](https://github.com/jeremymeng/cloazure/issues/39)
 - Contracts: [architecture section 10](../architecture.md#10-testing-strategy--live-first),
-  [ADR 0020](0020-test-proxy.md) (test-proxy; proposed amendment),
+  [ADR 0020](0020-test-proxy.md) (test-proxy; per-service sanitizer removal amendment),
   [ADR 0021](0021-generic-client.md) (generic client),
   [ADR 0023](0023-paging-engine.md) (paging), [ADR 0024](0024-lro-engine.md) (LRO)
 
@@ -88,7 +88,7 @@ that commit.
    asynchronously) are re-listed for a bounded time instead. A reusable
    policy belongs with service customizations, not this pilot. Recorded
    `Sync-Token` headers are opaque consistency tokens, not credentials.
-8. **Recording safety needs an ADR 0020 amendment (proposed).** With only the
+8. **Recording safety needs an ADR 0020 amendment.** With only the
    mandatory defaults and an additive host sanitizer, playback fails at the
    first conditional write, and could not reach the snapshot LRO: the central
    rules turn the body etag used for `If-Match` into `Sanitized`, the snapshot
@@ -115,18 +115,16 @@ that commit.
 2. Accept a 276 KB recording to cover real multi-page listing (decision 4)?
 3. Defer a Sync-Token policy beyond the pilot (decision 7)?
 
-## Review progress (2026-12-12)
+## Review outcome (2026-12-12)
 
 - Question 1: the user asked for per-service sanitizer configuration instead
-  of a named `:app-configuration` profile, with the Key Vault profile moved in
-  a follow-up. The amendment was revised accordingly and awaits approval of
-  its final wording.
+  of a named `:app-configuration` profile, then approved the revised ADR 0020
+  amendment. Moving the Key Vault profile is tracked in
+  [#94](https://github.com/jeremymeng/cloazure/issues/94).
 - Question 2: the user accepted the recording size. There is no page-size
   parameter in 2026-04-01 (only the `After` continuation token), so 101 items
   are the minimum for a real second page.
 - Question 3: the user agreed to defer the Sync-Token policy.
-
-This ADR stays proposed until the amendment is approved.
 
 [N1]: https://github.com/Azure/azure-sdk-for-net/blob/e4526217a579687eec756dd651844792da7e1b2d/sdk/appconfiguration/Azure.Data.AppConfiguration/src/ConfigurationClient.cs#L950
 [N2]: https://github.com/Azure/azure-sdk-for-net/blob/e4526217a579687eec756dd651844792da7e1b2d/sdk/appconfiguration/Azure.Data.AppConfiguration/src/SyncTokenPolicy.cs#L14

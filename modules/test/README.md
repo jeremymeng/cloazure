@@ -118,7 +118,7 @@ defaults to make a test pass; add a narrowly scoped service sanitizer instead.
 Exceptions are explicit and per session, each justified by an ADR 0020
 amendment. Use the same options for recording and playback.
 
-- `:remove-sanitizers ["AZSDKnnnn" ...]` (proposed for W5.3, pending review)
+- `:remove-sanitizers ["AZSDKnnnn" ...]` removes those central sanitizers
   removes those central sanitizers for that session after `:sanitizers`
   installs narrower replacements, and requires the proxy to confirm each
   removal. Each service declares its own removals, justifies each ID in its

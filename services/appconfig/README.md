@@ -40,7 +40,7 @@ A cleanup failure fails the run and reports the test group.
 
 Recording and playback use `cloazure.appconfig.sanitizers/recording-options`,
 which removes four central sanitizers with the per-service `:remove-sanitizers`
-option proposed in the ADR 0020 amendment (still pending review). Use only
+option from the ADR 0020 amendment. Use only
 synthetic test data, review generated recordings and run the sanitizer test
 before committing them. Regenerate recordings from Azure, not by editing
 their contents. See [ADR 0029](../../docs/adr/0029-appconfig-pilot.md) for the

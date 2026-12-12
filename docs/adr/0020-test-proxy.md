@@ -143,10 +143,10 @@ sanitizer removal option.
 [kv-js]: https://github.com/Azure/azure-sdk-for-js/blob/52eb93e0e8bebf8b90e12c5ce6d59aa925291e6f/sdk/keyvault/keyvault-secrets/test/public/utils/testAuthentication.ts#L25-L60
 [kv-py]: https://github.com/Azure/azure-sdk-for-python/blob/e5345c9da5382ac718401360bd48bda350e3e3c3/sdk/keyvault/azure-keyvault-secrets/tests/conftest.py#L45-L63
 
-## Amendment (proposed 2026-12-12, pending review): per-service sanitizer removal
+## Amendment (2026-12-12): per-service sanitizer removal
 
-Proposed for W5.3 ([#39](https://github.com/jeremymeng/cloazure/issues/39));
-see [ADR 0029](0029-appconfig-pilot.md) for the evidence. **Not yet approved.**
+Approved for W5.3 ([#39](https://github.com/jeremymeng/cloazure/issues/39));
+see [ADR 0029](0029-appconfig-pilot.md) for the evidence.
 In review, the user chose per-service configuration over adding a named
 profile to `cloazure.test` for each service. This replaces the Key Vault
 amendment's "there is no general sanitizer removal option".
@@ -174,7 +174,8 @@ Guardrails:
   GUIDs and credentials stay redacted unless an approved ADR says otherwise.
 
 The Key Vault `:sanitizer-profile :key-vault-secrets` stays as approved; moving
-it to these options is a follow-up.
+it to these options is tracked in
+[#94](https://github.com/jeremymeng/cloazure/issues/94).
 
 ### First use: App Configuration
 
