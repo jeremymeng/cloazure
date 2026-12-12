@@ -60,8 +60,8 @@
            (testing "one operation span"
              (is (= 1 (count ops)))
              (is (= "key-vault-client.get-secret" (.getName op)))
-             (is (= "Microsoft.KeyVault" (attr op "az.namespace")))
-             (is (string? (attr op "az.client_request_id")))
+             (is (= "Microsoft.KeyVault" (attr op "azure.resource_provider.namespace")))
+             (is (string? (attr op "azure.client.request.id")))
              (is (= StatusCode/UNSET (.getStatusCode (.getStatus op)))))
            (testing "attempt spans under it with the real host and status"
              (is (<= 1 (count attempts)))
@@ -70,8 +70,8 @@
              (is (every? #(= 443 (attr % "server.port")) attempts))
              (is (every? #(= "GET" (attr % "http.request.method")) attempts))
              (is (= 200 (attr last-attempt "http.response.status_code")))
-             (is (string? (attr last-attempt "az.service_request_id")))
-             (is (= (attr op "az.client_request_id") (attr last-attempt "az.client_request_id")))))
+             (is (string? (attr last-attempt "azure.service.request.id")))
+             (is (= (attr op "azure.client.request.id") (attr last-attempt "azure.client.request.id")))))
          (finally
            (when (System/getenv "KEYVAULT_URL")
              (try (az/invoke client {:op :delete-secret :request {:secret-name secret-name}})

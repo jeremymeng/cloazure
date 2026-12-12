@@ -11,7 +11,8 @@
 ## Context
 
 Architecture §9 asks the optional `otel` module for a span per operation
-(`az.namespace`, `az.client_request_id`), a span per HTTP attempt
+(`azure.resource_provider.namespace`, `azure.client.request.id`), a span
+per HTTP attempt
 (`http.request.method`, `server.address`, `http.response.status_code`, …)
 and W3C `traceparent` propagation, using only the OpenTelemetry API. The
 pipeline already reserves the `:tracing` SDK slot (inside retry, after auth,
@@ -36,7 +37,7 @@ and the Azure SDK [OpenTelemetry conventions][guide] at `e1863fe`.
 | HTTP span ERROR | `IsError` or exception; `error.type` = status ([N2]) | status >= 400; `error.type` = status ([J2]) | `error.type` for >= 400 ([P2]) | status >= 400 ([T2]) | status > 399 ([G2]) | 4xx/5xx; `error.type` = status ([R2]) |
 | `traceparent` | adds only when absent ([N3]) | `set`, overwrites ([J3]) | `update`, overwrites ([P3]) | `set`, overwrites, always W3C ([T3]) | none in azcore ([G3]) | `TraceContextPropagator` into headers ([R3]) |
 | Operation span | generated `Client.Method` scope ([N4]) | REST proxy, `Service.method` ([J4]) | `@distributed_trace`, `Client.method` ([P4]) | `withSpan("Client.method")` ([T4]) | generated `Client.Method` ([G4]) | per-call policy reading the method name from `Context` ([R4]) |
-| `az.namespace` source | assembly attribute ([N4]) | hardcoded in the builder ([J4]) | client instrumentation config ([P4]) | `createTracingClient({namespace})` ([T4]) | `ClientOptions` per module ([G4]) | `#[tracing::new("KeyVault")]` per client ([R4]) |
+| Resource provider namespace source | assembly attribute ([N4]) | hardcoded in the builder ([J4]) | client instrumentation config ([P4]) | `createTracingClient({namespace})` ([T4]) | `ClientOptions` per module ([G4]) | `#[tracing::new("KeyVault")]` per client ([R4]) |
 | Nested operation spans | suppressed ([N5]) | suppressed ([J5]) | suppressed ([P5]) | not suppressed ([T5]) | suppressed ([G5]) | suppressed ([R5]) |
 | Parent context to HTTP span | ambient `Activity.Current` | explicit `Context` ([J6]) | ambient | explicit options plus ambient ([T6]) | explicit `context.Context` ([G6]) | explicit `Context` value ([R6]) |
 | Paging / LRO | span per page and per poll ([N7]) | per proxied call (inferred) | decorated methods | not verified | span per page and per poll ([G7]) | one span per pager or poller ([R7]) |
@@ -46,7 +47,9 @@ The conventions doc: one HTTP span per attempt and redirect named
 `{http.request.method}` with kind CLIENT; ERROR for 4xx/5xx or failures,
 without a description when the status explains it; `url.full` redacted as in
 logging; no exception events; INTERNAL operation spans with `az.namespace`
-and `error.type` ([guide]).
+and `error.type` ([guide]). The guide marks `az.namespace`,
+`az.client_request_id` and `az.service_request_id` as deprecated; see the
+amendment under "Review outcome".
 
 ## Decision
 
@@ -68,8 +71,9 @@ and `error.type` ([guide]).
    descriptor's kebab names, e.g. `key-vault-client.get-secret`. All six SDKs
    use language-idiomatic `Client.method` names. The guide's new
    `{Namespace}.{Interface}.{Operation}` form needs TCGC cross-language ids
-   that descriptors don't carry. Attributes: `az.namespace` when
-   `:namespace` is given, and `az.client_request_id` (per architecture §9).
+   that descriptors don't carry. Attributes:
+   `azure.resource_provider.namespace` when `:namespace` is given, and
+   `azure.client.request.id` (per architecture §9; see the amendment).
    It is parented to `[:cloazure/ctx :trace-ctx]` or `Context/current`. Its
    Context, marked as a cloazure operation, goes on in `:trace-ctx` and is
    made current while the call starts. That way attempt spans on retry
@@ -79,10 +83,10 @@ and `error.type` ([guide]).
    named after the paging or LRO operation, as in .NET and Go.
 4. **Attempt span.** It is CLIENT and named by the HTTP method. Attributes:
    `http.request.method`, `url.full`, `server.address`, `server.port`
-   (explicit or the scheme default), `az.client_request_id`,
+   (explicit or the scheme default), `azure.client.request.id`,
    `user_agent.original`, and `http.request.resend_count` from the second
    attempt (from `[:cloazure/ctx :attempt]`). The response adds
-   `http.response.status_code` and `az.service_request_id`
+   `http.response.status_code` and `azure.service.request.id`
    (`x-ms-request-id`). `url.full` uses the logging policy's
    `sanitized-url`: query values outside `api-version` plus
    `:additional-allowed-query-params` become `REDACTED`, userinfo is
@@ -108,7 +112,8 @@ and `error.type` ([guide]).
 
 The user decided the three open questions:
 
-1. **`az.namespace` source.** Keep the per-client `:namespace` option.
+1. **Resource provider namespace source.** Keep the per-client `:namespace`
+   option.
    Adding a namespace field to descriptors (ARM from
    `@armProviderNamespace`, data plane from a manifest entry) is a follow-up:
    [#87](https://github.com/jeremymeng/cloazure/issues/87).
@@ -116,6 +121,40 @@ The user decided the three open questions:
 3. **Pager and poller spans.** Keep one span per page or poll request, as
    .NET, Java, Python, JS and Go do. Rust's one span per pager or poller
    stream is not adopted.
+
+### Amendment (2026-12-12): Azure attribute names
+
+The user chose to emit only the new Azure attribute names. cloazure is a new
+library, so there is no existing telemetry to keep compatible:
+
+| Deprecated (not emitted) | Emitted |
+|---|---|
+| `az.namespace` | `azure.resource_provider.namespace` |
+| `az.client_request_id` | `azure.client.request.id` |
+| `az.service_request_id` | `azure.service.request.id` |
+
+The HTTP attributes (`http.request.method`, `url.full`, `server.address`,
+`http.response.status_code`, …) already use the current names and are
+unchanged.
+
+- The guide's deprecation tables mark the `az.*` names as replaced by these
+  keys ([operation span][guide-op-deprecated], [HTTP span][guide-http-deprecated]).
+  They also say the `az.*` names remain RECOMMENDED until the `azure.*`
+  names are stable.
+- The guide tells existing libraries to keep `az.namespace` within the
+  current major version ([guide-major]). That rule protects existing users,
+  so it doesn't apply to a new library.
+- The guide also says libraries SHOULD NOT use the `azure.*` names before
+  they are stable ([guide-note]). cloazure knowingly departs from that
+  SHOULD, so the names may still change in OpenTelemetry before they are
+  stable.
+- JS has open PRs that emit the new names alongside the old ones:
+  `azure.resource_provider.namespace` in
+  [Azure/azure-sdk-for-js#41105][js-41105] and current HTTP attributes in
+  [Azure/azure-sdk-for-js#41122][js-41122]. Issue
+  [Azure/azure-sdk-for-js#41113][js-41113] asks for the same for messaging
+  spans. JS keeps the old names because it has existing users, and cloazure
+  has none.
 
 ## Consequences
 
@@ -133,6 +172,13 @@ The user decided the three open questions:
 [go]: https://github.com/Azure/azure-sdk-for-go/tree/ebcf913f7a0f90c1a3d0e1520c2752041c6c2695
 [rust]: https://github.com/Azure/azure-sdk-for-rust/tree/fc8cef4207d1e2cbfb04094a102999d5cf3d8000
 [guide]: https://github.com/Azure/azure-sdk/blob/e1863fed06a59c14f5b6d38ecef6d6d75e9dbea7/docs/observability/opentelemetry-conventions.md#L63-L292
+[guide-note]: https://github.com/Azure/azure-sdk/blob/e1863fed06a59c14f5b6d38ecef6d6d75e9dbea7/docs/observability/opentelemetry-conventions.md#L29-L33
+[guide-major]: https://github.com/Azure/azure-sdk/blob/e1863fed06a59c14f5b6d38ecef6d6d75e9dbea7/docs/observability/opentelemetry-conventions.md#L80-L92
+[guide-op-deprecated]: https://github.com/Azure/azure-sdk/blob/e1863fed06a59c14f5b6d38ecef6d6d75e9dbea7/docs/observability/opentelemetry-conventions.md#L150-L174
+[guide-http-deprecated]: https://github.com/Azure/azure-sdk/blob/e1863fed06a59c14f5b6d38ecef6d6d75e9dbea7/docs/observability/opentelemetry-conventions.md#L246-L316
+[js-41105]: https://github.com/Azure/azure-sdk-for-js/pull/41105/commits/32ddee35b5c937bdfb5ca5fa70d87550e4e58170
+[js-41122]: https://github.com/Azure/azure-sdk-for-js/pull/41122/commits/e51f909e7fc79950a6b3d31535aa805178f7f83c
+[js-41113]: https://github.com/Azure/azure-sdk-for-js/issues/41113
 [N1]: https://github.com/Azure/azure-sdk-for-net/blob/e4526217a579687eec756dd651844792da7e1b2d/sdk/core/Azure.Core/src/Pipeline/HttpPipelineBuilder.cs#L142-L186
 [N2]: https://github.com/Azure/azure-sdk-for-net/blob/e4526217a579687eec756dd651844792da7e1b2d/sdk/core/Azure.Core/src/Pipeline/Internal/RequestActivityPolicy.cs#L61-L134
 [N3]: https://github.com/Azure/azure-sdk-for-net/blob/e4526217a579687eec756dd651844792da7e1b2d/sdk/core/Azure.Core/src/Pipeline/Internal/RequestActivityPolicy.cs#L139-L162

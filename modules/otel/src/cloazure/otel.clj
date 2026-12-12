@@ -39,9 +39,9 @@
             (catch Exception _ nil)))
         "dev")))
 
-(def ^:private az-namespace (AttributeKey/stringKey "az.namespace"))
-(def ^:private az-client-request-id (AttributeKey/stringKey "az.client_request_id"))
-(def ^:private az-service-request-id (AttributeKey/stringKey "az.service_request_id"))
+(def ^:private resource-provider-namespace (AttributeKey/stringKey "azure.resource_provider.namespace"))
+(def ^:private client-request-id-key (AttributeKey/stringKey "azure.client.request.id"))
+(def ^:private service-request-id-key (AttributeKey/stringKey "azure.service.request.id"))
 (def ^:private http-method (AttributeKey/stringKey "http.request.method"))
 (def ^:private http-status (AttributeKey/longKey "http.response.status_code"))
 (def ^:private resend-count (AttributeKey/longKey "http.request.resend_count"))
@@ -98,7 +98,7 @@
                            (when (and response-attributes? (integer? status))
                              (.setAttribute span ^AttributeKey http-status (Long/valueOf (long status)))
                              (when-let [id (get-in response [:headers "x-ms-request-id"])]
-                               (.setAttribute span ^AttributeKey az-service-request-id ^String id)))
+                               (.setAttribute span ^AttributeKey service-request-id-key ^String id)))
                            (when (and (integer? status) (>= (long status) 400))
                              (.setAttribute span ^AttributeKey error-type (str status))
                              (.setStatus span StatusCode/ERROR))))
@@ -152,8 +152,9 @@
   "Middleware for the client's :tracing-operation entry (the front of the
    :per-call slot). For a request whose [:cloazure/ctx :operation] names a
    descriptor operation ({:service :client :op}, set by cloazure.client), it
-   starts an INTERNAL span <client>.<op> with az.namespace (from :namespace)
-   and az.client_request_id, parented to [:cloazure/ctx :trace-ctx] or the
+   starts an INTERNAL span <client>.<op> with
+   azure.resource_provider.namespace (from :namespace) and
+   azure.client.request.id, parented to [:cloazure/ctx :trace-ctx] or the
    current Context. The span's Context is passed on in :trace-ctx, so attempt
    spans on retry threads are its children. Requests without an operation
    (raw `request`s), and operations called inside another cloazure operation
@@ -171,8 +172,8 @@
                  span (-> (.spanBuilder ^Tracer (tracer) span-name)
                           (.setParent parent)
                           (.setSpanKind SpanKind/INTERNAL)
-                          (put-string az-namespace ns-value)
-                          (put-string az-client-request-id (get-in request [:headers "x-ms-client-request-id"]))
+                          (put-string resource-provider-namespace ns-value)
+                          (put-string client-request-id-key (get-in request [:headers "x-ms-client-request-id"]))
                           (.startSpan))
                  ctx (.with (.with parent span) ^ContextKey operation-key true)]
              (with-open [_ ^Scope (.makeCurrent ctx)]
@@ -193,9 +194,9 @@
    attempt gets a CLIENT span named by its method, parented to
    [:cloazure/ctx :trace-ctx] or the current Context, with
    http.request.method, url.full (query values outside the logging
-   allow-list redacted), server.address, server.port, az.client_request_id,
+   allow-list redacted), server.address, server.port, azure.client.request.id,
    user_agent.original and, from the second attempt, http.request.resend_count;
-   the response adds http.response.status_code and az.service_request_id.
+   the response adds http.response.status_code and azure.service.request.id.
    A status of 400 or more or a failure sets error.type and ERROR status.
    The propagator (W3C trace context by default) injects traceparent into the
    request headers, replacing any already there. Options are as for `tracing`."
@@ -219,7 +220,7 @@
                         (.setAttribute ^AttributeKey http-method method)
                         (.setAttribute ^AttributeKey url-full (logging/sanitized-url request query-allowed))
                         (put-string server-address (when uri (.getHost ^URI uri)))
-                        (put-string az-client-request-id (get-in request [:headers "x-ms-client-request-id"]))
+                        (put-string client-request-id-key (get-in request [:headers "x-ms-client-request-id"]))
                         (put-string user-agent (get-in request [:headers "user-agent"])))
                _ (when port (.setAttribute span ^AttributeKey server-port (Long/valueOf (long port))))
                _ (when (and (integer? attempt) (> (long attempt) 1))
@@ -239,8 +240,9 @@
 
      :open-telemetry  an io.opentelemetry.api.OpenTelemetry; default
                       GlobalOpenTelemetry, looked up on every call
-     :namespace       az.namespace for operation spans, the service's
-                      resource provider namespace, e.g. \"Microsoft.KeyVault\"
+     :namespace       the service's resource provider namespace for the
+                      operation spans' azure.resource_provider.namespace,
+                      e.g. \"Microsoft.KeyVault\"
      :propagator      a TextMapPropagator; default W3C trace context
                       (traceparent and tracestate)
      :additional-allowed-query-params
