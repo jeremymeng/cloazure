@@ -1,0 +1,122 @@
+# ADR 0020: Test-proxy integration and recording safety
+
+- Status: accepted (reviewed by the user on 2026-12-12; see "Review outcome")
+- Date: 2026-12-12
+- Work item: [W5.1](https://github.com/jeremymeng/cloazure/issues/37)
+- Contracts: [ADR 0004](0004-pipeline-and-redirects.md),
+  [architecture section 10](../architecture.md#10-testing-strategy--live-first)
+
+## Context
+
+Recorded service tests need a real Azure SDK test-proxy rather than a local
+HTTP mock masquerading as playback. This item delivers infrastructure only.
+Its acceptance is a record/replay round trip against a local HTTP server, not
+proof that a service client works against Azure. W5.2-W5.4 own those live
+tests; W5.5 owns H3/OIDC nightly automation. No cloud resources or credentials
+are introduced here.
+
+Main and open PR files were checked before choosing this number: ADR 0017 is
+the accepted W6.3 core.async decision; PR #75 uses 0018 for W2.5 and PR #74
+uses 0019 for W3.4. None is modified.
+
+## Pinned comparisons
+
+Inspected source snapshots (not moving default-branch links):
+
+| SDK / source | Integration approach |
+|---|---|
+| [.NET TestFramework](https://github.com/Azure/azure-sdk-for-net/blob/e4526217a579687eec756dd651844792da7e1b2d/sdk/core/Azure.Core.TestFramework/README.md#recorded-tests) | NUnit recorded fixtures support live/record/playback; the framework starts the out-of-process proxy and instruments clients. Sanitization and matching are customizable. |
+| [Java azure-core-test](https://github.com/Azure/azure-sdk-for-java/blob/706d0c8d43a513f1a19d07f3dd40b580afbd2d65/sdk/core/azure-core-test/README.md) | TestProxyTestBase owns lifecycle; InterceptorManager tracks sessions, with a record policy and a playback HTTP client. Can reuse an existing proxy or install locally. |
+| [Python testing guide](https://github.com/Azure/azure-sdk-for-python/blob/e5345c9da5382ac718401360bd48bda350e3e3c3/doc/dev/tests.md#start-the-test-proxy-server) | A session-scoped pytest fixture starts the proxy; recorded_by_proxy wraps individual tests and client creation instruments traffic. AZURE_TEST_RUN_LIVE and AZURE_SKIP_LIVE_RECORDING select behavior; playback is the default. |
+| [JS recorder](https://github.com/Azure/azure-sdk-for-js/blob/52eb93e0e8bebf8b90e12c5ce6d59aa925291e6f/sdk/test-utils/recorder/README.md) | Recorder.start/stop and configureClientOptions install a routing policy; TEST_MODE selects record/playback/live. Test-created secrets require sanitization. Asset sync is a separate workflow. |
+| [Go recording](https://github.com/Azure/azure-sdk-for-go/blob/ebcf913f7a0f90c1a3d0e1520c2752041c6c2695/sdk/internal/recording/README.md) | TestMain starts/stops a proxy; each test starts/stops its recording. AZURE_RECORD_MODE selects three modes; a policy uses ReplaceAuthority. Sanitizer helpers configure the proxy. |
+| [Rust azure_core_test](https://github.com/Azure/azure-sdk-for-rust/blob/fc8cef4207d1e2cbfb04094a102999d5cf3d8000/sdk/core/azure_core_test/README.md) | A recorded test attribute supplies context and Recording; instrument hooks client options into the proxy. AZURE_TEST_MODE defaults to playback; Recording provides sanitizers, test variables, and deterministic random data. |
+
+The common wire protocol, lifecycle, sanitizer scoping, and tool installation
+are documented in the pinned
+[test-proxy README](https://github.com/Azure/azure-sdk-tools/blob/6fefca4868935b2c4b4ef90b91d784f5286acb50/tools/test-proxy/Azure.Sdk.Tools.TestProxy/README.md).
+The chosen package version is that snapshot's
+[official target version](https://github.com/Azure/azure-sdk-tools/blob/6fefca4868935b2c4b4ef90b91d784f5286acb50/eng/common/testproxy/target_version.txt):
+`1.0.0-dev.20260521.2`.
+
+## Decisions
+
+### 1. Explicit, private dotnet installation; owned process lifecycle
+
+Offer `install-proxy!` using the pinned dotnet tool, not an implicit global
+install or Docker dependency. Normal startup only locates a supplied/env/private/
+PATH executable and reports missing software. .NET 10 is required for tool
+installation/execution; Clojure consumers remain JDK 17+.
+
+Bind a loopback-only OS-assigned HTTP port, parse the announced address, and
+probe readiness with bounded startup/admin waits. Drain output without
+persisting potentially sensitive logs. Stop only the process this fixture
+created, including on exceptions. The test owns its storage root. No TLS
+certificate bypass is enabled: HTTPS from the proxy to Azure stays validated.
+Local HTTP between JVM and proxy avoids developer certificate setup, at the
+cost of requiring a trusted local machine/process environment.
+
+### 2. Clojure middleware at the final before-transport slot
+
+Use the ADR 0004 middleware and policy entry shape unchanged. Install after
+auth/logging on every attempt; rewrite only the origin, drop stale Host and
+recording headers, and attach upstream origin, recording ID, and mode headers.
+Preserve raw escaped path/query and the separate query map, body, and context
+(especially cancellation). Return the next future unchanged. No alternate
+transport or changes to identity, async, descriptor, or observability modules.
+
+Use `CLOAZURE_TEST_MODE=record|playback|live`, default playback, reject typos.
+Live mode is transparent and requires no proxy. Each started recording gets
+its own sanitizer configuration; no global reset or shared matcher changes.
+An exception discards a recording. Assertion failures that do not throw
+require test-run review; the framework must not silently treat them as success.
+
+### 3. Mandatory conservative defaults plus declared opaque literals
+
+Keep proxy defaults, add explicit credential/cookie header sanitizers, GUID
+and vault host redaction across URI/headers/text, credential query/form
+redaction, and JSON token/secret/value/vault-name field redaction. Default
+`value` sanitization intentionally sacrifices non-secret scalar values for
+safety. Additional sanitizers are additive and recording-scoped.
+
+For arbitrary test-created secret literals and resource names use `:secrets`.
+Replace raw, JSON-escaped, and URL/form-encoded representations with a stable
+placeholder during recording and playback. Do not persist variables or include
+proxy error response bodies in exceptions. Setup must complete before exposing
+the session; sanitizer setup failure discards it.
+
+This is not automatic classification of arbitrary data. Binary/compressed
+bodies and arbitrary repeated custom headers need service-specific sanitizer
+configuration or must not be recorded. Never pass real secrets as test data.
+Review generated files before committing; do not hand-edit recordings.
+These limits follow the proxy's
+[general literal sanitizer](https://github.com/Azure/azure-sdk-tools/blob/6fefca4868935b2c4b4ef90b91d784f5286acb50/tools/test-proxy/Azure.Sdk.Tools.TestProxy/Sanitizers/GeneralStringSanitizer.cs)
+and [JSON key sanitizer](https://github.com/Azure/azure-sdk-tools/blob/6fefca4868935b2c4b4ef90b91d784f5286acb50/tools/test-proxy/Azure.Sdk.Tools.TestProxy/Sanitizers/BodyKeySanitizer.cs),
+not a blanket DLP guarantee.
+
+### 4. Local acceptance now, Azure live acceptance in the pilot items
+
+Use a real proxy integration test: record synthetic traffic against a local
+HTTP server, inspect saved JSON for tokens/subscription IDs/vault names/secret
+values, stop the upstream server, and replay the response. Also cover discard,
+middleware transparency, cancellation context, invalid modes/paths, and
+exception-safe process/session cleanup. Temporary recordings do not become
+checked-in service recordings. Integration tests opt into the existing
+`:integration` tier and require the executable.
+
+No asset-sync repository, live credential plumbing, cloud deployment, or CI
+nightly workflow is added. No new JVM dependency is needed: reuse core JSON
+and JDK process/HTTP APIs. Future pilot tests must still pass their real Azure
+live gates; a local round trip is only this infrastructure item's acceptance.
+
+## Review outcome (2026-12-12)
+
+The user accepted this ADR as written, with no changes:
+
+1. Explicit, private installation of the pinned proxy `1.0.0-dev.20260521.2`:
+   accepted.
+2. Final `:before-transport` placement of the recording middleware: accepted.
+3. Loopback-only HTTP trust boundary to the proxy: accepted.
+4. Conservative sanitization of scalar `value` fields: accepted.
+5. Opaque/binary payloads and arbitrary repeated custom headers requiring
+   declared literals or service-specific sanitizers: accepted.
