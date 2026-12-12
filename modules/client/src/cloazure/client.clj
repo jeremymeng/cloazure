@@ -28,11 +28,14 @@
     (pages kv {:op :get-secrets})                       ; lazy seq of pages
     (-> (begin arm {:op :resource-groups-delete :request {...}})
         wait deref)                                     ; LRO result
+    (sub-client kv :deleted-secrets)                    ; one operation group
+    (defservice kv-ops kv)                              ; kv-ops/get-secret etc.
 
   Operations are encoded and decoded by cloazure.descriptor.codec. Error
   responses become ex-info from cloazure.core.errors. Paging uses
   cloazure.core.paging (ADR 0023) and LROs cloazure.core.lro (ADR 0024).
-  defservice (W6.1) and with-defaults (W5.4) build on this namespace."
+  defservice lives in cloazure.client.defservice (ADR 0026). with-defaults
+  (W5.4) builds on this namespace."
   (:require [clojure.java.io :as io]
             [clojure.pprint :as pprint]
             [clojure.string :as str]
@@ -443,6 +446,42 @@
                   (assoc :endpoint (:endpoint client)))]
     (bind-descriptor (assoc client :descriptor nil :client-name nil :operations nil :client-params nil)
                      options)))
+
+(defn sub-client
+  "Narrows a descriptor client to one of its sub-clients (a TCGC operation
+   group, descriptor spec section 3): `ops`, `doc`, `invoke` and paging then
+   see only that sub-client's operations and its own sub-clients'. The
+   result shares the pipeline, client parameters and :opts. client-name is
+   a keyword (or string) naming the client itself or a descendant; anything
+   else throws an incorrect anomaly listing the candidates.
+
+     (ops (sub-client kv :deleted-secrets))  ; => [:get-deleted-secret]"
+  [client client-name]
+  (check-descriptor-client! client)
+  (let [{:keys [descriptor client-params]} client
+        subtree (client-subtree descriptor (:client-name client))
+        requested (if (string? client-name) (keyword client-name) client-name)]
+    (when-not (some #{requested} subtree)
+      (incorrect! (str "Unknown sub-client " (pr-str client-name) " of " (pr-str (:client-name client)))
+                  {:cloazure.client/sub-clients (vec (sort (rest subtree)))}))
+    (assoc client
+           :client-name requested
+           :operations (into #{} (mapcat #(get-in descriptor [:clients % :operations]))
+                             (client-subtree descriptor requested))
+           :endpoint (or (expanded-endpoint descriptor requested client-params) (:endpoint client)))))
+
+(defmacro defservice
+  "Interns one function var per operation of a descriptor client into the
+   namespace ns-sym (created when missing), so that
+
+     (defservice kv-ops kv)
+     (kv-ops/get-secret {:secret-name \"foo\"})
+
+   is (invoke kv {:op :get-secret :request {:secret-name \"foo\"}}). See
+   cloazure.client.defservice/defservice for details."
+  [ns-sym client-expr]
+  (require 'cloazure.client.defservice)
+  `(cloazure.client.defservice/intern-ops! '~ns-sym ~client-expr))
 
 ;; The request path --------------------------------------------------------------
 
