@@ -19,11 +19,24 @@
   (assoc (merge {:headers {} :body nil} value) :request request))
 
 (defn- scripted-future [request token ^CompletableFuture source]
-  (let [result (future/then source #(response request %))
+  ;; On cancellation, cancel source before failing result: anything that
+  ;; observes the failed response must also observe the cancelled source.
+  (let [result (CompletableFuture.)
+        cancelled (atom nil)
         unregister (cancel/on-cancel token
                                      (fn [reason]
-                                       (.completeExceptionally result reason)
-                                       (.cancel source true)))]
+                                       (reset! cancelled reason)
+                                       (.cancel source true)
+                                       (.completeExceptionally result reason)))]
+    (.whenComplete source
+                   (reify BiConsumer
+                     (accept [_ value error]
+                       (if-let [reason (or @cancelled error)]
+                         (.completeExceptionally result reason)
+                         (try
+                           (.complete result (response request value))
+                           (catch Exception e
+                             (.completeExceptionally result e)))))))
     (.whenComplete result
                    (reify BiConsumer
                      (accept [_ _ _] (unregister))))
@@ -37,7 +50,7 @@
    Like a real transport, it watches the [:cloazure/ctx :cancel] token: a
    request whose token is already cancelled is neither recorded nor sent, and
    cancelling the token while a scripted future is pending cancels that future
-   and fails the response with the cancel reason.
+   and then fails the response with the cancel reason.
    Deref the transport to obtain recorded requests in script-consumption order."
   [steps]
   (let [state (atom {:remaining (vec steps) :requests []})]
