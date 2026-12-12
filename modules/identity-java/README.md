@@ -22,8 +22,11 @@ Pass `cred` to core's `bearer-token-policy` (or any API accepting a cloazure
 credential). The policy supplies caching, proactive refresh and single-flight;
 the bridge adds none. Any caching inside the Java credential remains intact.
 Optional `:claims` and `:tenant-id` are forwarded unchanged, with tenant
-permissions enforced by the Java credential's configuration. The bridge does
-not enable CAE or configure a Java credential on the caller's behalf.
+permissions enforced by the Java credential's configuration. A request with
+nonblank `:claims` is a claims (CAE) challenge, so the bridge also sets
+`setCaeEnabled(true)` on the Java `TokenRequestContext`. Without claims it keeps
+Java's CAE default, and it never configures a Java credential on the caller's
+behalf.
 Expiry and optional refresh timestamps retain their exact instant.
 Empty, invalid or expired results fail rather than inventing token metadata;
 non-Bearer token types are unsupported.
@@ -56,4 +59,4 @@ and `DefaultAzureCredential`, then list ARM subscriptions through the cloazure
 pipeline and bearer policy, expecting HTTP 200. No resource group is needed.
 They never initiate login or print tokens or response bodies.
 
-Design choices awaiting review: [proposed ADR 0012](../../docs/adr/0012-identity-java-bridge.md).
+Design choices: [ADR 0012](../../docs/adr/0012-identity-java-bridge.md).

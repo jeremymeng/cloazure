@@ -40,10 +40,12 @@
                    (or (nil? t) (cancel/token? t)))
       (throw (failure anomaly/incorrect
                       "Expected nonempty :scopes vector, optional :claims/:tenant-id strings and valid cancellation context")))
-    (doto (TokenRequestContext.)
-      (.setScopes scopes)
-      (.setClaims claims)
-      (.setTenantId tenant-id))))
+    (cond-> (doto (TokenRequestContext.)
+              (.setScopes scopes)
+              (.setClaims claims)
+              (.setTenantId tenant-id))
+      ;; A claims challenge is a CAE flow, as in Java's BearerTokenAuthenticationPolicy.
+      (nonblank-string? claims) (.setCaeEnabled true))))
 
 (defn- unwrap [error]
   (loop [^Throwable error (Exceptions/unwrap error)]
@@ -144,8 +146,9 @@
 
    get-token returns a CompletableFuture of {:token :expires-on}, with optional
    :refresh-on (Instant values). Scopes, claims and tenant-id are forwarded
-   unchanged. The caller configures and owns the Java credential; the adapter
-   adds no cache, retries, timeout, CAE opt-in or resource ownership.
+   unchanged; a request with nonblank claims also enables CAE on the Java
+   TokenRequestContext. The caller configures and owns the Java credential;
+   the adapter adds no cache, retries, timeout or resource ownership.
 
    Cancelling the returned future or an optional [:cloazure/ctx :cancel] token
    cancels its Reactor subscription (best effort for the Java implementation).

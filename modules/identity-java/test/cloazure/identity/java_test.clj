@@ -61,13 +61,29 @@
     (doseq [^TokenRequestContext context @contexts]
       (is (= ["scope-b" "scope-a"] (vec (.getScopes context))))
       (is (= (:claims req) (.getClaims context)))
-      (is (= "test-tenant" (.getTenantId context)))
-      (is (false? (.isCaeEnabled context))))
+      (is (= "test-tenant" (.getTenantId context))))
     (let [cred (stub (fn [^TokenRequestContext context]
                        (is (nil? (.getClaims context)))
                        (is (nil? (.getTenantId context)))
+                       (is (false? (.isCaeEnabled context)))
                        (Mono/just (AccessToken. "stub-token" expires))))]
       (is (not (contains? (await-result (credential/get-token cred request)) :refresh-on))))))
+
+(deftest claims-requests-enable-cae
+  (let [contexts (atom [])
+        expires (.plusHours (OffsetDateTime/now) 1)
+        cred (stub (fn [^TokenRequestContext context]
+                     (swap! contexts conj context)
+                     (Mono/just (AccessToken. "stub-token" expires))))
+        claims "{\"access_token\":{\"nbf\":{\"essential\":true,\"value\":\"1\"}}}"]
+    (await-result (credential/get-token cred (assoc request :claims claims)))
+    (await-result (credential/get-token cred (assoc request :claims "")))
+    (await-result (credential/get-token cred request))
+    (let [[with-claims blank without] @contexts]
+      (is (= claims (.getClaims ^TokenRequestContext with-claims)))
+      (is (true? (.isCaeEnabled ^TokenRequestContext with-claims)))
+      (is (false? (.isCaeEnabled ^TokenRequestContext blank)))
+      (is (false? (.isCaeEnabled ^TokenRequestContext without))))))
 
 (deftest validates-before-calling-java
   (is (= anomaly/incorrect

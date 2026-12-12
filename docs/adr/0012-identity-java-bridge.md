@@ -1,6 +1,6 @@
 # ADR 0012: Java credential bridge
 
-- Status: proposed
+- Status: accepted (reviewed by the user on 2026-12-11; see "Review outcome")
 - Date: 2026-12-11
 - Work item: [W2.6](https://github.com/jeremymeng/cloazure/issues/25)
 - Contracts: [ADR 0002](0002-core-contracts.md),
@@ -27,7 +27,7 @@ every optional feature or that each language needs an equivalent JVM bridge.
 | Cache ownership | Caller manages token lifetime [N1] | Direct callers must manage refresh/caching [J1] | Contract returns token metadata; policy cache compared in ADR 0009 [P1] | Direct callers must manage refresh/caching [S1] | Contract returns refresh metadata; policy cache compared in ADR 0009 [G1] | Contract returns expiry; policy cache compared in ADR 0009 [R1] |
 | Failure distinction / diagnostics | Unavailable extends failed authentication; can retain aggregate causes [N4] | `CredentialUnavailableException` extends `ClientAuthenticationException` [J4] | Unavailable extends authentication error [P3] | Unavailable and authentication errors are distinct; may retain causes/body [S2] | Unavailable marker vs failed authentication; error can print response body [G2] | Trait uses core `Result`; secret token has redacted debug output [R1] |
 
-## Proposed decisions
+## Decisions
 
 1. **Thin asynchronous adapter and ownership.**
    `cloazure.identity.java/java-credential` accepts any Java `TokenCredential`
@@ -49,10 +49,18 @@ every optional feature or that each language needs an equivalent JVM bridge.
    precision and omitting absent refresh. Follow .NET/Java/Python-info/JS/Go
    refresh metadata rather than synthesizing a refresh time like an identity
    implementation might; Rust has no refresh field [N3], [J3], [P1], [S1], [G1], [R1].
-   The core protocol has no CAE opt-in or PoP fields. Leave Java's CAE default
-   off, but forward supplied claims, as separate fields in the other five
-   SDKs that expose them. Adding opt-in options is a future contract decision,
-   not an implicit behavior change in this bridge.
+   The core protocol has no CAE opt-in or PoP fields, but a request carrying
+   claims is a claims (CAE) challenge: the cloazure bearer policy passes the
+   challenge's claims on (ADR 0009). When `:claims` is a nonblank string, the
+   bridge forwards it and also calls `setCaeEnabled(true)` on the Java
+   `TokenRequestContext` [J2]. Java's own `BearerTokenAuthenticationPolicy`
+   builds its challenge context with `setClaims(...)` and `setCaeEnabled(true)`
+   [J5]; .NET, JS and Go policies likewise request CAE when they handle claims
+   challenges [N5], [S3], [G3]. Python forwards challenge claims but enables CAE
+   only with the policy's `enable_cae` opt-in [P4]. Without claims, the bridge
+   keeps Java's default (CAE off). Java, .NET, JS and Go policies also enable CAE
+   on initial requests [J5], [N5], [S3], [G3]. Cloazure needs a core-level
+   opt-in for that, which is deferred to a future contract decision.
 3. **Validation and Bearer-only results.**
    Require a nonempty vector of nonblank string scopes, optional string
    claims and nonblank tenant, without imposing the CLI's shell-specific
@@ -108,7 +116,8 @@ every optional feature or that each language needs an equivalent JVM bridge.
 
 ## Verification
 
-Stub Java credentials cover field forwarding, fresh contexts, exact timestamp
+Stub Java credentials cover field forwarding, CAE on claims requests only,
+fresh contexts, exact timestamp
 conversion, absent refresh, uncached calls, pending completion, invalid inputs
 and tokens, synchronous/asynchronous failures, secret-free exception graphs,
 future/context cancellation and callback cleanup. Tests use synthetic values.
@@ -119,20 +128,33 @@ pipeline and bearer-token policy, expecting 200. Tenant configuration is
 environment-only. No resource group, token printing or account identifiers
 are required in source control.
 
-## Consequences and review
+## Consequences
 
 The Java escape hatch is usable without changing core or pure Clojure identity.
 The existing heavy dependency remains confined to identity-java. JDK 17 stays
 the minimum (CI 17/21); implementation and live checks run locally on JDK 21.
 
-Review requested especially for Bearer-only/expired-result rejection, leaving
-CAE disabled, the best-effort cancellation boundary, no added acquisition
-timeout and static diagnostics instead of retaining Java causes.
+## Review outcome (2026-12-11)
+
+The user reviewed the proposed decisions and marked this ADR accepted:
+
+- Accepted as written: Bearer-only and expired-result rejection (decision 3),
+  no bridge cache, retry or acquisition timeout (decision 4), best-effort
+  cancellation (decision 5) and static, secret-free diagnostics (decision 6).
+  Decision 1 was unchanged.
+- Changed CAE (decision 2), which was proposed to stay disabled. A request
+  with claims is a CAE claims challenge, so the bridge enables CAE and forwards
+  the claims, matching Java's bearer policy [J5]. Requests without claims keep
+  Java's default.
+- Deferred a general core CAE opt-in (for initial requests) to a later
+  contract decision.
 
 [N1]: https://github.com/Azure/azure-sdk-for-net/blob/e4526217a579687eec756dd651844792da7e1b2d/sdk/core/Azure.Core/src/TokenCredential.cs
 [N2]: https://github.com/Azure/azure-sdk-for-net/blob/e4526217a579687eec756dd651844792da7e1b2d/sdk/core/Azure.Core/src/TokenRequestContext.cs
 [N3]: https://github.com/Azure/azure-sdk-for-net/blob/e4526217a579687eec756dd651844792da7e1b2d/sdk/core/Azure.Core/src/AccessToken.cs
 [N4]: https://github.com/Azure/azure-sdk-for-net/blob/e4526217a579687eec756dd651844792da7e1b2d/sdk/core/Azure.Core/src/Identity/CredentialUnavailableException.cs
+[N5]: https://github.com/Azure/azure-sdk-for-net/blob/e4526217a579687eec756dd651844792da7e1b2d/sdk/core/Azure.Core/src/Pipeline/BearerTokenAuthenticationPolicy.cs#L108-L121
+[J5]: https://github.com/Azure/azure-sdk-for-java/blob/706d0c8d43a513f1a19d07f3dd40b580afbd2d65/sdk/core/azure-core/src/main/java/com/azure/core/http/policy/BearerTokenAuthenticationPolicy.java#L77-L116
 [J1]: https://github.com/Azure/azure-sdk-for-java/blob/e083a77beb0b421e9c2f32d2ab08aa2eea1c2e2c/sdk/core/azure-core/src/main/java/com/azure/core/credential/TokenCredential.java
 [J2]: https://github.com/Azure/azure-sdk-for-java/blob/e083a77beb0b421e9c2f32d2ab08aa2eea1c2e2c/sdk/core/azure-core/src/main/java/com/azure/core/credential/TokenRequestContext.java
 [J3]: https://github.com/Azure/azure-sdk-for-java/blob/e083a77beb0b421e9c2f32d2ab08aa2eea1c2e2c/sdk/core/azure-core/src/main/java/com/azure/core/credential/AccessToken.java
@@ -141,8 +163,11 @@ timeout and static diagnostics instead of retaining Java causes.
 [P1]: https://github.com/Azure/azure-sdk-for-python/blob/e5345c9da5382ac718401360bd48bda350e3e3c3/sdk/core/azure-core/azure/core/credentials.py
 [P2]: https://github.com/Azure/azure-sdk-for-python/blob/e5345c9da5382ac718401360bd48bda350e3e3c3/sdk/core/azure-core/azure/core/credentials_async.py
 [P3]: https://github.com/Azure/azure-sdk-for-python/blob/e5345c9da5382ac718401360bd48bda350e3e3c3/sdk/identity/azure-identity/azure/identity/_exceptions.py
+[P4]: https://github.com/Azure/azure-sdk-for-python/blob/e5345c9da5382ac718401360bd48bda350e3e3c3/sdk/core/azure-core/azure/core/pipeline/policies/_authentication.py#L96-L123
 [S1]: https://github.com/Azure/azure-sdk-for-js/blob/c84a3ae3481ad501bf3c1c13a5898b7ce71e907c/sdk/core/core-auth/src/tokenCredential.ts
 [S2]: https://github.com/Azure/azure-sdk-for-js/blob/c84a3ae3481ad501bf3c1c13a5898b7ce71e907c/sdk/identity/identity/src/errors.ts
+[S3]: https://github.com/Azure/azure-sdk-for-js/blob/c84a3ae3481ad501bf3c1c13a5898b7ce71e907c/sdk/core/core-rest-pipeline/src/policies/bearerTokenAuthenticationPolicy.ts#L126-L172
 [G1]: https://github.com/Azure/azure-sdk-for-go/blob/ebcf913f7a0f90c1a3d0e1520c2752041c6c2695/sdk/azcore/internal/exported/exported.go
 [G2]: https://github.com/Azure/azure-sdk-for-go/blob/ebcf913f7a0f90c1a3d0e1520c2752041c6c2695/sdk/azidentity/errors.go
+[G3]: https://github.com/Azure/azure-sdk-for-go/blob/ebcf913f7a0f90c1a3d0e1520c2752041c6c2695/sdk/azcore/runtime/policy_bearer_token.go#L76-L96
 [R1]: https://github.com/Azure/azure-sdk-for-rust/blob/5163901a0845f5a8202ff42c76e686d9d5d2e721/sdk/core/azure_core/src/credentials.rs
