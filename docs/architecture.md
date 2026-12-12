@@ -364,10 +364,10 @@ Invocation map: `{:op kw, :request map, :opts map}`. `:opts` is the only place f
 (az/defservice kv-ops kv)          ; macro, at load time: interns kv-ops/get-secret etc. with docstrings + :malli/schema
 (kv-ops/get-secret {:secret-name "foo"})
 ```
-Generated vars are thin wrappers around `invoke`, so there are no semantic differences. Names are kebab-cased from operation ids. The macro can run at AOT time to produce static namespaces for IDE completion, which is a later option.
+Generated vars are thin wrappers around `invoke`, so there are no semantic differences: `(f request)` and `(f request opts)`. Names are kebab-cased from operation ids. Docstrings come from `:docs`, and `:malli/schema` is attached when `cloazure.malli/operation-schemas` resolves ([ADR 0026](adr/0026-defservice-and-sub-client.md)). The macro can run at AOT time to produce static namespaces for IDE completion, which is a later option.
 
 ### Client hierarchy
-TypeSpec services may have sub-clients (operation groups). Each operation records its `client` (descriptor spec §3). `(az/sub-client kv :secret-client)` narrows `ops` to that client's own operations. For ARM, client params such as the subscription id can be bound once with `(az/with-defaults client {:subscription-id ...})`.
+TypeSpec services may have sub-clients (operation groups). Each operation records its `client` (descriptor spec §3). `(az/sub-client kv :secret-client)` narrows `ops` to that client's own operations and its sub-clients', sharing the parent's pipeline and client params (ADR 0026). For ARM, client params such as the subscription id can be bound once with `(az/with-defaults client {:subscription-id ...})`.
 
 ### Customization layers
 Shared API-surface fixes (names, access, client layout) are TCGC decorators in the service's cloazure-descriptors overlay (6.1, [ADR 0014](adr/0014-client-customization-overlays.md)). Per-application overrides such as aliases, hidden operations and default parameters are Clojure data applied at runtime, alongside `with-defaults` (W5.4) and `defservice` (W6.1); they never rewrite descriptors. Post-emit patching of descriptor JSON is rejected: it isn't validated against the spec and breaks silently when the spec changes.
