@@ -225,6 +225,31 @@
               :regex "(?s)\\A(?!https://sanitized-vault\\.vault\\.azure\\.net(?::443)?/secrets/pilot-[a-z0-9-]+(?:/[a-f0-9]{32})?\\z).*\\z"
               :value "Sanitized"}))
 
+(defn- allow-only
+  "Replaces a JSON value with Sanitized unless the whole value matches pattern."
+  [json-path pattern]
+  (sanitizer "BodyKeySanitizer"
+             {:jsonPath json-path :regex (str "(?s)\\A(?!" pattern "\\z).*\\z") :value "Sanitized"}))
+
+(def ^:private app-configuration-sanitizers
+  [(sanitizer "GeneralRegexSanitizer"
+              {:regex "(?i)[a-z0-9-]+(?=\\.azconfig\\.io)" :value "sanitized-store"})
+   (sanitizer "HeaderRegexSanitizer"
+              {:key "Operation-Location"
+               :regex "(?s)\\A(?!https://sanitized-store\\.azconfig\\.io/operations\\?snapshot=pilot-[a-z0-9-]+&api-version=[a-z0-9-]+\\z).*\\z"
+               :value "Sanitized"})
+   (allow-only "$.key" "pilot/[a-z0-9/-]+")
+   (allow-only "$..name" "pilot[a-z0-9/-]*")
+   (allow-only "$..etag" "[A-Za-z0-9_-]{1,64}")])
+
+(def ^:private sanitizer-profiles
+  "Explicit per-service replacements of central proxy sanitizers (ADR 0020
+   amendments). Each removes only the listed IDs, after installing narrower
+   sanitizers that keep synthetic test values on sanitized hosts."
+  {:key-vault-secrets {:remove ["AZSDK3430"] :sanitizers [key-vault-id-sanitizer]}
+   :app-configuration {:remove ["AZSDK2030" "AZSDK3447" "AZSDK3490" "AZSDK3493"]
+                       :sanitizers app-configuration-sanitizers}})
+
 (defn stop-recording!
   "Stops a record/playback session. :save? false discards a failed recording.
    Live mode is a no-op. No variables are persisted (they can contain secrets)."
@@ -241,20 +266,23 @@
   "Starts a session, then installs mandatory defaults and additional sanitizers
    scoped to its recording ID before returning. Options: :mode (env by default),
    :recording-file, :secrets [literal ...], :sanitizers [proxy descriptors ...].
-   The optional :sanitizer-profile :key-vault-secrets replaces only AZSDK3430
-   with an ID sanitizer that permits host-redacted synthetic pilot secret IDs.
+   The optional :sanitizer-profile replaces only the central sanitizers an
+   approved ADR 0020 amendment lists: :key-vault-secrets permits host-redacted
+   synthetic pilot secret IDs; :app-configuration permits synthetic pilot keys,
+   names, opaque etags and snapshot Operation-Location monitors on the
+   sanitized store host.
    Live mode needs no proxy or recording file and makes no admin calls."
   [proxy {:keys [mode recording-file secrets sanitizers sanitizer-profile]
           :or {secrets [] sanitizers []}}]
-  (when-not (or (nil? sanitizer-profile) (= :key-vault-secrets sanitizer-profile))
+  (when-not (or (nil? sanitizer-profile) (contains? sanitizer-profiles sanitizer-profile))
     (throw (failure anomaly/incorrect "Unknown test-proxy sanitizer profile")))
   (let [mode (if (nil? mode) (test-mode) (test-mode mode))]
     (if (= :live mode)
       {:mode mode}
       (let [file (recording-path recording-file)
-            key-vault? (= :key-vault-secrets sanitizer-profile)
-            sanitizers (cond-> (vec (concat default-sanitizers (secret-sanitizers secrets) sanitizers))
-                         key-vault? (conj key-vault-id-sanitizer))
+            profile (get sanitizer-profiles sanitizer-profile)
+            sanitizers (vec (concat default-sanitizers (secret-sanitizers secrets) sanitizers
+                                    (:sanitizers profile)))
             response (admin! proxy (str "/" (name mode) "/start") {} {"x-recording-file" file})
             id (.orElse (.firstValue (.headers ^HttpResponse response) "x-recording-id") nil)
             session {:mode mode :proxy proxy :recording-id id}]
@@ -262,11 +290,11 @@
           (throw (failure anomaly/fault "Test-proxy did not return a recording ID")))
         (try
           (admin! proxy "/Admin/AddSanitizers" {"x-recording-id" id} sanitizers)
-          (when key-vault?
+          (when-let [removed (:remove profile)]
             (let [response (admin! proxy "/Admin/RemoveSanitizers" {"x-recording-id" id}
-                                   {:Sanitizers ["AZSDK3430"]})]
-              (when-not (= ["AZSDK3430"] (get (json/decode (.body ^HttpResponse response)) "Removed"))
-                (throw (failure anomaly/fault "Test-proxy did not confirm replacement of AZSDK3430")))))
+                                   {:Sanitizers removed})]
+              (when-not (= (set removed) (set (get (json/decode (.body ^HttpResponse response)) "Removed")))
+                (throw (failure anomaly/fault "Test-proxy did not confirm replacement of the profile's central sanitizers")))))
           session
           (catch Exception error
             (try (stop-recording! session {:save? false})

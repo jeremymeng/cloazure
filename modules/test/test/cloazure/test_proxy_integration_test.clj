@@ -23,6 +23,9 @@
         response (.join ^CompletableFuture (send request))]
     (update response :body json/decode)))
 
+(defn- operation-location [entry]
+  (some (fn [[k v]] (when (= "operation-location" (str/lower-case k)) v)) (get entry "ResponseHeaders")))
+
 (deftest ^:integration record-sanitize-and-replay-with-upstream-offline
   (let [directory (.toFile (Files/createTempDirectory "cloazure-proxy-" (make-array FileAttribute 0)))
         server (HttpServer/create (InetSocketAddress. "127.0.0.1" 0) 0)
@@ -52,7 +55,12 @@
                               body (json/decode (.getRequestBody exchange))
                               response (json/encode {"value" response-secret
                                                      "id" "https://private-test-vault.vault.azure.net/secrets/pilot-sample"
-                                                     "nested" {"id" "unrelated-sensitive-id"}
+                                                     "key" "pilot/sample"
+                                                     "name" "pilot-sample"
+                                                     "etag" "opaque_etag-1"
+                                                     "nested" {"id" "unrelated-sensitive-id"
+                                                               "name" "unrelated-sensitive-name"
+                                                               "etag" "not an etag"}
                                                      "uri" (str "https://" vault ".vault.azure.net/" subscription)
                                                      "vaultName" "bare-vault-name-private"
                                                      "access_token" "response-token-private"
@@ -64,6 +72,10 @@
                           (.add (.getResponseHeaders exchange) "set-cookie" "b=second-cookie-private")
                           (.set (.getResponseHeaders exchange) "location"
                                 (str "https://" vault ".vault.azure.net/subscriptions/" subscription))
+                          (.set (.getResponseHeaders exchange) "operation-location"
+                                (if (str/includes? (str (.getRequestURI exchange)) "app-config")
+                                  "https://private-store.azconfig.io/operations?snapshot=pilot-sample&api-version=2026-04-01"
+                                  "https://private-store.azconfig.io/operations?snapshot=private-name"))
                           (.sendResponseHeaders exchange 200 (alength response))
                           (with-open [out (.getResponseBody exchange)] (.write out response))))))
     (.start server)
@@ -83,6 +95,17 @@
              (is (= "Sanitized" (get-in body ["nested" "id"])))
              (is (= "Sanitized" (get body "value"))))
            (sut/call-with-recording
+            proxy (assoc opts :mode :record :recording-file "app-config.json"
+                         :sanitizer-profile :app-configuration)
+            #(send! % (update request :url str/replace "/secrets/demo" "/app-config/demo")))
+           (let [entry (get-in (json/decode (slurp (io/file directory "app-config.json"))) ["Entries" 0])
+                 body (get entry "ResponseBody")]
+             (is (= ["pilot/sample" "pilot-sample" "opaque_etag-1"] (mapv #(get body %) ["key" "name" "etag"])))
+             (is (= {"id" "Sanitized" "name" "Sanitized" "etag" "Sanitized"} (get body "nested")))
+             (is (= "Sanitized" (get body "value")))
+             (is (= "https://sanitized-store.azconfig.io/operations?snapshot=pilot-sample&api-version=2026-04-01"
+                    (operation-location entry))))
+           (sut/call-with-recording
             proxy (assoc opts :mode :record)
             (fn [session]
               (let [response (send! session request)]
@@ -94,10 +117,14 @@
            (is (= "Bearer authorization-token-private" (:authorization (first @requests))))
            (is (str/includes? (:uri (first @requests)) "token=query-token-private"))
            (.stop server 0)
-           (let [recording (slurp (io/file directory "roundtrip.json"))]
+           (let [recording (slurp (io/file directory "roundtrip.json"))
+                 entry (get-in (json/decode recording) ["Entries" 0])]
              (is (= 1 (count (get (json/decode recording) "Entries"))))
-             (is (= "Sanitized" (get-in (json/decode recording) ["Entries" 0 "ResponseBody" "id"]))
-                 "Ordinary sessions still apply the central ID sanitizer")
+             (is (= ["Sanitized" "Sanitized" "Sanitized"]
+                    (mapv #(get-in entry ["ResponseBody" %]) ["id" "key" "name"]))
+                 "Ordinary sessions still apply the central ID, key and name sanitizers")
+             (is (= "https://example.com" (operation-location entry))
+                 "Ordinary sessions still apply the central Operation-Location sanitizer")
              (doseq [sensitive [subscription vault opaque
                                 (URLEncoder/encode opaque "UTF-8")
                                 request-secret response-secret
@@ -125,7 +152,7 @@
                 (is (= (str "https://sanitized-vault.vault.azure.net/"
                             "00000000-0000-0000-0000-000000000000")
                        (get-in response [:body "uri"]))))))
-           (is (= 2 (count @requests)) "Playback must not contact the stopped upstream")
+           (is (= 3 (count @requests)) "Playback must not contact the stopped upstream")
            (let [failed-opts {:mode :record :recording-file "discarded.json"}]
              (is (thrown-with-msg?
                   Exception #"test failure"

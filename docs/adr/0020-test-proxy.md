@@ -142,3 +142,39 @@ sanitizer removal option.
 
 [kv-js]: https://github.com/Azure/azure-sdk-for-js/blob/52eb93e0e8bebf8b90e12c5ce6d59aa925291e6f/sdk/keyvault/keyvault-secrets/test/public/utils/testAuthentication.ts#L25-L60
 [kv-py]: https://github.com/Azure/azure-sdk-for-python/blob/e5345c9da5382ac718401360bd48bda350e3e3c3/sdk/keyvault/azure-keyvault-secrets/tests/conftest.py#L45-L63
+
+## Amendment (proposed 2026-12-12, pending review): App Configuration
+
+Proposed for W5.3 ([#39](https://github.com/jeremymeng/cloazure/issues/39));
+see [ADR 0029](0029-appconfig-pilot.md) for the evidence. **Not yet approved.**
+Four central rules break App Configuration playback: `AZSDK2030` replaces the
+snapshot `Operation-Location` with `https://example.com`, so the LRO engine
+polls a URL that was never recorded; `AZSDK3490` (`$..etag`) turns the etag
+sent in `If-Match` into `Sanitized`, so the first conditional write no longer
+matches; `AZSDK3447` (`$.key`) and `AZSDK3493` (`$..name`) erase the
+key-value, key, label and snapshot names the scenario asserts. The .NET test
+framework and the JS, Python, Java and Go App Configuration tests all remove
+some or all of these ([.NET][ac-net], [JS][ac-js], [Python][ac-py],
+[Java][ac-java], [Go][ac-go]).
+
+The explicit `:sanitizer-profile :app-configuration` first redacts
+`*.azconfig.io` hosts to `sanitized-store`, then installs narrower
+replacements after the mandatory defaults:
+
+- `Operation-Location` is kept only as
+  `https://sanitized-store.azconfig.io/operations?snapshot=pilot-…&api-version=…`;
+  anything else becomes `Sanitized`;
+- `$.key` is kept only for `pilot/…` keys, `$..name` only for `pilot…` names,
+  and `$..etag` only for 1–64 character `[A-Za-z0-9_-]` tokens.
+
+Setup then removes only those four IDs for that recording ID and requires the
+proxy to confirm all of them; otherwise the session is discarded before it
+receives traffic. Record and playback use the same profile. JSON `value`, IDs,
+GUIDs, credentials and all other defaults are unchanged, and ordinary sessions
+still apply every central rule.
+
+[ac-net]: https://github.com/Azure/azure-sdk-for-net/blob/e4526217a579687eec756dd651844792da7e1b2d/sdk/core/Azure.Core.TestFramework/src/RecordedTestBase.cs#L123-L148
+[ac-js]: https://github.com/Azure/azure-sdk-for-js/blob/52eb93e0e8bebf8b90e12c5ce6d59aa925291e6f/sdk/appconfiguration/app-configuration/test/public/utils/testHelpers.ts#L35-L40
+[ac-py]: https://github.com/Azure/azure-sdk-for-python/blob/e5345c9da5382ac718401360bd48bda350e3e3c3/sdk/appconfiguration/azure-appconfiguration/tests/conftest.py#L98-L105
+[ac-java]: https://github.com/Azure/azure-sdk-for-java/blob/706d0c8d43a513f1a19d07f3dd40b580afbd2d65/sdk/appconfiguration/azure-data-appconfiguration/src/test/java/com/azure/data/appconfiguration/ConfigurationClientTestBase.java#L53-L54
+[ac-go]: https://github.com/Azure/azure-sdk-for-go/blob/ebcf913f7a0f90c1a3d0e1520c2752041c6c2695/sdk/data/azappconfig/utils_test.go#L53-L65

@@ -115,10 +115,18 @@ compressed/encoded payloads, and arbitrary repeated custom headers require
 service-specific sanitizers or must not be recorded. Never use real secrets as
 test data. Inspect generated recordings before committing. Do not remove
 defaults to make a test pass; add a narrowly scoped service sanitizer instead.
-The approved `:sanitizer-profile :key-vault-secrets` is the only exception:
-it replaces the central `AZSDK3430` rule for that session with one that
-preserves host-redacted `pilot-` secret IDs and versions. All other IDs are
-redacted. Use the same profile for recording and playback.
+Explicit `:sanitizer-profile` values are the only exceptions, each defined by
+an ADR 0020 amendment. Use the same profile for recording and playback.
+
+- `:key-vault-secrets` replaces the central `AZSDK3430` rule for that session
+  with one that preserves host-redacted `pilot-` secret IDs and versions. All
+  other IDs are redacted.
+- `:app-configuration` (proposed for W5.3, pending review) redacts
+  `*.azconfig.io` hosts to `sanitized-store`, then replaces `AZSDK2030`,
+  `AZSDK3447`, `AZSDK3490` and `AZSDK3493` with rules that keep only
+  synthetic `pilot` keys and names, opaque etags and the store's snapshot
+  `Operation-Location` monitor. Everything else is still redacted.
+
 Sanitizers run inside the proxy before persistence and during playback
 matching; recordings are never hand-edited or post-processed.
 
