@@ -1,8 +1,294 @@
 (ns cloazure.malli
-  "cloazure-malli: Malli schemas and validation derived from service
-  descriptors (docs/architecture.md §8).
+  "cloazure-malli: Malli schemas derived from service descriptors, and the
+  :validate hook of cloazure.client (architecture section 8, ADR 0025).
 
-  Placeholder namespace from the Phase 0 scaffold (W0.1); later work items
-  in docs/plan.md add the implementation.")
+  Schemas describe the Clojure values of descriptor spec section 8 as the
+  codec (cloazure.descriptor.codec) reads and writes them:
+
+    (def d (cloazure.descriptor.load/from-resource \"...\"))
+    (request-schema d :get-secret)       ; [:map {:closed true} [:secret-name :string] ...]
+    (result-schema d :get-secret)        ; [:schema {:registry {...}} :keyvault.secrets/SecretBundle]
+    (operation-schemas d :get-secret)    ; {:request <Schema> :result <Schema>}
+    (validate! d :get-secret :request {:secret-name \"s\"} {:keys :kebab})
+
+  Every function returns malli.core Schema instances built with `registry`,
+  so they validate, explain and generate (malli.generator, which needs
+  org.clojure/test.check) without further options. Their m/form is plain
+  data: descriptor types live in a local :registry keyed by
+  :<service-id>/<TypeName>, and descriptor scalars are the :cloazure/* value
+  schemas in `schemas`. Re-parse a form with {:registry registry}.
+
+  Options: {:keys :kebab|:wire} picks the map key style, as for the codec.
+  Request schemas follow what the codec encodes (read-only and required
+  constant properties are optional); result schemas follow what it decodes
+  from a conforming service (required properties are required). nil is
+  only valid where the descriptor type is nullable or unknown."
+  (:require [cloazure.core.anomaly :as anomaly]
+            [cloazure.malli.impl.forms :as forms]
+            [clojure.string :as str]
+            [malli.core :as m]
+            [malli.error :as me]
+            [malli.registry :as mr])
+  (:import (java.io InputStream)
+           (java.math BigDecimal)
+           (java.time Duration Instant LocalDate LocalTime)
+           (java.util Collections Map WeakHashMap)))
 
 (set! *warn-on-reflection* true)
+
+;; Value schemas -----------------------------------------------------------------
+
+(defn- finite-number?
+  [x]
+  (cond
+    (integer? x) true
+    (or (instance? Double x) (instance? Float x)) (Double/isFinite (double x))
+    (or (decimal? x) (ratio? x)) true
+    :else false))
+
+(defn- decimal-value?
+  [x]
+  (and (finite-number? x) (not (ratio? x))))
+
+(defn- binary-body?
+  [x]
+  (or (bytes? x) (string? x) (instance? InputStream x) (fn? x)))
+
+(defn- json-value?
+  "JSON data as the codec decodes it (descriptor spec section 8, unknown):
+   nil, strings, booleans, finite numbers, sequential collections and maps
+   with string keys."
+  [x]
+  (cond
+    (or (nil? x) (string? x) (boolean? x)) true
+    (number? x) (and (finite-number? x) (not (ratio? x)))
+    (map? x) (every? (fn [[k v]] (and (string? k) (json-value? v))) x)
+    (sequential? x) (every? json-value? x)
+    :else false))
+
+(defn- int-range
+  [lo hi]
+  [:and {:gen/schema [:int {:min lo :max hi}]} 'integer? [:>= lo] [:<= hi]])
+
+(def ^:private finite-double
+  [:double {:gen/NaN? false :gen/infinite? false}])
+
+(def ^:private json-generator
+  [:schema {:registry {::json [:or :nil :string :boolean :int finite-double
+                               [:vector {:max 3} [:ref ::json]]
+                               [:map-of {:max 3} :string [:ref ::json]]]}}
+   ::json])
+
+(def ^:private byte-generator
+  [:vector {:max 16} [:int {:min -128 :max 127}]])
+
+(defn- ->bytes
+  [xs]
+  (byte-array (map byte xs)))
+
+(def schemas
+  "The :cloazure/* value schemas, keyed by name. Descriptor kinds map to
+   them as follows; their generators produce values that round-trip through
+   every encoding of the kind:
+
+     int32 int64 safeint  :cloazure/int32 ...  integer? in the kind's range
+     uint64               :cloazure/uint64     integer? in 0..2^64-1 (Long or BigInt)
+     integer              :cloazure/integer    integer? (Long or BigInt)
+     float32 float64      :cloazure/float32 .. a finite number (decoded: Double)
+     decimal              :cloazure/decimal    BigDecimal, an integer or a finite double
+     bytes base64(url)    :cloazure/bytes      byte array
+     bytes binary         :cloazure/binary     byte array, String, InputStream or
+                                               (fn [] InputStream) (decoded: InputStream)
+     datetime             :cloazure/instant    java.time.Instant
+     date / time          :cloazure/local-date / :cloazure/local-time
+     duration             :cloazure/duration   java.time.Duration
+     unknown              :cloazure/json       JSON data with string keys
+
+   :cloazure/additional-key is a model's additional-property key (a string)
+   and :cloazure/additional-properties the entries of a model without an
+   additional-properties type."
+  {:cloazure/int32 (int-range Integer/MIN_VALUE Integer/MAX_VALUE)
+   :cloazure/int64 (int-range Long/MIN_VALUE Long/MAX_VALUE)
+   :cloazure/safeint (int-range -9007199254740991 9007199254740991)
+   :cloazure/uint64 [:and {:gen/schema [:or [:int {:min 0}]
+                                        [:enum 9223372036854775808N 12345678901234567890N
+                                         18446744073709551615N]]}
+                     'integer? [:>= 0] [:<= 18446744073709551615N]]
+   :cloazure/integer [:and {:gen/schema [:or :int
+                                         [:enum -9223372036854775809N 9223372036854775808N
+                                          -100000000000000000000000000000N
+                                          100000000000000000000000000000N]]}
+                      'integer?]
+   :cloazure/float32 [:fn {:error/message "should be a finite number" :gen/schema finite-double}
+                      finite-number?]
+   :cloazure/float64 [:fn {:error/message "should be a finite number" :gen/schema finite-double}
+                      finite-number?]
+   :cloazure/decimal [:fn {:error/message "should be a BigDecimal, an integer or a finite double"
+                           :gen/schema [:tuple [:int {:min -100000000 :max 100000000}]
+                                        [:int {:min 0 :max 6}]]
+                           :gen/fmap (fn [[unscaled scale]] (BigDecimal/valueOf (long unscaled) (int scale)))}
+                      decimal-value?]
+   :cloazure/bytes [:fn {:error/message "should be a byte array" :gen/schema byte-generator :gen/fmap ->bytes}
+                    bytes?]
+   :cloazure/binary [:fn {:error/message "should be a byte array, String, InputStream or stream function"
+                          :gen/schema byte-generator :gen/fmap ->bytes}
+                     binary-body?]
+   :cloazure/instant [:fn {:error/message "should be a java.time.Instant"
+                           :gen/schema [:int {:min -2208988800 :max 4102444800}]
+                           :gen/fmap (fn [s] (Instant/ofEpochSecond (long s)))}
+                      (fn [x] (instance? Instant x))]
+   :cloazure/local-date [:fn {:error/message "should be a java.time.LocalDate"
+                              :gen/schema [:int {:min -25567 :max 47482}]
+                              :gen/fmap (fn [d] (LocalDate/ofEpochDay (long d)))}
+                         (fn [x] (instance? LocalDate x))]
+   :cloazure/local-time [:fn {:error/message "should be a java.time.LocalTime"
+                              :gen/schema [:int {:min 0 :max 86399999999999}]
+                              :gen/fmap (fn [n] (LocalTime/ofNanoOfDay (long n)))}
+                         (fn [x] (instance? LocalTime x))]
+   :cloazure/duration [:fn {:error/message "should be a java.time.Duration"
+                            :gen/schema [:int {:min -1000000000 :max 1000000000}]
+                            :gen/fmap (fn [s] (Duration/ofSeconds (long s)))}
+                       (fn [x] (instance? Duration x))]
+   :cloazure/json [:fn {:error/message "should be JSON data (string-keyed maps)" :gen/schema json-generator}
+                   json-value?]
+   :cloazure/additional-key [:string {:error/message "should be a declared property (additional properties take string keys)"
+                                      :gen/fmap (fn [s] (str "extra-" s))}]
+   :cloazure/additional-properties [:map-of :cloazure/additional-key :cloazure/json]})
+
+(def registry
+  "Malli's default schemas plus `schemas`. Pass {:registry registry} to
+   malli.core functions to parse forms from this namespace."
+  (mr/composite-registry (m/default-schemas) schemas))
+
+(def ^:private options {:registry registry})
+
+;; Schemas -------------------------------------------------------------------------
+
+(defn- key-style
+  [opts]
+  (get opts :keys :kebab))
+
+(defn- op-name
+  [op]
+  (if (string? op) (keyword op) op))
+
+(def ^:private ^Map cache
+  "descriptor -> atom of {cache-key (delay compiled)}. Weak keys, so schemas
+   go away with their descriptor."
+  (Collections/synchronizedMap (WeakHashMap.)))
+
+(defn- cached
+  [descriptor k f]
+  (let [entries (or (.get cache descriptor)
+                    (locking cache
+                      (or (.get cache descriptor)
+                          (let [a (atom {})] (.put cache descriptor a) a))))
+        entries ^clojure.lang.Atom entries
+        d (or (get @entries k)
+              (get (swap! entries #(if (contains? % k) % (assoc % k (delay (f))))) k))]
+    @d))
+
+(defn- schema
+  [descriptor k form-fn]
+  (cached descriptor k #(m/schema (form-fn) options)))
+
+(defn type-schema
+  "The schema for a descriptor TypeRef. opts: {:keys :kebab|:wire,
+   :direction :response (default) or :request}."
+  ([descriptor type-ref]
+   (type-schema descriptor type-ref nil))
+  ([descriptor type-ref opts]
+   (let [direction (get opts :direction :response)]
+     (when-not (#{:request :response} direction)
+       (throw (ex-info ":direction must be :request or :response"
+                       {:cognitect.anomalies/category anomaly/incorrect
+                        :cognitect.anomalies/message ":direction must be :request or :response"})))
+     (schema descriptor [:type type-ref direction (key-style opts)]
+             #(forms/type-schema-form descriptor type-ref direction (key-style opts))))))
+
+(defn request-schema
+  "The schema for an operation's request map: a closed :map of its
+   parameters, keyed as the codec keys them (see
+   cloazure.malli.impl.forms/request-form). opts: {:keys :kebab|:wire}."
+  ([descriptor op]
+   (request-schema descriptor op nil))
+  ([descriptor op opts]
+   (let [op (op-name op)]
+     (schema descriptor [:request op (key-style opts)]
+             #(forms/request-form descriptor op :request (key-style opts))))))
+
+(defn result-schema
+  "The schema for an operation's result: the decoded body of any declared
+   response, :nil when a response has no body. Metadata such as
+   :cloazure/headers is not part of it. opts: {:keys :kebab|:wire}."
+  ([descriptor op]
+   (result-schema descriptor op nil))
+  ([descriptor op opts]
+   (let [op (op-name op)]
+     (schema descriptor [:result op (key-style opts)]
+             #(forms/result-form descriptor op :response (key-style opts))))))
+
+(defn operation-schemas
+  "The schema provider for cloazure.client/doc and defservice:
+   {:request <Schema> :result <Schema>} for an operation, as from
+   `request-schema` and `result-schema`. opts: {:keys :kebab|:wire}."
+  ([descriptor op]
+   (operation-schemas descriptor op nil))
+  ([descriptor op opts]
+   {:request (request-schema descriptor op opts)
+    :result (result-schema descriptor op opts)}))
+
+;; Validation ------------------------------------------------------------------------
+
+(defn- compiled
+  [descriptor op direction opts]
+  (let [op (op-name op)]
+    (cached descriptor [:compiled op direction (key-style opts)]
+            #(let [s (case direction
+                       :request (request-schema descriptor op opts)
+                       :response (result-schema descriptor op opts))]
+               {:validator (m/validator s) :explainer (m/explainer s)}))))
+
+(defn- error-summary
+  "Errors as {:in path :message text}. Values are left out: they may be
+   secrets (as with the codec's errors)."
+  [explanation]
+  (mapv (fn [error] {:in (:in error) :message (me/error-message error)})
+        (:errors (me/with-spell-checking explanation))))
+
+(defn validate!
+  "Validates value against operation op's schema and returns it. direction
+   is :request (the request map) or :response (the decoded result). opts:
+   {:keys :kebab|:wire}. This is the hook cloazure.client's :validate
+   option resolves (ADR 0021 decision 10).
+
+   An invalid request throws ex-info with :cognitect.anomalies/incorrect;
+   an invalid result throws :cognitect.anomalies/fault, since it means the
+   service, the descriptor or the codec disagree. ex-data carries
+   :cloazure.malli/op, :cloazure.malli/direction, :cloazure.malli/service
+   ({:id :api-version}) and :cloazure.malli/errors, a vector of {:in path
+   :message text}, never the offending values."
+  ([descriptor op direction value]
+   (validate! descriptor op direction value nil))
+  ([descriptor op direction value opts]
+   (when-not (#{:request :response} direction)
+     (throw (ex-info "direction must be :request or :response"
+                     {:cognitect.anomalies/category anomaly/incorrect
+                      :cognitect.anomalies/message "direction must be :request or :response"})))
+   (let [{:keys [validator explainer]} (compiled descriptor op direction opts)]
+     (if (validator value)
+       value
+       (let [errors (error-summary (explainer value))
+             op (op-name op)
+             message (str (if (= :request direction) "Request" "Response") " for " op
+                          " does not match its schema: "
+                          (str/join "; " (map (fn [{:keys [in message]}] (str (pr-str in) " " message))
+                                              (take 5 errors)))
+                          (when (< 5 (count errors)) (str "; and " (- (count errors) 5) " more")))]
+         (throw (ex-info message
+                         {:cognitect.anomalies/category (if (= :request direction) anomaly/incorrect anomaly/fault)
+                          :cognitect.anomalies/message message
+                          :cloazure.malli/op op
+                          :cloazure.malli/direction direction
+                          :cloazure.malli/service (select-keys (:service descriptor) [:id :api-version])
+                          :cloazure.malli/errors errors})))))))

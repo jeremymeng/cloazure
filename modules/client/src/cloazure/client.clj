@@ -665,11 +665,21 @@
   (-> (select-keys param [:name :wire :in :required :type :docs :default :client-param :style])
       (update :client-param boolean)))
 
+(defn- malli-schemas
+  "{:request form :result form} from cloazure.malli's schema provider, or nil
+   when cloazure.malli is not on the classpath."
+  [client op]
+  (when-let [provider (try (requiring-resolve 'cloazure.malli/operation-schemas) (catch Exception _ nil))]
+    (let [form (requiring-resolve 'malli.core/form)]
+      (update-vals (provider (:descriptor client) op {:keys (get-in client [:opts :keys] :kebab)}) form))))
+
 (defn doc
   "Describes an operation as data: its docs, HTTP method and path, request
    parameters (excluding constants, including client parameters and the body
    parameter), responses and error type. Parameter :name is the request map
-   key."
+   key. With cloazure.malli on the classpath, :malli holds
+   {:request form :result form}: the Malli forms of the request map and the
+   decoded result, keyed in the client's default :keys style (ADR 0025)."
   [client op]
   (check-descriptor-client! client)
   (let [op (operation! client op)
@@ -678,7 +688,8 @@
         by-name (get-in descriptor [:cloazure/index :operation-params op :by-name])
         body-param (when (= :param (get-in operation [:body :mode])) (get-in operation [:body :param]))
         params (concat (map #(get by-name (:name %)) (:params operation))
-                       (endpoint-params descriptor (:client operation)))]
+                       (endpoint-params descriptor (:client operation)))
+        schemas (malli-schemas client op)]
     (cond-> {:op op
              :client (:client operation)
              :kind (:kind operation)
@@ -689,7 +700,8 @@
              :error (get-in operation [:error :type])}
       (:docs operation) (assoc :docs (:docs operation))
       body-param (update :params conj (assoc (param-doc body-param) :in :body))
-      (:body operation) (assoc :body (dissoc (:body operation) :param)))))
+      (:body operation) (assoc :body (dissoc (:body operation) :param))
+      schemas (assoc :malli schemas))))
 
 (defn- validate!
   [opts direction descriptor op value]
@@ -697,7 +709,7 @@
     (when (or (= :both mode) (= direction mode))
       (if-let [f (try (requiring-resolve 'cloazure.malli/validate!) (catch Exception _ nil))]
         (f descriptor op direction value {:keys (get opts :keys :kebab)})
-        (fail! anomaly/unsupported ":validate needs cloazure.malli/validate! (W3.7) on the classpath" nil)))))
+        (fail! anomaly/unsupported ":validate needs cloazure.malli (io.github.jeremymeng/cloazure-malli) on the classpath" nil)))))
 
 (defn- declared-status?
   [operation status]
