@@ -1,6 +1,6 @@
 # ADR 0018: Credential chains and default-credential
 
-- Status: proposed
+- Status: accepted (reviewed by the user on 2026-12-12)
 - Date: 2026-12-12
 - Sources: [W2.5](https://github.com/jeremymeng/cloazure/issues/24),
   [W2.4](https://github.com/jeremymeng/cloazure/issues/23),
@@ -130,7 +130,10 @@ MI 403 stops; claims reach azd; exhaustion lists all four; the
 subscriptions through the bearer-token policy with `default-credential`,
 falling back to a signed-in Azure CLI; the tenant comes from the environment.
 
-## Review points
+## Review outcome
+
+On 2026-12-12, the user accepted ADR 0018 as written, including all six
+choices below, with no changes to the implementation:
 
 1. Default converts MI `unsupported` (claims/tenant/unverified Arc identity)
    to credential-unavailable.
