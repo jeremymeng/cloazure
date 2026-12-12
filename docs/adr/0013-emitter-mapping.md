@@ -1,0 +1,228 @@
+# ADR 0013: Emitter mapping of clients, operations, parameters and types
+
+- Status: proposed (awaiting the user's review)
+- Date: 2026-12-11
+- Sources: [W3.1](https://github.com/jeremymeng/cloazure/issues/26),
+  [descriptor spec](../descriptor-spec.md) sections 1-5 and 8-9,
+  [ADR 0003](0003-descriptor-v1.md), [ADR 0008](0008-wire-serde.md)
+
+## Context
+
+W3.1 builds `@cloazure/typespec-emitter` on TCGC
+(`@azure-tools/typespec-client-generator-core` 0.74, `@typespec/compiler` 1.18)
+and has it emit descriptor sections 2-5 and 8-9. The descriptor spec fixes the
+output shape. It leaves open how TCGC's client tree, method parameters and type
+graph map onto that shape. Each choice below was compared with the Azure
+TypeSpec emitters and TCGC, pinned to the revisions inspected on 2026-12-11:
+
+- `microsoft/typespec` [`64ff7c6`][ms] (C#, Java and Python emitters)
+- `Azure/typespec-azure` [`8f4fc2f`][ta] (TCGC)
+- `Azure/autorest.typescript` [`6b62dc0`][ts] (JS/TS)
+- `Azure/autorest.go` [`8a04f7b`][go] (Go)
+- `Azure/typespec-rust` [`fdafd98`][ru] (Rust)
+
+Paging, LRO, multi-version output, provenance and goldens are W3.2.
+
+## Decisions
+
+Items marked **(review)** are open for the user's review. Unmarked items
+follow the descriptor spec or an unambiguous majority of the emitters.
+
+1. **Operation names (review).** `operations` is a single flat map for the
+   whole service, but TCGC nests methods in sub-clients (operation groups). No
+   other emitter needs service-wide unique names: Python, Go and C# keep
+   methods per client ([Python][py-groups], [Go][go-method], [C#][cs-client]).
+   Java's code model is the exception. It flattens to `group_operation`
+   ([Java][java-opid]). We follow Java: an operation of the root client is
+   `kebab(method)`, and an operation of a sub-client is
+   `<sub-client name>-kebab(method)` (for example
+   `resource-groups-create-or-update`). The prefix keeps the name stable when
+   another group adds a method with the same name. Qualifying only names that
+   collide would rename existing operations whenever a new one appears. Any
+   remaining collision is an error. `wire` is the TypeSpec operation name.
+2. **Naming algorithm.** The descriptor spec section 1 algorithm is used, with
+   one superset rule: any character other than an ASCII letter or digit also
+   separates words. Without it, names such as `@odata.nextLink` or `$filter`
+   would fail the schema's name pattern. A name with no letters or digits is an
+   error that asks for `@clientName`. The input is the TCGC client name. TCGC
+   reads the language scope from the emitter name, so we pass
+   `@cloazure/typespec-clojure` and the scope is `clojure`
+   ([TCGC `parseEmitterName`][tcgc-scope]). Specs can then write
+   `@clientName(x, "y", "clojure")`.
+3. **Collisions are errors.** These are all errors: two properties of a model,
+   two parameters of an operation (including spread body properties and the
+   body parameter), two response headers, enum values, clients, operations, and
+   two types with one TCGC name. No emitter detects collisions after casing in
+   general. TCGC checks only collisions caused by `@clientName` and
+   `@clientLocation` ([TCGC validation][tcgc-dup]). Go and Rust report enum
+   value collisions ([Go][go-enum], [Rust][ru-enum]). Java appends counters
+   ([Java][java-dedupe]). Silent renaming would change request-map keys, so we
+   fail with a message naming both sources and the shared name.
+4. **Numeric kinds (review).** The descriptor has `int32`, `int64`, `safeint`,
+   `float32`, `float64` and `decimal`. We collapse TCGC's kinds the way the
+   .NET generator does ([C# TypeFactory][cs-types]): `int8`, `int16`, `int32`,
+   `uint8` and `uint16` become `int32`. `uint32`, `int64`, `uint64` and
+   `integer` become `int64`; `uint64` values above `Long/MAX_VALUE` overflow.
+   `safeint` stays `safeint`. `float32` stays `float32`. `float`, `float64` and
+   `numeric` become `float64`. `decimal` and `decimal128` become `decimal`.
+   Python collapses further ([Python types][py-types]). Go fails on `integer`
+   and `numeric` ([Go types][go-types]). Java treats `integer` and `uint32` as
+   32-bit ([Java][java-int]). Per ADR 0008, numeric durations take
+   `wire-type: integer` from int\*/uint\*/safeint/integer and `float` from
+   float\*/decimal\*/numeric; unix timestamps are always `integer`.
+5. **String formats.** TCGC has only the `string` and `url` kinds. Azure
+   scalars arrive as `string` with a cross-language id
+   ([TCGC interfaces][tcgc-kinds]). The emitter walks the scalar's base chain
+   and maps `TypeSpec.url` to `url`, `Azure.Core.uuid` to `uuid`,
+   `Azure.Core.eTag` to `eTag`, and `Azure.Core.armResourceIdentifier` to
+   `armId`. Other scalars, such as `azureLocation`, are plain strings. Go and
+   Rust special-case `eTag` ([Go][go-etag], [Rust][ru-etag]), and Java
+   special-cases `uuid` ([Java][java-uuid]). `uri` is never emitted.
+   `offsetDateTime` becomes `datetime`, so the codec does not keep the offset.
+6. **Endpoint.** For a union-typed endpoint, the emitter uses the first
+   variant, which is the declared `@server`. TCGC appends a generic
+   `{endpoint}` override variant. C#, Python and TS also take `variantTypes[0]`
+   ([C#][cs-endpoint], [Python][py-endpoint], [TS][ts-endpoint]). Template
+   arguments become `in: "endpoint"` params with `client-param: true`. A
+   sub-client repeats its endpoint, as in the `kv-secrets-mini` fixture.
+7. **Client params and shadowing.** Client params come from TCGC
+   `clientInitialization.parameters` of kind `method`. `in`, `wire` and
+   `style` come from the HTTP parameter bound to them. An HTTP parameter with
+   `onClient` becomes `{"name":…,"client-param":true}`, as in TS, Go and Rust
+   ([TS][ts-onclient], [Go][go-onclient], [Rust][ru-onclient]). TCGC marks the
+   defaulted api-version method parameter optional, but `required` follows the
+   HTTP parameter because it describes the wire (the fixture has
+   `required: true` with a default). A sub-client omits a param whose
+   definition is identical to an ancestor's. A different definition is kept,
+   and the emitter warns `client-param-shadowed`, naming both clients
+   (descriptor spec section 3). A client param that no operation sends has no
+   wire location, so it is skipped.
+8. **Spread bodies.** A body is spread when its type is a model and it is not
+   exactly one method parameter of that same type. C#, Python, Go and Rust use
+   this test ([C#][cs-spread], [Python][py-spread], [Go][go-spread],
+   [Rust][ru-spread]). The properties of the flattened model become
+   `in: "body-property"` params after the HTTP params.
+9. **Collection styles.** TCGC itself produces `csv`, `ssv`, `pipes` and
+   `multi` ([TCGC http.ts][tcgc-cf]). `simple` maps to `csv` and `form` to
+   `multi`, as in C#, Go and Rust ([C#][cs-cf], [Go][go-cf], [Rust][ru-cf]).
+   Path arrays use `csv`. `allowReserved` path params get
+   `{"allow-reserved": true}`.
+10. **Responses (review).** Responses are success responses in TCGC order.
+    Entries that differ only in status code merge into one `status` array, as
+    in the WC.2 fixtures (`[200, 201]`). No emitter merges like this; they keep
+    one entry per status ([C#][cs-resp], [Java][java-resp]). This is a
+    descriptor convenience only. Status ranges are an error. A bytes body or
+    response with only non-JSON content types gets `encoding: "binary"`.
+11. **Error type (review).** If an operation has one distinct exception type,
+    it is used. If it has several, the `"*"` default wins, falling back to the
+    first, and the emitter warns `multiple-error-types`. Emitters disagree
+    here: TS keeps status-specific and default deserializers separately, and
+    Java renames `"*"` to `default` ([TS][ts-exc], [Java][java-exc]). The
+    descriptor has one `error` slot. `Azure.Core.Foundations.ErrorResponse`
+    maps to `null` (the generic Azure error shape, descriptor spec section 5),
+    like Python's and Rust's core error mapping ([Python][py-exc],
+    [Rust][ru-exc]).
+12. **Types.** Only types reachable from clients and operations are emitted,
+    keyed by TCGC name. Inherited properties are flattened base-first, and a
+    redeclared wire name replaces the base property in place. TCGC keeps only
+    own properties per model ([TCGC types][tcgc-props]); Go, TS and Rust walk
+    `baseModel` the same way. `@header` and `@statusCode` properties are
+    dropped because they never appear in a JSON body. `@path` and `@query`
+    properties stay, because TypeSpec serializes them in response bodies and
+    in nested or explicit `@body` models.
+    `read-only` means visibility is exactly `[Read]`, which is TCGC's
+    `isReadOnly` rule, also used by Go and TS ([TCGC][tcgc-ro]).
+    `additional-properties` is inherited from the nearest declaring base.
+    Enums are extensible unless TCGC marks them `isFixed`, and `value-type` is
+    `string` for string enums and `number` otherwise.
+13. **Docs.** The descriptor has one `docs` field, so the emitter writes TCGC
+    `doc`, falling back to `summary`. C#, Java, Go and Rust keep both fields,
+    and Python prefers `summary` for types ([Python][py-docs]). `doc` holds the
+    full description, which is what an API reference needs.
+14. **Unsupported constructs fail (review).** Paging and LRO methods (until
+    W3.2), cookie parameters, status ranges, tuples, more than one service
+    namespace, structured (non-bytes, non-text) bodies or responses with no
+    JSON content type (multipart, XML, form), and auth schemes other than
+    OAuth2, header API key and no-auth (for example HTTP bearer or basic) all
+    fail emission with a diagnostic
+    naming the construct. C# and Java warn and skip
+    ([C#][cs-unsupported], [Java][java-diags]). Go and Rust fail
+    ([Go][go-errors], [Rust][ru-unsupported]). A runtime that executes the
+    descriptor is safer with a loud failure than with a silently missing
+    operation.
+15. **Options and output.** `service-id` is required and must match the schema
+    pattern. `api-version` defaults to the latest version of a versioned
+    service and is required for an unversioned one. `all` is rejected because
+    multi-version output is W3.2. `service.api-versions` lists every version
+    the service declares (`@typespec/versioning`), not TCGC's client list
+    trimmed to versions up to the selected one **(review)**, so every
+    per-version file of a service agrees. Output is one canonical file,
+    `<service-id>.json`, with sorted keys, 2-space indent and a trailing
+    newline. Provenance records the compiler, TCGC and emitter versions; the
+    spec repository, commit and directory are placeholders until W3.2.
+16. **Packaging.** TCGC, `@typespec/compiler`, `@typespec/http` and
+    `@typespec/versioning` are peer dependencies with the ranges the emitter
+    is tested against (architecture section 6.1), and dev dependencies for the
+    tests. Tests compile inline `.tsp` programs with the compiler's
+    `createTester`, run `$onEmit`, and validate the output with Ajv against
+    `spec/descriptor/v1.schema.json`, plus the reference and uniqueness checks
+    the schema cannot express.
+
+## Consequences
+
+The emitter can produce schema-valid descriptors for basic operations from
+inline programs. Real specs that use paging or LRO fail until W3.2. Spec
+authors fix naming problems with `@clientName(..., "clojure")` rather than
+emitter code. Sub-client operation names are longer than in the hand-written
+`kv-secrets-mini` fixture (for example `deleted-secrets-get-deleted-secret`).
+That fixture documents shapes, not emitter names.
+
+[ms]: https://github.com/microsoft/typespec/tree/64ff7c6b9ac1463bbf0e6c1667fa4ae928b206ab
+[ta]: https://github.com/Azure/typespec-azure/tree/8f4fc2f3b13f1e534ec76a42011e9f43025ec752
+[ts]: https://github.com/Azure/autorest.typescript/tree/6b62dc060ba7add7e1a780e2d20c387ea7d99db2
+[go]: https://github.com/Azure/autorest.go/tree/8a04f7b22e8f1b8d77aa2869c4cebc8b0a453334
+[ru]: https://github.com/Azure/typespec-rust/tree/fdafd98114a2886ac7efe4427c3bdb4cd55b0481
+[py-groups]: https://github.com/microsoft/typespec/blob/64ff7c6b9ac1463bbf0e6c1667fa4ae928b206ab/packages/http-client-python/emitter/src/code-model.ts#L205-L235
+[go-method]: https://github.com/Azure/autorest.go/blob/8a04f7b22e8f1b8d77aa2869c4cebc8b0a453334/packages/typespec-go/src/tcgcadapter/clients.ts#L525
+[cs-client]: https://github.com/microsoft/typespec/blob/64ff7c6b9ac1463bbf0e6c1667fa4ae928b206ab/packages/http-client-csharp/emitter/src/lib/client-converter.ts#L100-L120
+[java-opid]: https://github.com/microsoft/typespec/blob/64ff7c6b9ac1463bbf0e6c1667fa4ae928b206ab/packages/http-client-java/emitter/src/code-model-builder.ts#L1112
+[tcgc-scope]: https://github.com/Azure/typespec-azure/blob/8f4fc2f3b13f1e534ec76a42011e9f43025ec752/packages/typespec-client-generator-core/src/internal-utils.ts#L375-L398
+[tcgc-dup]: https://github.com/Azure/typespec-azure/blob/8f4fc2f3b13f1e534ec76a42011e9f43025ec752/packages/typespec-client-generator-core/src/validations/types.ts#L47-L106
+[go-enum]: https://github.com/Azure/autorest.go/blob/8a04f7b22e8f1b8d77aa2869c4cebc8b0a453334/packages/typespec-go/src/tcgcadapter/types.ts#L759-L770
+[ru-enum]: https://github.com/Azure/typespec-rust/blob/fdafd98114a2886ac7efe4427c3bdb4cd55b0481/packages/typespec-rust/src/tcgcadapter/adapter.ts#L386-L409
+[java-dedupe]: https://github.com/microsoft/typespec/blob/64ff7c6b9ac1463bbf0e6c1667fa4ae928b206ab/packages/http-client-java/emitter/src/code-model-builder.ts#L711-L728
+[cs-types]: https://github.com/microsoft/typespec/blob/64ff7c6b9ac1463bbf0e6c1667fa4ae928b206ab/packages/http-client-csharp/generator/Microsoft.TypeSpec.Generator/src/TypeFactory.cs#L351-L375
+[py-types]: https://github.com/microsoft/typespec/blob/64ff7c6b9ac1463bbf0e6c1667fa4ae928b206ab/packages/http-client-python/emitter/src/types.ts#L456-L483
+[go-types]: https://github.com/Azure/autorest.go/blob/8a04f7b22e8f1b8d77aa2869c4cebc8b0a453334/packages/typespec-go/src/tcgcadapter/types.ts#L362-L439
+[java-int]: https://github.com/microsoft/typespec/blob/64ff7c6b9ac1463bbf0e6c1667fa4ae928b206ab/packages/http-client-java/emitter/src/code-model-builder.ts#L3162-L3190
+[tcgc-kinds]: https://github.com/Azure/typespec-azure/blob/8f4fc2f3b13f1e534ec76a42011e9f43025ec752/packages/typespec-client-generator-core/src/interfaces.ts#L338-L374
+[go-etag]: https://github.com/Azure/autorest.go/blob/8a04f7b22e8f1b8d77aa2869c4cebc8b0a453334/packages/typespec-go/src/tcgcadapter/types.ts#L421-L427
+[ru-etag]: https://github.com/Azure/typespec-rust/blob/fdafd98114a2886ac7efe4427c3bdb4cd55b0481/packages/typespec-rust/src/tcgcadapter/adapter.ts#L1171-L1179
+[java-uuid]: https://github.com/microsoft/typespec/blob/64ff7c6b9ac1463bbf0e6c1667fa4ae928b206ab/packages/http-client-java/emitter/src/code-model-builder.ts#L3171-L3178
+[cs-endpoint]: https://github.com/microsoft/typespec/blob/64ff7c6b9ac1463bbf0e6c1667fa4ae928b206ab/packages/http-client-csharp/emitter/src/lib/client-converter.ts#L125-L160
+[py-endpoint]: https://github.com/microsoft/typespec/blob/64ff7c6b9ac1463bbf0e6c1667fa4ae928b206ab/packages/http-client-python/emitter/src/code-model.ts#L277-L310
+[ts-endpoint]: https://github.com/Azure/autorest.typescript/blob/6b62dc060ba7add7e1a780e2d20c387ea7d99db2/packages/typespec-ts/src/modular/buildClientContext.ts#L248-L255
+[ts-onclient]: https://github.com/Azure/autorest.typescript/blob/6b62dc060ba7add7e1a780e2d20c387ea7d99db2/packages/typespec-ts/src/modular/helpers/operationHelpers.ts#L1850-L1855
+[go-onclient]: https://github.com/Azure/autorest.go/blob/8a04f7b22e8f1b8d77aa2869c4cebc8b0a453334/packages/typespec-go/src/tcgcadapter/clients.ts#L1047
+[ru-onclient]: https://github.com/Azure/typespec-rust/blob/fdafd98114a2886ac7efe4427c3bdb4cd55b0481/packages/typespec-rust/src/tcgcadapter/adapter.ts#L2941-L2942
+[cs-spread]: https://github.com/microsoft/typespec/blob/64ff7c6b9ac1463bbf0e6c1667fa4ae928b206ab/packages/http-client-csharp/emitter/src/lib/operation-converter.ts#L1090-L1094
+[py-spread]: https://github.com/microsoft/typespec/blob/64ff7c6b9ac1463bbf0e6c1667fa4ae928b206ab/packages/http-client-python/emitter/src/http.ts#L581-L606
+[go-spread]: https://github.com/Azure/autorest.go/blob/8a04f7b22e8f1b8d77aa2869c4cebc8b0a453334/packages/typespec-go/src/tcgcadapter/clients.ts#L782-L816
+[ru-spread]: https://github.com/Azure/typespec-rust/blob/fdafd98114a2886ac7efe4427c3bdb4cd55b0481/packages/typespec-rust/src/tcgcadapter/adapter.ts#L2126-L2134
+[tcgc-cf]: https://github.com/Azure/typespec-azure/blob/8f4fc2f3b13f1e534ec76a42011e9f43025ec752/packages/typespec-client-generator-core/src/http.ts#L1058-L1108
+[cs-cf]: https://github.com/microsoft/typespec/blob/64ff7c6b9ac1463bbf0e6c1667fa4ae928b206ab/packages/http-client-csharp/emitter/src/type/collection-format.ts#L14-L24
+[go-cf]: https://github.com/Azure/autorest.go/blob/8a04f7b22e8f1b8d77aa2869c4cebc8b0a453334/packages/typespec-go/src/tcgcadapter/clients.ts#L1142-L1187
+[ru-cf]: https://github.com/Azure/typespec-rust/blob/fdafd98114a2886ac7efe4427c3bdb4cd55b0481/packages/typespec-rust/src/tcgcadapter/adapter.ts#L2987-L3000
+[cs-resp]: https://github.com/microsoft/typespec/blob/64ff7c6b9ac1463bbf0e6c1667fa4ae928b206ab/packages/http-client-csharp/emitter/src/lib/operation-converter.ts#L746-L785
+[java-resp]: https://github.com/microsoft/typespec/blob/64ff7c6b9ac1463bbf0e6c1667fa4ae928b206ab/packages/http-client-java/emitter/src/code-model-builder.ts#L3076-L3090
+[ts-exc]: https://github.com/Azure/autorest.typescript/blob/6b62dc060ba7add7e1a780e2d20c387ea7d99db2/packages/typespec-ts/src/modular/helpers/operationHelpers.ts#L592-L612
+[java-exc]: https://github.com/microsoft/typespec/blob/64ff7c6b9ac1463bbf0e6c1667fa4ae928b206ab/packages/http-client-java/emitter/src/code-model-builder.ts#L1325-L1333
+[py-exc]: https://github.com/microsoft/typespec/blob/64ff7c6b9ac1463bbf0e6c1667fa4ae928b206ab/packages/http-client-python/emitter/src/types.ts#L276-L289
+[ru-exc]: https://github.com/Azure/typespec-rust/blob/fdafd98114a2886ac7efe4427c3bdb4cd55b0481/packages/typespec-rust/src/tcgcadapter/adapter.ts#L1167-L1168
+[tcgc-props]: https://github.com/Azure/typespec-azure/blob/8f4fc2f3b13f1e534ec76a42011e9f43025ec752/packages/typespec-client-generator-core/src/types.ts#L1690-L1717
+[tcgc-ro]: https://github.com/Azure/typespec-azure/blob/8f4fc2f3b13f1e534ec76a42011e9f43025ec752/packages/typespec-client-generator-core/src/types.ts#L1473-L1482
+[py-docs]: https://github.com/microsoft/typespec/blob/64ff7c6b9ac1463bbf0e6c1667fa4ae928b206ab/packages/http-client-python/emitter/src/types.ts#L256
+[cs-unsupported]: https://github.com/microsoft/typespec/blob/64ff7c6b9ac1463bbf0e6c1667fa4ae928b206ab/packages/http-client-csharp/emitter/src/lib/operation-converter.ts#L160-L169
+[java-diags]: https://github.com/microsoft/typespec/blob/64ff7c6b9ac1463bbf0e6c1667fa4ae928b206ab/packages/http-client-java/emitter/src/lib.ts#L29-L125
+[go-errors]: https://github.com/Azure/autorest.go/blob/8a04f7b22e8f1b8d77aa2869c4cebc8b0a453334/packages/typespec-go/src/emitter.ts#L63-L92
+[ru-unsupported]: https://github.com/Azure/typespec-rust/blob/fdafd98114a2886ac7efe4427c3bdb4cd55b0481/packages/typespec-rust/src/tcgcadapter/adapter.ts#L2034

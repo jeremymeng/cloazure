@@ -6,12 +6,34 @@ built on `@azure-tools/typespec-client-generator-core` (TCGC) and is **not
 published to npm** in v0: `cloazure-descriptors` builds it from a pinned commit
 of this repository ([`docs/architecture.md`](../docs/architecture.md) §6.1).
 
-This directory is a Phase 0 scaffold. Work items W3.1 and W3.2 in
-[`docs/plan.md`](../docs/plan.md) add the emitter itself.
+W3.1 emits descriptor sections 2-5 and 8-9: service, auth, clients, basic
+operations, parameters and types. Paging, LRO, multi-version output,
+provenance and goldens are W3.2. Mapping decisions are recorded in
+[ADR 0013](../docs/adr/0013-emitter-mapping.md).
+
+```sh
+tsp compile . --emit @cloazure/typespec-emitter \
+  --option "@cloazure/typespec-emitter.service-id=keyvault.secrets" \
+  --option "@cloazure/typespec-emitter.api-version=7.5"
+```
+
+| Option | Required | Meaning |
+|---|---|---|
+| `service-id` | yes | Dotted lower-case id from the descriptors manifest, e.g. `keyvault.secrets`. |
+| `api-version` | no | Version to emit. Defaults to the latest version; required for an unversioned service. |
+
+The output is `<service-id>.json` in the emitter output directory, in canonical
+form (sorted keys, 2-space indent, trailing newline). Names are kebab-cased by
+the descriptor spec section 1 algorithm; fix awkward names with
+`@clientName(target, "name", "clojure")` in a `client.tsp`. Name collisions and
+unsupported constructs fail emission with a diagnostic.
+
+TCGC, `@typespec/compiler`, `@typespec/http` and `@typespec/versioning` are peer
+dependencies.
 
 ```sh
 npm ci          # or npm install
 npm run lint    # eslint + tsc --noEmit
 npm run build   # tsc -> dist/
-npm test        # vitest
+npm test        # vitest: inline .tsp programs, output validated against v1.schema.json
 ```
