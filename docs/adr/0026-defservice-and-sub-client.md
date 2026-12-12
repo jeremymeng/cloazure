@@ -1,6 +1,6 @@
 # ADR 0026: `defservice` function namespaces and `sub-client`
 
-- Status: proposed
+- Status: accepted (reviewed by the user on 2026-12-12; see "Review outcome")
 - Date: 2026-12-12
 - Work item: [W6.1](https://github.com/jeremymeng/cloazure/issues/42)
 - Contracts: [descriptor spec §3](../descriptor-spec.md) (clients),
@@ -100,6 +100,10 @@ their doc comments.
 - Per-application aliases and hidden operations (architecture §7,
   customization layers) can later become `defservice` options without
   changing the generated vars' shape.
+
+## Review outcome (2026-12-12)
+
+Approved as written by the user; all Decisions 1–6 accepted, no changes.
 
 ## Links
 
