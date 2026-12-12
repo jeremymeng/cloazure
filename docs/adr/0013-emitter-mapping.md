@@ -16,9 +16,8 @@ graph map onto that shape. Each choice below was compared with the Azure
 TypeSpec emitters and TCGC, pinned to the revisions inspected on 2026-12-11:
 
 - `microsoft/typespec` [`64ff7c6`][ms] (C#, Java and Python emitters)
-- `Azure/typespec-azure` [`8f4fc2f`][ta] (TCGC)
-- `Azure/autorest.typescript` [`6b62dc0`][ts] (JS/TS)
-- `Azure/autorest.go` [`8a04f7b`][go] (Go)
+- `Azure/typespec-azure` [`8f4fc2f`][ta] (TCGC, and the JS/TS and Go emitters in
+  `packages/typespec-ts` and `packages/typespec-go`)
 - `Azure/typespec-rust` [`fdafd98`][ru] (Rust)
 
 Paging, LRO, multi-version output, deriving provenance from a specs checkout,
@@ -123,9 +122,9 @@ an unambiguous majority of the emitters.
    (descriptor spec section 3). A client param that no operation sends has no
    wire location, so it is skipped.
 8. **Spread bodies.** A body is spread when its type is a model and it is not
-   exactly one method parameter of that same type. C#, Python, Go and Rust use
-   this test ([C#][cs-spread], [Python][py-spread], [Go][go-spread],
-   [Rust][ru-spread]). The properties of the flattened model become
+   exactly one method parameter of that same type. C#, Python and Rust use this
+   test, and Go uses it together with TCGC's `Spread` usage flag
+   ([C#][cs-spread], [Python][py-spread], [Go][go-spread], [Rust][ru-spread]). The properties of the flattened model become
    `in: "body-property"` params after the HTTP params.
 9. **Collection styles.** TCGC itself produces `csv`, `ssv`, `pipes` and
    `multi` ([TCGC http.ts][tcgc-cf]). `simple` maps to `csv` and `form` to
@@ -224,39 +223,37 @@ That fixture documents shapes, not emitter names.
 
 [ms]: https://github.com/microsoft/typespec/tree/64ff7c6b9ac1463bbf0e6c1667fa4ae928b206ab
 [ta]: https://github.com/Azure/typespec-azure/tree/8f4fc2f3b13f1e534ec76a42011e9f43025ec752
-[ts]: https://github.com/Azure/autorest.typescript/tree/6b62dc060ba7add7e1a780e2d20c387ea7d99db2
-[go]: https://github.com/Azure/autorest.go/tree/8a04f7b22e8f1b8d77aa2869c4cebc8b0a453334
 [ru]: https://github.com/Azure/typespec-rust/tree/fdafd98114a2886ac7efe4427c3bdb4cd55b0481
 [py-groups]: https://github.com/microsoft/typespec/blob/64ff7c6b9ac1463bbf0e6c1667fa4ae928b206ab/packages/http-client-python/emitter/src/code-model.ts#L205-L235
-[go-method]: https://github.com/Azure/autorest.go/blob/8a04f7b22e8f1b8d77aa2869c4cebc8b0a453334/packages/typespec-go/src/tcgcadapter/clients.ts#L525
+[go-method]: https://github.com/Azure/typespec-azure/blob/8f4fc2f3b13f1e534ec76a42011e9f43025ec752/packages/typespec-go/src/tcgcadapter/clients.ts#L538-L540
 [cs-client]: https://github.com/microsoft/typespec/blob/64ff7c6b9ac1463bbf0e6c1667fa4ae928b206ab/packages/http-client-csharp/emitter/src/lib/client-converter.ts#L100-L120
 [java-opid]: https://github.com/microsoft/typespec/blob/64ff7c6b9ac1463bbf0e6c1667fa4ae928b206ab/packages/http-client-java/emitter/src/code-model-builder.ts#L1112
 [tcgc-scope]: https://github.com/Azure/typespec-azure/blob/8f4fc2f3b13f1e534ec76a42011e9f43025ec752/packages/typespec-client-generator-core/src/internal-utils.ts#L375-L398
 [tcgc-dup]: https://github.com/Azure/typespec-azure/blob/8f4fc2f3b13f1e534ec76a42011e9f43025ec752/packages/typespec-client-generator-core/src/validations/types.ts#L47-L106
-[go-enum]: https://github.com/Azure/autorest.go/blob/8a04f7b22e8f1b8d77aa2869c4cebc8b0a453334/packages/typespec-go/src/tcgcadapter/types.ts#L759-L770
+[go-enum]: https://github.com/Azure/typespec-azure/blob/8f4fc2f3b13f1e534ec76a42011e9f43025ec752/packages/typespec-go/src/tcgcadapter/types.ts#L1374-L1391
 [ru-enum]: https://github.com/Azure/typespec-rust/blob/fdafd98114a2886ac7efe4427c3bdb4cd55b0481/packages/typespec-rust/src/tcgcadapter/adapter.ts#L386-L409
 [java-dedupe]: https://github.com/microsoft/typespec/blob/64ff7c6b9ac1463bbf0e6c1667fa4ae928b206ab/packages/http-client-java/emitter/src/code-model-builder.ts#L711-L728
 [tcgc-kinds]: https://github.com/Azure/typespec-azure/blob/8f4fc2f3b13f1e534ec76a42011e9f43025ec752/packages/typespec-client-generator-core/src/interfaces.ts#L338-L374
-[go-etag]: https://github.com/Azure/autorest.go/blob/8a04f7b22e8f1b8d77aa2869c4cebc8b0a453334/packages/typespec-go/src/tcgcadapter/types.ts#L421-L427
+[go-etag]: https://github.com/Azure/typespec-azure/blob/8f4fc2f3b13f1e534ec76a42011e9f43025ec752/packages/typespec-go/src/tcgcadapter/types.ts#L741-L745
 [ru-etag]: https://github.com/Azure/typespec-rust/blob/fdafd98114a2886ac7efe4427c3bdb4cd55b0481/packages/typespec-rust/src/tcgcadapter/adapter.ts#L1171-L1179
 [java-uuid]: https://github.com/microsoft/typespec/blob/64ff7c6b9ac1463bbf0e6c1667fa4ae928b206ab/packages/http-client-java/emitter/src/code-model-builder.ts#L3171-L3178
 [cs-endpoint]: https://github.com/microsoft/typespec/blob/64ff7c6b9ac1463bbf0e6c1667fa4ae928b206ab/packages/http-client-csharp/emitter/src/lib/client-converter.ts#L125-L160
 [py-endpoint]: https://github.com/microsoft/typespec/blob/64ff7c6b9ac1463bbf0e6c1667fa4ae928b206ab/packages/http-client-python/emitter/src/code-model.ts#L277-L310
-[ts-endpoint]: https://github.com/Azure/autorest.typescript/blob/6b62dc060ba7add7e1a780e2d20c387ea7d99db2/packages/typespec-ts/src/modular/buildClientContext.ts#L248-L255
-[ts-onclient]: https://github.com/Azure/autorest.typescript/blob/6b62dc060ba7add7e1a780e2d20c387ea7d99db2/packages/typespec-ts/src/modular/helpers/operationHelpers.ts#L1850-L1855
-[go-onclient]: https://github.com/Azure/autorest.go/blob/8a04f7b22e8f1b8d77aa2869c4cebc8b0a453334/packages/typespec-go/src/tcgcadapter/clients.ts#L1047
+[ts-endpoint]: https://github.com/Azure/typespec-azure/blob/8f4fc2f3b13f1e534ec76a42011e9f43025ec752/packages/typespec-ts/src/modular/helpers/client-helpers.ts#L186-L191
+[ts-onclient]: https://github.com/Azure/typespec-azure/blob/8f4fc2f3b13f1e534ec76a42011e9f43025ec752/packages/typespec-ts/src/modular/helpers/operation-helpers.ts#L2455-L2465
+[go-onclient]: https://github.com/Azure/typespec-azure/blob/8f4fc2f3b13f1e534ec76a42011e9f43025ec752/packages/typespec-go/src/tcgcadapter/clients.ts#L2229-L2238
 [ru-onclient]: https://github.com/Azure/typespec-rust/blob/fdafd98114a2886ac7efe4427c3bdb4cd55b0481/packages/typespec-rust/src/tcgcadapter/adapter.ts#L2941-L2942
 [cs-spread]: https://github.com/microsoft/typespec/blob/64ff7c6b9ac1463bbf0e6c1667fa4ae928b206ab/packages/http-client-csharp/emitter/src/lib/operation-converter.ts#L1090-L1094
 [py-spread]: https://github.com/microsoft/typespec/blob/64ff7c6b9ac1463bbf0e6c1667fa4ae928b206ab/packages/http-client-python/emitter/src/http.ts#L581-L606
-[go-spread]: https://github.com/Azure/autorest.go/blob/8a04f7b22e8f1b8d77aa2869c4cebc8b0a453334/packages/typespec-go/src/tcgcadapter/clients.ts#L782-L816
+[go-spread]: https://github.com/Azure/typespec-azure/blob/8f4fc2f3b13f1e534ec76a42011e9f43025ec752/packages/typespec-go/src/tcgcadapter/clients.ts#L1846-L1854
 [ru-spread]: https://github.com/Azure/typespec-rust/blob/fdafd98114a2886ac7efe4427c3bdb4cd55b0481/packages/typespec-rust/src/tcgcadapter/adapter.ts#L2126-L2134
 [tcgc-cf]: https://github.com/Azure/typespec-azure/blob/8f4fc2f3b13f1e534ec76a42011e9f43025ec752/packages/typespec-client-generator-core/src/http.ts#L1058-L1108
 [cs-cf]: https://github.com/microsoft/typespec/blob/64ff7c6b9ac1463bbf0e6c1667fa4ae928b206ab/packages/http-client-csharp/emitter/src/type/collection-format.ts#L14-L24
-[go-cf]: https://github.com/Azure/autorest.go/blob/8a04f7b22e8f1b8d77aa2869c4cebc8b0a453334/packages/typespec-go/src/tcgcadapter/clients.ts#L1142-L1187
+[go-cf]: https://github.com/Azure/typespec-azure/blob/8f4fc2f3b13f1e534ec76a42011e9f43025ec752/packages/typespec-go/src/tcgcadapter/clients.ts#L2461-L2469
 [ru-cf]: https://github.com/Azure/typespec-rust/blob/fdafd98114a2886ac7efe4427c3bdb4cd55b0481/packages/typespec-rust/src/tcgcadapter/adapter.ts#L2987-L3000
 [cs-resp]: https://github.com/microsoft/typespec/blob/64ff7c6b9ac1463bbf0e6c1667fa4ae928b206ab/packages/http-client-csharp/emitter/src/lib/operation-converter.ts#L746-L785
 [java-resp]: https://github.com/microsoft/typespec/blob/64ff7c6b9ac1463bbf0e6c1667fa4ae928b206ab/packages/http-client-java/emitter/src/code-model-builder.ts#L3076-L3090
-[ts-exc]: https://github.com/Azure/autorest.typescript/blob/6b62dc060ba7add7e1a780e2d20c387ea7d99db2/packages/typespec-ts/src/modular/helpers/operationHelpers.ts#L592-L612
+[ts-exc]: https://github.com/Azure/typespec-azure/blob/8f4fc2f3b13f1e534ec76a42011e9f43025ec752/packages/typespec-ts/src/modular/helpers/operation-helpers.ts#L543-L612
 [java-exc]: https://github.com/microsoft/typespec/blob/64ff7c6b9ac1463bbf0e6c1667fa4ae928b206ab/packages/http-client-java/emitter/src/code-model-builder.ts#L1325-L1333
 [py-exc]: https://github.com/microsoft/typespec/blob/64ff7c6b9ac1463bbf0e6c1667fa4ae928b206ab/packages/http-client-python/emitter/src/types.ts#L276-L289
 [ru-exc]: https://github.com/Azure/typespec-rust/blob/fdafd98114a2886ac7efe4427c3bdb4cd55b0481/packages/typespec-rust/src/tcgcadapter/adapter.ts#L1167-L1168
@@ -265,7 +262,7 @@ That fixture documents shapes, not emitter names.
 [py-docs]: https://github.com/microsoft/typespec/blob/64ff7c6b9ac1463bbf0e6c1667fa4ae928b206ab/packages/http-client-python/emitter/src/types.ts#L256
 [cs-unsupported]: https://github.com/microsoft/typespec/blob/64ff7c6b9ac1463bbf0e6c1667fa4ae928b206ab/packages/http-client-csharp/emitter/src/lib/operation-converter.ts#L160-L169
 [java-diags]: https://github.com/microsoft/typespec/blob/64ff7c6b9ac1463bbf0e6c1667fa4ae928b206ab/packages/http-client-java/emitter/src/lib.ts#L29-L125
-[go-errors]: https://github.com/Azure/autorest.go/blob/8a04f7b22e8f1b8d77aa2869c4cebc8b0a453334/packages/typespec-go/src/emitter.ts#L63-L92
+[go-errors]: https://github.com/Azure/typespec-azure/blob/8f4fc2f3b13f1e534ec76a42011e9f43025ec752/packages/typespec-go/src/emitter.ts#L130-L152
 [ru-unsupported]: https://github.com/Azure/typespec-rust/blob/fdafd98114a2886ac7efe4427c3bdb4cd55b0481/packages/typespec-rust/src/tcgcadapter/adapter.ts#L2034
 [tsp-ints]: https://github.com/microsoft/typespec/blob/64ff7c6b9ac1463bbf0e6c1667fa4ae928b206ab/packages/compiler/lib/intrinsics.tsp#L17-L71
 [tcgc-int-kinds]: https://github.com/Azure/typespec-azure/blob/8f4fc2f3b13f1e534ec76a42011e9f43025ec752/packages/typespec-client-generator-core/src/interfaces.ts#L338-L350
@@ -274,9 +271,9 @@ That fixture documents shapes, not emitter names.
 [java-int-precision]: https://github.com/microsoft/typespec/blob/64ff7c6b9ac1463bbf0e6c1667fa4ae928b206ab/packages/http-client-java/emitter/src/code-model-builder.ts#L3164-L3166
 [java-prim]: https://github.com/microsoft/typespec/blob/64ff7c6b9ac1463bbf0e6c1667fa4ae928b206ab/packages/http-client-java/generator/http-client-generator-core/src/main/java/com/microsoft/typespec/http/client/generator/core/mapper/PrimitiveMapper.java#L95-L103
 [py-int-kinds]: https://github.com/microsoft/typespec/blob/64ff7c6b9ac1463bbf0e6c1667fa4ae928b206ab/packages/http-client-python/emitter/src/types.ts#L456-L467
-[ts-number]: https://github.com/Azure/autorest.typescript/blob/6b62dc060ba7add7e1a780e2d20c387ea7d99db2/packages/typespec-ts/src/modular/type-expressions/get-type-expression.ts#L53-L67
-[ts-rlc-number]: https://github.com/Azure/autorest.typescript/blob/6b62dc060ba7add7e1a780e2d20c387ea7d99db2/packages/typespec-ts/src/utils/modelUtils.ts#L1297-L1349
-[go-uint64]: https://github.com/Azure/autorest.go/blob/8a04f7b22e8f1b8d77aa2869c4cebc8b0a453334/packages/typespec-go/src/tcgcadapter/types.ts#L394-L410
-[go-integer]: https://github.com/Azure/autorest.go/blob/8a04f7b22e8f1b8d77aa2869c4cebc8b0a453334/packages/typespec-go/src/tcgcadapter/types.ts#L438-L439
+[ts-number]: https://github.com/Azure/typespec-azure/blob/8f4fc2f3b13f1e534ec76a42011e9f43025ec752/packages/typespec-ts/src/modular/type-expressions/get-type-expression.ts#L52-L71
+[ts-rlc-number]: https://github.com/Azure/typespec-azure/blob/8f4fc2f3b13f1e534ec76a42011e9f43025ec752/packages/typespec-ts/src/utils/model-utils.ts#L1164-L1216
+[go-uint64]: https://github.com/Azure/typespec-azure/blob/8f4fc2f3b13f1e534ec76a42011e9f43025ec752/packages/typespec-go/src/tcgcadapter/types.ts#L713-L729
+[go-integer]: https://github.com/Azure/typespec-azure/blob/8f4fc2f3b13f1e534ec76a42011e9f43025ec752/packages/typespec-go/src/tcgcadapter/types.ts#L549-L554
 [ru-uint64]: https://github.com/Azure/typespec-rust/blob/fdafd98114a2886ac7efe4427c3bdb4cd55b0481/packages/typespec-rust/src/tcgcadapter/adapter.ts#L1315-L1360
 [ru-integer]: https://github.com/Azure/typespec-rust/blob/fdafd98114a2886ac7efe4427c3bdb4cd55b0481/packages/typespec-rust/src/tcgcadapter/adapter.ts#L1227-L1228
