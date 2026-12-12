@@ -129,7 +129,8 @@
         (is (= 2 (count all)))
         (is (every? #(= "404" (attr % "error.type")) all))
         (is (every? #(= StatusCode/ERROR (.getStatusCode (.getStatus ^SpanData %))) all))
-        (is (nil? (attr (first (by-kind all SpanKind/INTERNAL)) "azure.resource_provider.namespace"))))))
+        (is (= "Microsoft.KeyVault" (attr (first (by-kind all SpanKind/INTERNAL)) "azure.resource_provider.namespace"))
+            "from the descriptor"))))
   (testing "a transport failure records its anomaly category"
     (let [telemetry (sdk)
           failure (ex-info "connect failed" {:cognitect.anomalies/category :cognitect.anomalies/unavailable})
@@ -142,6 +143,27 @@
       (let [all (spans telemetry)]
         (is (= 2 (count all)))
         (is (every? #(= "cognitect.anomalies/unavailable" (attr % "error.type")) all))))))
+
+(deftest resource-provider-namespace-source
+  (let [ok {:status 200 :headers {"content-type" "application/json"} :body secret-body}
+        namespace-of (fn [descriptor tracing-opts]
+                       (let [telemetry (sdk)
+                             client (az/client {:descriptor descriptor
+                                                :endpoint "https://myvault.vault.azure.net"
+                                                :credential fake-credential
+                                                :pipeline {:transport (tt/test-transport [ok]) :retry false
+                                                           :tracing (otel/tracing (assoc tracing-opts :open-telemetry
+                                                                                         (:otel telemetry)))}})]
+                         (az/invoke client {:op :get-secret :request {:secret-name "s1"}})
+                         (attr (first (by-kind (spans telemetry) SpanKind/INTERNAL))
+                               "azure.resource_provider.namespace")))]
+    (is (= "Microsoft.KeyVault" (get-in @kv-golden [:service :resource-provider-namespace])))
+    (testing "the descriptor's namespace by default (ADR 0028)"
+      (is (= "Microsoft.KeyVault" (namespace-of @kv-golden {}))))
+    (testing "the :namespace option overrides the descriptor"
+      (is (= "Contoso.Override" (namespace-of @kv-golden {:namespace "Contoso.Override"}))))
+    (testing "a descriptor without a namespace and no option: no attribute"
+      (is (nil? (namespace-of (update @kv-golden :service dissoc :resource-provider-namespace) {}))))))
 
 (deftest raw-requests-and-parents
   (let [telemetry (sdk)

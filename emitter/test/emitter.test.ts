@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Descriptor, Param } from "../src/descriptor.js";
 import { canonicalJson } from "../src/json.js";
-import { assertValidDescriptor, codes, emit, emitValid, SPEC_OPTIONS } from "./helpers.js";
+import { ArmTester, assertValidDescriptor, codes, emit, emitValid, SPEC_OPTIONS, TEST_RP_NAMESPACE } from "./helpers.js";
 
 const widgets = `
 /** Widget service. */
@@ -65,6 +65,7 @@ describe("clients, operations and parameters", () => {
       title: "Widget Service",
       "api-version": "2024-02-01",
       "api-versions": ["2024-01-01", "2024-02-01"],
+      "resource-provider-namespace": TEST_RP_NAMESPACE,
       docs: "Widget service.",
     });
     expect(d.auth).toEqual([{ type: "oauth2", scopes: ["https://widgets.test/.default"] }]);
@@ -288,6 +289,127 @@ op ping(): void;
   });
 });
 
+describe("resource provider namespace (ADR 0028)", () => {
+  const ERR = "@cloazure/typespec-emitter/resource-provider-namespace";
+  const arm = (decorator: string) => `
+${decorator}
+@service(#{ title: "Contoso Widgets" })
+@versioned(Versions)
+namespace Contoso.Widgets;
+enum Versions { v2024_01_01: "2024-01-01" }
+interface Operations extends Azure.ResourceManager.Operations {}
+`;
+  const dataPlane = `
+@service namespace S;
+@route("/x") op get(): void;
+`;
+  async function errorsOf(code: string, options: Record<string, string | undefined>) {
+    const result = await emit(code, options, ArmTester);
+    expect(result.text).toBeUndefined();
+    return result.diagnostics.filter((d) => d.severity === "error");
+  }
+
+  const clientOption = (value: string, scope = "clojure") => `
+#suppress "@azure-tools/typespec-client-generator-core/client-option" "cloazure resource provider namespace"
+@@clientOption(S, "resource-provider-namespace", "${value}", "${scope}");
+`;
+
+  it("records the resource-provider-namespace option for a data-plane service", async () => {
+    const { descriptor: d } = await emitValid(dataPlane, {
+      "api-version": "1",
+      "resource-provider-namespace": "Dynatrace.Observability",
+    });
+    expect(d.service["resource-provider-namespace"]).toBe("Dynatrace.Observability");
+  });
+
+  it("accepts lower-case segments", async () => {
+    const { descriptor: d } = await emitValid(dataPlane, {
+      "api-version": "1",
+      "resource-provider-namespace": "microsoft.insights",
+    });
+    expect(d.service["resource-provider-namespace"]).toBe("microsoft.insights");
+  });
+
+  it("takes a data-plane namespace from a clojure-scoped @clientOption in TypeSpec", async () => {
+    const { descriptor: d, warnings } = await emitValid(dataPlane + clientOption("Microsoft.Widgets"), {
+      "api-version": "1",
+      "resource-provider-namespace": undefined,
+    });
+    expect(d.service["resource-provider-namespace"]).toBe("Microsoft.Widgets");
+    expect(codes(warnings)).toEqual([]);
+  });
+
+  it("ignores a @clientOption scoped to another language", async () => {
+    const errs = await errorsOf(dataPlane + clientOption("Microsoft.Widgets", "python"), {
+      "api-version": "1",
+      "resource-provider-namespace": undefined,
+    });
+    expect(codes(errs)).toEqual([ERR]);
+    expect(errs[0].message).toContain("has no resource provider namespace");
+  });
+
+  it("derives the namespace from @armProviderNamespace for an ARM service", async () => {
+    const { descriptor: d } = await emitValid(
+      arm(`@armProviderNamespace("Microsoft.ContosoWidgets")`),
+      { "resource-provider-namespace": undefined },
+      ArmTester,
+    );
+    expect(d.service["resource-provider-namespace"]).toBe("Microsoft.ContosoWidgets");
+  });
+
+  it("uses the TypeSpec namespace when @armProviderNamespace has no argument", async () => {
+    const { descriptor: d } = await emitValid(
+      arm("@armProviderNamespace"),
+      { "resource-provider-namespace": undefined },
+      ArmTester,
+    );
+    expect(d.service["resource-provider-namespace"]).toBe("Contoso.Widgets");
+  });
+
+  it("fails when both the option and @armProviderNamespace are present, even if equal", async () => {
+    const errs = await errorsOf(arm(`@armProviderNamespace("Microsoft.ContosoWidgets")`), {
+      "resource-provider-namespace": "Microsoft.ContosoWidgets",
+    });
+    expect(codes(errs)).toEqual([ERR]);
+    expect(errs[0].message).toContain(
+      'the resource-provider-namespace option "Microsoft.ContosoWidgets", @armProviderNamespace "Microsoft.ContosoWidgets"',
+    );
+  });
+
+  it("fails when both the option and a @clientOption are present", async () => {
+    const errs = await errorsOf(dataPlane + clientOption("Microsoft.Widgets"), {
+      "api-version": "1",
+      "resource-provider-namespace": "Microsoft.Widgets",
+    });
+    expect(codes(errs)).toEqual([ERR]);
+    expect(errs[0].message).toContain('@clientOption("resource-provider-namespace") "Microsoft.Widgets"');
+  });
+
+  it("fails when no source is present", async () => {
+    const errs = await errorsOf(dataPlane, { "api-version": "1", "resource-provider-namespace": undefined });
+    expect(codes(errs)).toEqual([ERR]);
+    expect(errs[0].message).toContain("has no resource provider namespace");
+  });
+
+  it("rejects a malformed option, @clientOption or @armProviderNamespace value", async () => {
+    for (const value of ["KeyVault", "Microsoft..KeyVault", "Microsoft.Key-Vault", "1Microsoft.KeyVault"]) {
+      const errs = await errorsOf(dataPlane, { "api-version": "1", "resource-provider-namespace": value });
+      expect(codes(errs), value).toEqual([ERR]);
+      expect(errs[0].message).toContain(`"${value}" (from the resource-provider-namespace option)`);
+    }
+    const decorated = await errorsOf(dataPlane + clientOption("Widgets"), {
+      "api-version": "1",
+      "resource-provider-namespace": undefined,
+    });
+    expect(codes(decorated)).toEqual([ERR]);
+    expect(decorated[0].message).toContain('(from @clientOption("resource-provider-namespace"))');
+    const errs = await errorsOf(arm(`@armProviderNamespace("Microsoft.Contoso-Widgets")`), {
+      "resource-provider-namespace": undefined,
+    });
+    expect(codes(errs)).toEqual([ERR]);
+    expect(errs[0].message).toContain("(from @armProviderNamespace)");
+  });
+});
 describe("client parameter shadowing (descriptor spec section 3)", () => {
   it("warns when a sub-client declares a client param that differs from its ancestor's", async () => {
     const { descriptor: d, warnings } = await emitValid(`

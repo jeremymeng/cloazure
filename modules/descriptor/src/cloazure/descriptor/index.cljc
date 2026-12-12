@@ -224,6 +224,10 @@
                           (range) responses)}])))
         operations))
 
+(def ^:private resource-provider-namespace
+  "Same rule as the schema's service.resource-provider-namespace (ADR 0028)."
+  #"[A-Za-z][A-Za-z0-9]*(?:\.[A-Za-z][A-Za-z0-9]*)+")
+
 (defn build
   "Checks a normalized descriptor's references and builds its derived indexes.
 
@@ -237,6 +241,10 @@
   (let [{:keys [api-version api-versions]} service]
     (when-not (and (string? api-version) (vector? api-versions) (some #{api-version} api-versions))
       (invalid! :api-version [:service :api-version] api-version "API version is not listed in api-versions")))
+  (when-let [[_ rp-namespace] (find service :resource-provider-namespace)]
+    (when-not (and (string? rp-namespace) (re-matches resource-provider-namespace rp-namespace))
+      (invalid! :resource-provider-namespace [:service :resource-provider-namespace] rp-namespace
+                "Malformed resource provider namespace")))
   (doseq [[section entries] [[:clients clients] [:operations operations] [:types types]]]
     (when-not (and (map? entries) (or (not= :clients section) (seq entries)))
       (invalid! :invalid-shape [section] nil "Expected a descriptor name table"))

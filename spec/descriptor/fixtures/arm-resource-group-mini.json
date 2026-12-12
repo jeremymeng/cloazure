@@ -211,6 +211,7 @@
       "2024-03-01"
     ],
     "id": "arm.resources",
+    "resource-provider-namespace": "Microsoft.Resources",
     "title": "ARM resource groups (synthetic)"
   },
   "types": {

@@ -3,11 +3,15 @@ import {
   getDoc,
   getService,
   type DiagnosticTarget,
+  type Namespace,
+  type Operation as TspOperation,
   type Program,
 } from "@typespec/compiler";
 import { isHeader, isStatusCode, Visibility } from "@typespec/http";
 import { getVersions } from "@typespec/versioning";
+import { getArmProviderNamespace } from "@azure-tools/typespec-azure-resource-manager";
 import {
+  getClientOptionValue,
   listAllServiceNamespaces,
   type SdkBodyParameter,
   type SdkClientType,
@@ -60,6 +64,10 @@ export interface ToolVersions {
 const SERVICE_ID = /^[a-z0-9]+(?:[.-][a-z0-9]+)*$/;
 const SPEC_COMMIT = /^[0-9a-f]{40}$/;
 const GIT_BLOB = /^[0-9a-f]{40}$/;
+// Same rule as the schema's service.resource-provider-namespace (ADR 0028).
+const RESOURCE_PROVIDER_NAMESPACE = /^[A-Za-z][A-Za-z0-9]*(?:\.[A-Za-z][A-Za-z0-9]*)+$/;
+/** Name of the clojure-scoped `@clientOption` that declares a data-plane namespace in TypeSpec. */
+export const RESOURCE_PROVIDER_NAMESPACE_OPTION = "resource-provider-namespace";
 // Relative, "/"-separated, no empty, "." or ".." segments; same rule as the schema.
 const OVERLAY_PATH = /^(?!\.\.?(?:\/|$))[^/\\]+(?:\/(?!\.\.?(?:\/|$))[^/\\]+)*$/;
 /**
@@ -206,6 +214,7 @@ class Builder {
     code:
       | "invalid-service-id"
       | "invalid-provenance"
+      | "resource-provider-namespace"
       | "missing-api-version"
       | "invalid-name"
       | "name-collision"
@@ -213,7 +222,7 @@ class Builder {
       | "lro-custom-link",
     format: Record<string, string>,
     target: DiagnosticTarget | undefined,
-    messageId?: "unknown" | "commit" | "overlayPair" | "overlayPath" | "overlayBlob",
+    messageId?: "unknown" | "commit" | "overlayPair" | "overlayPath" | "overlayBlob" | "conflict" | "invalid",
   ): void {
     this.failed = true;
     reportDiagnostic(this.program, {
@@ -277,6 +286,7 @@ class Builder {
       return undefined;
     }
     const ns = namespaces[0];
+    const rpNamespace = this.resourceProviderNamespace(ns);
     const root = this.sdk.sdkPackage.clients[0];
     const requested = this.options["api-version"];
     // Every version the service declares, not TCGC's client list trimmed to <= the selected one,
@@ -305,8 +315,42 @@ class Builder {
       title: getService(this.program, ns)?.title ?? ns.name,
       "api-version": apiVersion,
       "api-versions": apiVersions,
+      "resource-provider-namespace": rpNamespace,
       docs: getDoc(this.program, ns),
     };
+  }
+
+  /**
+   * The Azure resource provider namespace from exactly one source: the
+   * service's `@armProviderNamespace` (ARM), a clojure-scoped
+   * `@clientOption("resource-provider-namespace", ...)` on the service
+   * namespace (an overlay), or the resource-provider-namespace emitter option
+   * set by the cloazure-descriptors manifest. ADR 0028.
+   */
+  private resourceProviderNamespace(ns: Namespace): string | undefined {
+    const sources: [string, unknown][] = [];
+    const option = this.options["resource-provider-namespace"] ?? undefined;
+    if (option !== undefined) sources.push(["the resource-provider-namespace option", option]);
+    // getClientOptionValue resolves the clojure scope and walks up from the target's namespace.
+    const decorated = getClientOptionValue(this.sdk, { namespace: ns } as TspOperation, RESOURCE_PROVIDER_NAMESPACE_OPTION);
+    if (decorated !== undefined) sources.push([`@clientOption("${RESOURCE_PROVIDER_NAMESPACE_OPTION}")`, decorated]);
+    const arm = getArmProviderNamespace(this.program, ns);
+    if (arm !== undefined) sources.push(["@armProviderNamespace", arm]);
+    if (sources.length > 1) {
+      const list = sources.map(([source, value]) => `${source} "${String(value)}"`).join(", ");
+      this.error("resource-provider-namespace", { sources: list }, ns, "conflict");
+      return undefined;
+    }
+    if (sources.length === 0) {
+      this.error("resource-provider-namespace", {}, ns);
+      return undefined;
+    }
+    const [source, value] = sources[0];
+    if (typeof value !== "string" || !RESOURCE_PROVIDER_NAMESPACE.test(value)) {
+      this.error("resource-provider-namespace", { value: String(value), source }, ns, "invalid");
+      return undefined;
+    }
+    return value;
   }
 
   private auth(root: SdkClient): Auth[] {

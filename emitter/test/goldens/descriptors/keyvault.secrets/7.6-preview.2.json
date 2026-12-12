@@ -998,6 +998,7 @@
     ],
     "docs": "The key vault client performs cryptographic key operations and vault operations against the Key Vault service.",
     "id": "keyvault.secrets",
+    "resource-provider-namespace": "Microsoft.KeyVault",
     "title": "KeyVaultClient"
   },
   "types": {

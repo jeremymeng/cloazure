@@ -157,7 +157,7 @@
           [:provenance #(fields % :spec-repo :spec-commit :spec-directory
                                 :typespec-compiler :tcgc :emitter
                                 [:overlay (fn [overlay] (fields overlay :path :git-blob))])]
-          [:service #(fields % :id :title :api-version :api-versions :docs)]
+          [:service #(fields % :id :title :api-version :api-versions :resource-provider-namespace :docs)]
           [:auth (items auth)] [:clients (entries token client)]
           [:operations (entries token operation)] [:types (entries token type-definition)]))
 

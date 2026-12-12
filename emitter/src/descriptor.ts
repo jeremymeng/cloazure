@@ -170,6 +170,8 @@ export interface Descriptor {
     title: string;
     "api-version": string;
     "api-versions": string[];
+    /** Azure resource provider namespace (e.g. Microsoft.KeyVault); optional in the schema, always emitted. */
+    "resource-provider-namespace"?: string;
     docs?: string;
   };
   auth: Auth[];

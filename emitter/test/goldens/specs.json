@@ -5,10 +5,12 @@
   "services": [
     {
       "service-id": "keyvault.secrets",
+      "resource-provider-namespace": "Microsoft.KeyVault",
       "spec-directory": "specification/keyvault/data-plane/Secrets"
     },
     {
       "service-id": "appconfig",
+      "resource-provider-namespace": "Microsoft.AppConfiguration",
       "spec-directory": "specification/appconfiguration/data-plane/AppConfiguration"
     },
     {

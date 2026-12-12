@@ -8,17 +8,23 @@ import { $onEmit } from "../src/emitter.js";
 import type { CloazureEmitterOptions } from "../src/lib.js";
 import type { Client, Descriptor, Param, TypeRef } from "../src/descriptor.js";
 
-const Tester = createTester(resolve(import.meta.dirname, ".."), {
-  libraries: [
-    "@typespec/http",
-    "@typespec/rest",
-    "@typespec/versioning",
-    "@azure-tools/typespec-azure-core",
-    "@azure-tools/typespec-client-generator-core",
-  ],
+const LIBRARIES = [
+  "@typespec/http",
+  "@typespec/rest",
+  "@typespec/versioning",
+  "@azure-tools/typespec-azure-core",
+  "@azure-tools/typespec-client-generator-core",
+];
+const USING = ["Http", "Rest", "Versioning", "Azure.Core", "Azure.ClientGenerator.Core"];
+const Tester = createTester(resolve(import.meta.dirname, ".."), { libraries: LIBRARIES })
+  .importLibraries()
+  .using(...USING);
+/** Tester that also imports Azure.ResourceManager, for `@armProviderNamespace` services. */
+export const ArmTester = createTester(resolve(import.meta.dirname, ".."), {
+  libraries: [...LIBRARIES, "@azure-tools/typespec-azure-resource-manager"],
 })
   .importLibraries()
-  .using("Http", "Rest", "Versioning", "Azure.Core", "Azure.ClientGenerator.Core");
+  .using(...USING, "Azure.ResourceManager");
 
 const schema = JSON.parse(
   readFileSync(resolve(import.meta.dirname, "../../spec/descriptor/v1.schema.json"), "utf8"),
@@ -42,15 +48,22 @@ export const SPEC_OPTIONS = {
   "spec-directory": "specification/test",
 } as const;
 
+/** Default data-plane resource provider namespace; ARM tests pass `undefined` to use `@armProviderNamespace`. */
+export const TEST_RP_NAMESPACE = "Contoso.Test";
+
 /** Compiles an inline TypeSpec program and runs the emitter on it. */
-export async function emit(code: string, options: Partial<CloazureEmitterOptions> = {}): Promise<EmitResult> {
-  const [{ program, fs }, compileDiagnostics] = await Tester.compileAndDiagnose(code);
+export async function emit(
+  code: string,
+  options: Partial<CloazureEmitterOptions> = {},
+  tester: typeof Tester = Tester,
+): Promise<EmitResult> {
+  const [{ program, fs }, compileDiagnostics] = await tester.compileAndDiagnose(code);
   expect(compileDiagnostics.filter((d) => d.severity === "error").map((d) => `${d.code}: ${d.message}`)).toEqual([]);
   const emitterOutputDir = resolvePath("/out");
   await $onEmit({
     program,
     emitterOutputDir,
-    options: { "service-id": "test.service", ...SPEC_OPTIONS, ...options },
+    options: { "service-id": "test.service", "resource-provider-namespace": TEST_RP_NAMESPACE, ...SPEC_OPTIONS, ...options },
   } as unknown as EmitContext<CloazureEmitterOptions>);
   const outputs = new Map(
     [...fs.fs.entries()]
@@ -70,8 +83,9 @@ export async function emit(code: string, options: Partial<CloazureEmitterOptions
 export async function emitValid(
   code: string,
   options: Partial<CloazureEmitterOptions> = {},
+  tester: typeof Tester = Tester,
 ): Promise<{ descriptor: Descriptor; warnings: readonly Diagnostic[] }> {
-  const { descriptor, diagnostics } = await emit(code, options);
+  const { descriptor, diagnostics } = await emit(code, options, tester);
   expect(diagnostics.filter((d) => d.severity === "error").map((d) => `${d.code}: ${d.message}`)).toEqual([]);
   expect(descriptor).toBeDefined();
   assertValidDescriptor(descriptor!);
