@@ -1,6 +1,6 @@
 # ADR 0021: Generic client (base layer and descriptor layer)
 
-- Status: proposed (awaiting user review; see "Review items")
+- Status: accepted (reviewed by the user on 2026-12-12; see "Review outcome")
 - Date: 2026-12-12
 - Work item: [W3.5](https://github.com/jeremymeng/cloazure/issues/30)
 - Sources: [architecture section 7](../architecture.md#7-cloazureclient--the-generic-serviceclient),
@@ -151,16 +151,26 @@ Generated operations, the descriptor layer's analogue:
   `sub-client` (W6.1); `with-defaults` (W5.4); core.async wrappers (W6.3);
   tracing (W6.2); api-key auth.
 
-## Review items
+## Review outcome (2026-12-12)
 
-1. Raw requests throw on status >= 400 by default (decision 3).
-2. Per-call override of any client parameter, including endpoint and
+The user reviewed the proposed decisions and marked this ADR accepted. All
+six review choices were accepted as written:
+
+1. Raw requests throw on status >= 400 by default, like .NET and Java
+   protocol methods (decision 3).
+2. Operations succeed only on declared statuses; an undeclared 2xx is a
+   `fault` error, as in all six SDKs (decision 4).
+3. A call may override any client parameter, including endpoint and
    api-version (decision 6).
-3. The `:throw? false` error shape with `:cloazure/error` (decision 7).
-4. No default credential; base-layer credentials need explicit `:scopes`
-   (decision 9).
-5. Public names `request` / `request-async` and `with-descriptor`
-   (decision 1).
+4. `:throw? false` returns errors as
+   `{:status :headers :body :cloazure/error}` (decision 7).
+5. No implicit credential, and a base-layer credential needs explicit
+   `:scopes`; the pipeline keeps its defaults (retry and logging on,
+   redirects off, shared JDK transport) (decision 9).
+6. Naming and shape: `request` / `request-async` rather than `send`, and
+   `with-descriptor` (decision 1); `doc` returns data, and the `:validate`
+   hook resolves `cloazure.malli/validate!`, which W3.7 provides
+   (decision 10).
 
 Repository heads: Azure/azure-sdk-for-net `e4526217a579687eec756dd651844792da7e1b2d`,
 Azure/azure-sdk-for-java `706d0c8d43a513f1a19d07f3dd40b580afbd2d65`,
