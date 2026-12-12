@@ -169,7 +169,7 @@ Design: `cloazure-architecture.md` (cited as **A§n**). Descriptor contract: `cl
 - **W3.2**
   - D§6–7 paging/LRO, `lro-paging`, one file per api-version, provenance.
   - LRO final state per D§7: map TypeSpec `custom-operation-reference` to `operation-location` with a warning; fail emission with a clear diagnostic on `custom-link` (a future contract extension is needed if a pilot service hits it).
-  - Golden tests compile Key Vault Secrets, App Configuration and ARM Resources at pinned SHAs (recorded in `emitter/test/goldens/specs.json`) using the specs repo's lockfile at that SHA.
+  - Golden tests compile Key Vault Secrets, App Configuration and ARM Resources at pinned SHAs (recorded in `emitter/test/goldens/specs.json`) using the TypeSpec libraries pinned in `emitter/package-lock.json`, not the specs repo's toolchain (ADR 0014 decision 4).
   - Acceptance: goldens stable across two runs; schema-valid; ARM Resources includes resource-group create (LRO) and list (paging); vitest cases from inline `.tsp` programs show `custom-operation-reference` emitted as `operation-location` with a warning and `custom-link` failing with the diagnostic.
   - Follow-up from ADR 0014 decision 7 (accepted): an optional provenance field and emitter options recording the cloazure-descriptors overlay's path and git blob SHA; a contract change (schema, descriptor spec and fixtures together). The descriptors commit stays out of descriptors.
 - **W3.3**
@@ -187,7 +187,7 @@ Design: `cloazure-architecture.md` (cited as **A§n**). Descriptor contract: `cl
     - stub-transport tests from fixture examples;
     - `^:live` Key Vault `set-secret`/`get-secret` with a descriptor from a W3.2 golden, against a vault deployed from `services/keyvault-secrets/test-resources.bicep` (the agent writes the bicep).
 - **W3.6**
-  - `{:source :typespec :path|:spec …}` (A§6.3): sparse-clone at SHA into `~/.cloazure/cache/specs/<sha>`, `pnpm install --frozen-lockfile` with the specs repo's lockfile, build or link `emitter/`, run `tsp compile`; cache by (SHA or content hash, emitter commit, api-version); clear error if Node or pnpm is missing. Compile the given entrypoint as-is; never look up a cloazure-descriptors overlay automatically (ADR 0014).
+  - `{:source :typespec :path|:spec …}` (A§6.3): sparse-clone the spec directory at SHA into `~/.cloazure/cache/specs/<sha>`; `npm ci` a cloazure-pinned toolchain (the cloazure-descriptors `package.json`/`package-lock.json`, ADR 0014), not the specs repo's; build or link `emitter/`; run `tsp compile`; cache by (SHA or content hash, emitter commit, api-version); clear error if Node is missing. Compile the given entrypoint as-is; never look up a cloazure-descriptors overlay automatically (ADR 0014).
   - Acceptance: a `^:integration` test (needs Node) compiles KV Secrets from a pinned SHA.
 - **W3.7**
   - Malli registry from `:types`, per-op request/result schemas, `:validate` opt, and an `az/doc` enhancement via `requiring-resolve`.
@@ -202,12 +202,12 @@ Design: `cloazure-architecture.md` (cited as **A§n**). Descriptor contract: `cl
 | W3b.2 | Runtime resolution + `prefetch` tool | Agent | W3.3 | `descriptor/.../{resolve,cache,fetch}.clj`, `modules/descriptor/build/prefetch.clj` |
 
 - **W3b.1**
-  - `manifest.edn` for the three pilots; one overlay `<id>/client.tsp` per service (the compile entrypoint, ADR 0014); a root `tspconfig.yaml`; `toolchain/emitter.edn` (cloazure commit); `descriptors/**`; `index.json` with sha256.
-  - Generation starts with the ADR 0014 layout: a sparse, blobless checkout of each service's spec directory into gitignored `.specs/`, installed with `pnpm install --frozen-lockfile`, `node_modules` linked to `.specs/node_modules`, and the emitter installed there as a packed tarball. Validate this layout in CI before making it a requirement.
+  - `manifest.edn` for the three pilots; one overlay `<id>/client.tsp` per service (the compile entrypoint, ADR 0014); a root `tspconfig.yaml`; a root `package.json` + `package-lock.json` pinning the TypeSpec toolchain; `toolchain/emitter.edn` (cloazure commit); `descriptors/**`; `index.json` with sha256.
+  - Generation starts with the ADR 0014 layout: `npm ci` at the repo root, the emitter tarball installed into the same `node_modules`, and a sparse, blobless checkout of each service's spec directory into gitignored `.specs/` with nothing installed inside it. Validate this layout in CI before making it a requirement.
   - Compute each overlay's path and git blob SHA and pass them to the emitter once W3.2 adds the provenance field.
   - Onboarding tool: writes the manifest entry and a stub overlay importing the spec's `client.tsp`, or `main.tsp` if it has none.
   - Checks: fail when a manifest entry and an overlay don't match, or when an overlay's spec import isn't `<spec-directory>/{client,main}.tsp`; warn (never fail) when an overlay imports `main.tsp` but the spec has a `client.tsp` at the pinned commit.
-  - Workflows: regenerate on manifest/overlay/toolchain PRs, a scheduled bump check, tag releases.
+  - Workflows: regenerate on manifest/overlay/toolchain PRs (including the lockfile), a scheduled bump check, tag releases.
   - Acceptance: tag `2026.12.0` (or the current month) exists with three services; regeneration on a no-op PR produces no diff.
 - **W3b.2**
   - Classpath → cache → fetch (A§6.2), sha256 verification against `index.json`, `GITHUB_TOKEN` and a mirror base URL, `:fetch? false` / `CLOAZURE_OFFLINE`, and the `clj -T:cloazure prefetch` tool driven by `cloazure.edn`.

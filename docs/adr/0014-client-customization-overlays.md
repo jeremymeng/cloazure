@@ -88,60 +88,70 @@ checks against the spec.
    to a renamed or removed type or operation fails compilation instead of
    silently doing nothing.
 
-4. **Layout and import resolution.** The TypeSpec compiler resolves a
-   relative `import` against the directory of the importing file. It resolves
-   a library import (`@azure-tools/...`) with Node package lookup, starting
-   from the importing file's real path ([`loadScriptImports`][tsp-imports],
+4. **Layout, toolchain and import resolution.** The TypeSpec compiler
+   resolves a relative `import` against the directory of the importing file.
+   It resolves a library import (`@azure-tools/...`) with Node package lookup,
+   walking up from the importing file's real path
+   ([`loadScriptImports`][tsp-imports],
    [`resolveTypeSpecLibrary`][tsp-resolve-lib],
-   [`resolveModule` realpath][tsp-realpath]). So the spec's own imports resolve
-   from the specs checkout, and the overlay's imports resolve from
-   cloazure-descriptors. The layout below is the **initial approach**. W3b.1
-   validates it in CI before it becomes a requirement and may change details
-   (where the checkout lives, how the emitter is installed) by amending this
-   ADR. Only the `../.specs/` import prefix in decisions 1 and 6 follows from
-   it. The generator (W3b.1) sets up:
+   [`resolveModule` realpath][tsp-realpath]). It also resolves
+   `@typespec/compiler` and the emitter from the entrypoint's directory
+   ([`compile`][tsp-basedir], [version check][tsp-version]).
+
+   cloazure-descriptors therefore pins its own TypeSpec toolchain, the way
+   the Azure SDK repos do. Each SDK repo (.NET, Java, Python, JS, Go) checks
+   in `eng/emitter-package.json` and `eng/emitter-package-lock.json`, for
+   example [JS][js-emitter-pkg]. `tsp-client` sparse-checks out the spec
+   directory (plus any `additionalDirectories`), copies those two files in as
+   `package.json` and `package-lock.json`, runs `npm ci` and compiles
+   ([`sync`][tsp-client-sync], [`generate`][tsp-client-gen]). The spec repo's
+   own lockfile and `node_modules` are never used. The layout below is the
+   **initial approach**. W3b.1 validates it in CI before it becomes a
+   requirement, and may change details by amending this ADR:
 
    ```
    cloazure-descriptors/
      manifest.edn
+     package.json              ; pinned toolchain: compiler, http, rest, versioning, azure-core, TCGC, ...
+     package-lock.json
      tspconfig.yaml            ; shared, emitter-agnostic settings only
      keyvault.secrets/client.tsp
+     node_modules/             ; gitignored: npm ci from the lockfile above
      .specs/                   ; gitignored: sparse checkout of the spec directory at the service's pinned commit
-     node_modules -> .specs/node_modules   ; gitignored link made by the generator
    ```
 
    - Overlays import `../.specs/<spec-directory>/{client,main}.tsp`. The
      generator makes `.specs/` a sparse, blobless checkout (`git sparse-checkout
      set --cone <spec-directory>`, `git fetch --depth 1 --filter=blob:none`) of
      each service's pinned commit, so services are generated one at a time.
-     Cone mode always includes the repo's root files, so `package.json`,
-     `pnpm-lock.yaml` and `pnpm-workspace.yaml` are present for the install.
      For Key Vault Secrets this is 288 files (about 1.2 MB) and took about
      4 seconds. Most specs import only files inside their own directory plus
      libraries. A spec whose relative imports leave its directory fails to
      compile with a missing-file error; W3b.1 then adds that directory to the
-     sparse set (for example from an optional manifest field).
-   - `.specs/` is installed from the specs repo's own lockfile (architecture
-     section 6.1). The specs repo uses pnpm ([`packageManager`][specs-pkg],
-     [`pnpm-lock.yaml`][specs-lock]), so this is `pnpm install
-     --frozen-lockfile`. The `node_modules` link makes the overlay's library
-     imports resolve to the same packages. pnpm's top-level entries are
-     symlinks into `node_modules/.pnpm`, and the resolver uses real paths, so
-     both sides load the same files.
-   - The compiler also resolves `@typespec/compiler` and the emitter from the
-     entrypoint's directory, which is the overlay ([`compile`][tsp-basedir],
-     [version check][tsp-version]). The emitter must therefore be installed
-     into `.specs/node_modules` (as a packed tarball, so its TCGC peer
-     resolves to the specs' copy), not just linked from a cloazure checkout.
-     W3b.1 works out how to add it under pnpm without changing the specs'
-     lockfile.
-   - If two different versions of one library are loaded anyway, the compiler
+     sparse set (like `tsp-client`'s `additionalDirectories`, for example from
+     an optional manifest field).
+   - `npm ci` at the repo root installs one `node_modules`. Library imports
+     from the overlay and from every file under `.specs/` walk up to it, so
+     each library loads once, and no link or install inside `.specs/` is
+     needed. The generator never installs into `.specs/` and fails if
+     `.specs/node_modules` exists, because it would shadow the root copy.
+   - The emitter comes from the commit pinned in `toolchain/emitter.edn`. CI
+     builds it and installs the packed tarball into the root `node_modules`,
+     where its TCGC and compiler peers resolve to the pinned copies. npm
+     fails on a peer-range mismatch, so an incompatible toolchain bump fails
+     at install. W3b.1 decides whether the tarball is a `file:` entry in the
+     lockfile or installed after `npm ci`.
+   - Trade-off: library versions are ours, not those of each spec commit. A
+     spec that needs a newer library fails to compile (for example on an
+     unknown decorator), and the fix is a toolchain bump PR that regenerates
+     every service. Every Azure SDK repo makes the same trade-off. If two
+     different versions of one library are loaded anyway, the compiler
      reports `incompatible-library` ([`validateLoadedLibraries`][tsp-libs]).
-     Decorator state uses global `Symbol.for` keys
-     ([`createStateSymbol`][tsp-state]), so a second copy of the same version
-     still shares state.
-   - Local development uses the same layout (clone the specs into `.specs/`,
-     install, link), so editors and `tsp compile` see what CI sees.
+   - The specs repo's own toolchain (a pnpm workspace with
+     [`pnpm-lock.yaml`][specs-lock]) is not used, so neither pnpm nor the
+     specs repo's tooling packages are needed.
+   - Local development uses the same layout (`npm ci`, then sparse-check out
+     a spec into `.specs/`), so editors and `tsp compile` see what CI sees.
 
 5. **Which `tspconfig.yaml` and options apply.** The compiler looks for
    `tspconfig.yaml` from the entrypoint's directory upward
@@ -215,9 +225,12 @@ checks against the spec.
   changes that invalidate an overlay fail compilation in cloazure-descriptors
   CI.
 - Every onboarded service needs an overlay file, even a one-line one.
-- The generator owns the `.specs/` checkout, the `node_modules` link and
-  emitter installation. Compiling a spec directly, without that layout, gives
-  a descriptor without overlay customizations.
+- The generator owns the `.specs/` checkout, the root `npm ci` and emitter
+  installation. Compiling a spec directly, without that layout, gives a
+  descriptor without overlay customizations.
+- TypeSpec library versions change only through toolchain bump PRs in
+  cloazure-descriptors, which regenerate every service, as with
+  `toolchain/emitter.edn`.
 - Direct `.tsp` loading (architecture section 6.3, W3.6) compiles the entrypoint
   it is given as-is and never looks up an overlay itself. Users who want
   released naming point it at an overlay inside a cloazure-descriptors
@@ -228,19 +241,23 @@ checks against the spec.
 The user reviewed the proposed decisions and marked this ADR accepted:
 
 - Accepted decisions 1-3, 5, 6, 9 and 10 as written.
-- Decision 4: the `.specs/` checkout, the `node_modules` link and the
-  tarball-installed emitter are the initial approach. W3b.1 validates them in
-  CI before they become a requirement.
+- Decision 4: the `.specs/` checkout and the pinned root toolchain are the
+  initial approach. W3b.1 validates them in CI before they become a
+  requirement.
 - Decision 7: record the overlay's path and git blob SHA per descriptor. The
   descriptors commit stays with the release tag and index, so unchanged
   descriptors remain byte-identical. No schema change in this ADR; the field
   is a W3.2 contract change and W3b.1 fills it.
 - Decision 8: entrypoint drift stays warning-only.
-- Follow-up from review: `.specs/` is a sparse, blobless checkout of the
-  service's spec directory, not a full clone (decision 4).
+- Follow-ups from review (decision 4): `.specs/` is a sparse, blobless
+  checkout of the service's spec directory, not a full clone. The toolchain
+  is pinned by cloazure-descriptors' own `package.json` and lockfile, like the
+  SDK repos' `eng/emitter-package.json`, instead of installing the specs
+  repo's lockfile into `.specs/` and linking `node_modules` to it.
 - Direct `.tsp` loading stays explicit: no automatic overlay lookup.
-- Fixed stale examples in the docs: the specs repo uses pnpm, and Key Vault
-  Secrets lives in `specification/keyvault/data-plane/Secrets`.
+- Fixed stale docs: the specs repo's npm lockfile no longer exists (it uses a
+  pnpm workspace), and Key Vault Secrets lives in
+  `specification/keyvault/data-plane/Secrets`.
 - Status at review: H1 ([#5](https://github.com/jeremymeng/cloazure/issues/5))
   is done and `jeremymeng/cloazure-descriptors` is public. W3b.1
   ([#33](https://github.com/jeremymeng/cloazure/issues/33)) still depends on
@@ -251,8 +268,10 @@ The user reviewed the proposed decisions and marked this ADR accepted:
 [tcgc-scope]: https://github.com/Azure/typespec-azure/blob/8f4fc2f3b13f1e534ec76a42011e9f43025ec752/packages/typespec-client-generator-core/src/internal-utils.ts#L143-L166
 [tcgc-decs]: https://github.com/Azure/typespec-azure/blob/8f4fc2f3b13f1e534ec76a42011e9f43025ec752/packages/typespec-client-generator-core/lib/decorators.tsp
 [kv-client]: https://github.com/Azure/azure-rest-api-specs/blob/99aa1b09f5ef59e56dedd40d56a1c76c756afcb5/specification/keyvault/data-plane/Secrets/client.tsp#L1-L25
-[specs-pkg]: https://github.com/Azure/azure-rest-api-specs/blob/99aa1b09f5ef59e56dedd40d56a1c76c756afcb5/package.json
 [specs-lock]: https://github.com/Azure/azure-rest-api-specs/blob/99aa1b09f5ef59e56dedd40d56a1c76c756afcb5/pnpm-lock.yaml
+[js-emitter-pkg]: https://github.com/Azure/azure-sdk-for-js/blob/52eb93e0e8bebf8b90e12c5ce6d59aa925291e6f/eng/emitter-package.json
+[tsp-client-sync]: https://github.com/Azure/azure-sdk-tools/blob/6fefca4868935b2c4b4ef90b91d784f5286acb50/tools/tsp-client/src/commands.ts#L368-L416
+[tsp-client-gen]: https://github.com/Azure/azure-sdk-tools/blob/6fefca4868935b2c4b4ef90b91d784f5286acb50/tools/tsp-client/src/commands.ts#L466-L500
 [kv-main]: https://github.com/Azure/azure-rest-api-specs/blob/99aa1b09f5ef59e56dedd40d56a1c76c756afcb5/specification/keyvault/data-plane/Secrets/main.tsp#L1-L6
 [tsp-imports]: https://github.com/microsoft/typespec/blob/e06f6b34fdad9d7f49bfc084a598b03c60684e9a/packages/compiler/src/core/source-loader.ts#L196-L236
 [tsp-resolve-lib]: https://github.com/microsoft/typespec/blob/e06f6b34fdad9d7f49bfc084a598b03c60684e9a/packages/compiler/src/core/source-loader.ts#L303-L330
@@ -260,7 +279,6 @@ The user reviewed the proposed decisions and marked this ADR accepted:
 [tsp-basedir]: https://github.com/microsoft/typespec/blob/e06f6b34fdad9d7f49bfc084a598b03c60684e9a/packages/compiler/src/core/program.ts#L406-L414
 [tsp-version]: https://github.com/microsoft/typespec/blob/e06f6b34fdad9d7f49bfc084a598b03c60684e9a/packages/compiler/src/core/program.ts#L942-L990
 [tsp-libs]: https://github.com/microsoft/typespec/blob/e06f6b34fdad9d7f49bfc084a598b03c60684e9a/packages/compiler/src/core/program.ts#L528-L578
-[tsp-state]: https://github.com/microsoft/typespec/blob/e06f6b34fdad9d7f49bfc084a598b03c60684e9a/packages/compiler/src/core/library.ts#L78-L80
 [tsp-config]: https://github.com/microsoft/typespec/blob/e06f6b34fdad9d7f49bfc084a598b03c60684e9a/packages/compiler/src/config/config-to-options.ts#L54-L68
 [tsp-find]: https://github.com/microsoft/typespec/blob/e06f6b34fdad9d7f49bfc084a598b03c60684e9a/packages/compiler/src/config/config-loader.ts#L29-L81
 [net-sim]: https://github.com/microsoft/typespec/blob/64ff7c6b9ac1463bbf0e6c1667fa4ae928b206ab/packages/http-client-csharp/generator/Microsoft.TypeSpec.Generator/src/SourceInput/SourceInputModel.cs#L13-L40
