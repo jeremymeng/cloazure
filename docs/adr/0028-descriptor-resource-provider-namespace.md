@@ -1,6 +1,7 @@
 # ADR 0028: Resource provider namespace in descriptors
 
-- Status: proposed (for user review)
+- Status: proposed (open questions answered by the user on 2026-12-12; see
+  "Review outcome")
 - Date: 2026-12-12
 - Work item: [#87](https://github.com/jeremymeng/cloazure/issues/87)
 - Contracts: [descriptor spec §2](../descriptor-spec.md) (service),
@@ -54,34 +55,53 @@ provider namespace option; their `namespace` options are code namespaces
 2. **Exactly one source, enforced by the emitter.** An ARM service takes
    it from `getArmProviderNamespace` on the service namespace, and so uses
    the TypeSpec namespace when the decorator has no argument. A data-plane
-   service takes it from the new `resource-provider-namespace` emitter
-   option, which cloazure-descriptors fills from the manifest entry's
-   `:resource-provider-namespace`. Setting both (even if the values are
-   equal) or neither fails emission with the
+   service takes it from one of:
+   - the new `resource-provider-namespace` emitter option, which
+     cloazure-descriptors fills from the manifest entry's
+     `:resource-provider-namespace`; or
+   - TCGC's `@clientOption` scoped to `"clojure"` on the service namespace,
+     declared in TypeSpec, typically in the overlay:
+
+     ```typespec
+     #suppress "@azure-tools/typespec-client-generator-core/client-option" "cloazure resource provider namespace"
+     @@clientOption(KeyVault, "resource-provider-namespace", "Microsoft.KeyVault", "clojure");
+     ```
+
+     `@clientOption` is TCGC's mechanism for language-scoped emitter
+     options ([C1]); its warning must be suppressed. The emitter reads it
+     with `getClientOptionValue` ([C2]), which honours the scope, so a value
+     scoped to another language is ignored. TCGC keeps one `@clientOption`
+     per target and scope, so the service namespace can carry only this
+     clojure-scoped option. A cloazure-owned decorator would avoid that,
+     but would make the emitter ship a TypeSpec library, which its packed
+     tarball doesn't include today.
+
+   More than one source (even with equal values) or none fails emission
+   with the
    `@cloazure/typespec-emitter/resource-provider-namespace` diagnostic, so
    new descriptors always carry it. cloazure-descriptors doesn't need to
    classify services as ARM by path. The emitter now has a peer dependency
    on `@azure-tools/typespec-azure-resource-manager` for
    `getArmProviderNamespace`.
-3. **Format.** `^[A-Z][A-Za-z0-9]*(\.[A-Z][A-Za-z0-9]*)+$`, checked by the
-   schema, the emitter (for both sources), the loader and
-   `cloazure.descriptor.typespec/load`. There's no `Microsoft.` prefix
-   requirement (third-party providers such as `Dynatrace.Observability`
-   are valid). No upstream generator validates the value, so this rule is
-   ours: it matches the dotted PascalCase form of the TypeSpec ARM specs
-   and the SDK constants above, and it rejects URL-casing such as
-   `microsoft.insights`. Loosening it later is compatible with existing
-   descriptors.
+3. **Format.** `^[A-Za-z][A-Za-z0-9]*(\.[A-Za-z][A-Za-z0-9]*)+$`: two or
+   more dot-separated segments of letters and digits, each starting with a
+   letter. It is checked by the schema, the emitter (for every source), the
+   loader and `cloazure.descriptor.typespec/load`. There's no `Microsoft.`
+   prefix requirement (third-party providers such as
+   `Dynatrace.Observability` are valid), and lower-case segments such as
+   `microsoft.insights` are accepted. No upstream generator validates the
+   value, so this rule is ours.
 4. **Optional for compatibility.** The field is optional in v1. Descriptors
    emitted before it, and handwritten fixtures, still load; older
    runtimes ignore it (ADR 0016 projection). When present, the loader
    rejects a malformed value with reason `:resource-provider-namespace` at
    `[:service :resource-provider-namespace]`.
 5. **Local TypeSpec loading.** An overlay in a cloazure-descriptors
-   checkout takes the namespace from its manifest entry. A new
-   `:resource-provider-namespace` option covers other data-plane `:path` and
-   `:spec` sources; it is part of the compile cache key. Without it, a
-   data-plane spec fails to compile with the emitter's diagnostic.
+   checkout takes the namespace from its manifest entry, or from its own
+   `@clientOption`. A new `:resource-provider-namespace` option covers other
+   data-plane `:path` and `:spec` sources; it is part of the compile cache
+   key. Without any source, a data-plane spec fails to compile with the
+   emitter's diagnostic.
 6. **Tracing.** The client adds the descriptor's value to
    `[:cloazure/ctx :operation]` as `:resource-provider-namespace`.
    `cloazure.otel` sets `azure.resource_provider.namespace` from the
@@ -101,12 +121,15 @@ provider namespace option; their `namespace` options are code namespaces
 - Goldens and spec fixtures record the field; the ARM golden pins the
   derived value.
 
-## Open questions for review
+## Review outcome (2026-12-12)
 
-1. Is the format rule (decision 3) right, or should it accept lower-case
-   segments too?
-2. Should data-plane namespaces stay manifest-only, or should an overlay
-   also be able to declare one in TypeSpec?
+The user answered the two open questions:
+
+1. **Format.** Lower-case segments are fine, so decision 3 accepts
+   `microsoft.insights`.
+2. **TypeSpec declaration.** Data-plane services may also declare the
+   namespace in TypeSpec, which decision 2 adds as the clojure-scoped
+   `@clientOption`.
 
 [N1]: https://github.com/Azure/azure-sdk-for-net/blob/e4526217a579687eec756dd651844792da7e1b2d/sdk/core/Azure.Core/src/Shared/ClientDiagnostics.cs#L57-L71
 [N2]: https://github.com/Azure/azure-sdk-for-net/blob/e4526217a579687eec756dd651844792da7e1b2d/sdk/core/Azure.Core/src/Shared/DiagnosticScopeFactory.cs#L74-L77
@@ -132,3 +155,5 @@ provider namespace option; their `namespace` options are code namespaces
 [A3]: https://github.com/Azure/typespec-azure/blob/8f4fc2f3b13f1e534ec76a42011e9f43025ec752/packages/typespec-azure-resource-manager/src/namespace.ts#L260-L285
 [A4]: https://github.com/Azure/typespec-azure/blob/8f4fc2f3b13f1e534ec76a42011e9f43025ec752/packages/typespec-client-generator-core/src/package.ts#L97-L160
 [S1]: https://github.com/Azure/azure-rest-api-specs/blob/99aa1b09f5ef59e56dedd40d56a1c76c756afcb5/specification/keyvault/data-plane/Secrets/tspconfig.yaml#L21-L64
+[C1]: https://github.com/Azure/typespec-azure/blob/8f4fc2f3b13f1e534ec76a42011e9f43025ec752/packages/typespec-client-generator-core/lib/decorators.tsp#L1299-L1344
+[C2]: https://github.com/Azure/typespec-azure/blob/8f4fc2f3b13f1e534ec76a42011e9f43025ec752/packages/typespec-client-generator-core/src/decorators.ts#L2278-L2311

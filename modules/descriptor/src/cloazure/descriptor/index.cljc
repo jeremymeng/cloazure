@@ -226,7 +226,7 @@
 
 (def ^:private resource-provider-namespace
   "Same rule as the schema's service.resource-provider-namespace (ADR 0028)."
-  #"[A-Z][A-Za-z0-9]*(?:\.[A-Z][A-Za-z0-9]*)+")
+  #"[A-Za-z][A-Za-z0-9]*(?:\.[A-Za-z][A-Za-z0-9]*)+")
 
 (defn build
   "Checks a normalized descriptor's references and builds its derived indexes.

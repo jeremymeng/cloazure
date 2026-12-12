@@ -42,6 +42,7 @@
     (is (validate! {:source :typespec :path "x" :ref "2026.12.0" :service-id "keyvault.secrets"}))
     (is (validate! {:source :typespec :path "x" :ref "users/me/branch" :build-emitter? true}))
     (is (validate! {:source :typespec :path "x" :resource-provider-namespace "Dynatrace.Observability"}))
+    (is (validate! {:source :typespec :path "x" :resource-provider-namespace "microsoft.insights"}))
     (doseq [[opts why] [[{:source :typespec} "neither :path nor :spec"]
                         [{:source :typespec :path "x" :spec spec} "both"]
                         [{:source :descriptors :path "x"} "wrong source"]
@@ -53,8 +54,8 @@
                         [{:source :typespec :path "x" :build-emitter? "yes"} "non-boolean build-emitter?"]
                         [{:source :typespec :path "x" :api-version "all"} "all versions"]
                         [{:source :typespec :path "x" :service-id "KeyVault"} "bad service id"]
-                        [{:source :typespec :path "x" :resource-provider-namespace "microsoft.keyvault"}
-                         "lower-case resource provider namespace"]
+                        [{:source :typespec :path "x" :resource-provider-namespace "Microsoft.Key-Vault"}
+                         "hyphen in resource provider namespace"]
                         [{:source :typespec :path "x" :resource-provider-namespace "KeyVault"}
                          "single-segment resource provider namespace"]]]
       (testing why

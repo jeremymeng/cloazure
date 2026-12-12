@@ -142,7 +142,12 @@
          (get-in (load-data (assoc-in (raw "kv-secrets-mini") ["service" "resource-provider-namespace"]
                                       "Dynatrace.Observability"))
                  [:service :resource-provider-namespace])))
-  (doseq [value ["microsoft.keyvault" "KeyVault" "Microsoft..KeyVault" "Microsoft.Key-Vault" "" nil 1]]
+  (is (= "microsoft.insights"
+         (get-in (load-data (assoc-in (raw "kv-secrets-mini") ["service" "resource-provider-namespace"]
+                                      "microsoft.insights"))
+                 [:service :resource-provider-namespace]))
+      "lower-case segments are valid")
+  (doseq [value ["KeyVault" "1Microsoft.KeyVault" "Microsoft..KeyVault" "Microsoft.Key-Vault" "" nil 1]]
     (testing (pr-str value)
       (let [data (failure #(load-data (assoc-in (raw "kv-secrets-mini")
                                                 ["service" "resource-provider-namespace"] value)))]

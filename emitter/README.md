@@ -30,7 +30,7 @@ tsp compile . --emit @cloazure/typespec-emitter \
 | `spec-directory` | yes | Recorded as `provenance.spec-directory`; the spec's directory in that repository. |
 | `overlay-path` | with `overlay-git-blob` | Recorded as `provenance.overlay.path`; the overlay's path in cloazure-descriptors, e.g. `keyvault.secrets/client.tsp`. |
 | `overlay-git-blob` | with `overlay-path` | Recorded as `provenance.overlay.git-blob`; the overlay's 40-hex git blob SHA (`git hash-object`). |
-| `resource-provider-namespace` | data plane only | Recorded as `service.resource-provider-namespace`, e.g. `Microsoft.KeyVault`. An ARM service takes it from `@armProviderNamespace` instead and must not set it; setting both, or neither, fails emission ([ADR 0028](../docs/adr/0028-descriptor-resource-provider-namespace.md)). |
+| `resource-provider-namespace` | data plane only | Recorded as `service.resource-provider-namespace`, e.g. `Microsoft.KeyVault`. Instead, an ARM service takes it from `@armProviderNamespace`, and a data-plane overlay may declare it with `@@clientOption(<service namespace>, "resource-provider-namespace", "<value>", "clojure")` (suppressing TCGC's `client-option` warning). Exactly one source is required ([ADR 0028](../docs/adr/0028-descriptor-resource-provider-namespace.md)). |
 
 The emitter copies the spec source options into `provenance` verbatim and adds
 the compiler, TCGC and emitter versions; it never invents provenance values.

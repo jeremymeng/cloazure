@@ -54,7 +54,7 @@ const optionsSchema: JSONSchemaType<CloazureEmitterOptions> = {
       type: "string",
       nullable: true,
       description:
-        "Recorded as service.resource-provider-namespace for a data-plane service (e.g. Microsoft.KeyVault), from the cloazure-descriptors manifest. Must be omitted for a service that declares @armProviderNamespace.",
+        "Recorded as service.resource-provider-namespace for a data-plane service (e.g. Microsoft.KeyVault), from the cloazure-descriptors manifest. Must be omitted when the service declares @armProviderNamespace or a clojure-scoped @clientOption(\"resource-provider-namespace\").",
     },
   },
   required: ["service-id", "spec-repo", "spec-commit", "spec-directory"],
@@ -83,9 +83,9 @@ export const $lib = createTypeSpecLibrary({
       severity: "error",
       messages: {
         default:
-          "The service has no resource provider namespace: set the resource-provider-namespace emitter option for a data-plane service, or declare @armProviderNamespace for an ARM service.",
-        both: paramMessage`The resource-provider-namespace option ("${"option"}") is set but the service declares @armProviderNamespace ("${"arm"}"); use exactly one source.`,
-        invalid: paramMessage`Resource provider namespace "${"value"}" (from ${"source"}) must be dot-separated segments that each start with an upper-case letter followed by letters or digits, e.g. Microsoft.KeyVault.`,
+          'The service has no resource provider namespace: for a data-plane service, set the resource-provider-namespace emitter option or add @@clientOption(<service namespace>, "resource-provider-namespace", "<value>", "clojure") to the overlay; an ARM service declares @armProviderNamespace.',
+        conflict: paramMessage`The resource provider namespace is set by more than one source (${"sources"}); use exactly one.`,
+        invalid: paramMessage`Resource provider namespace "${"value"}" (from ${"source"}) must be two or more dot-separated segments of letters and digits, each starting with a letter, e.g. Microsoft.KeyVault.`,
       },
     },
     "missing-api-version": {

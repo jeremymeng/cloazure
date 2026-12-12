@@ -247,7 +247,7 @@
 
 (def ^:private resource-provider-namespace-pattern
   "Same rule as the descriptor schema's service.resource-provider-namespace (ADR 0028)."
-  #"[A-Z][A-Za-z0-9]*(?:\.[A-Z][A-Za-z0-9]*)+")
+  #"[A-Za-z][A-Za-z0-9]*(?:\.[A-Za-z][A-Za-z0-9]*)+")
 
 (defn sha?
   "True for a full lower-case commit SHA: 40 hex digits (SHA-1) or 64 (SHA-256)."
@@ -290,7 +290,7 @@
   (when (and (some? resource-provider-namespace)
              (not (and (string? resource-provider-namespace)
                        (re-matches resource-provider-namespace-pattern resource-provider-namespace))))
-    (incorrect! "Expected :resource-provider-namespace to be dot-separated segments starting with upper-case letters, e.g. Microsoft.KeyVault"
+    (incorrect! "Expected :resource-provider-namespace to be two or more dot-separated segments of letters and digits, e.g. Microsoft.KeyVault"
                 {:cloazure.descriptor/value resource-provider-namespace}))
   (when (and (some? ref) (not (and (string? ref) (re-matches ref-pattern ref)
                                    (not-any? #{"." ".."} (str/split ref #"/")))))
@@ -923,8 +923,10 @@
     :resource-provider-namespace  the Azure resource provider namespace,
                   e.g. \"Microsoft.KeyVault\", recorded in the descriptor's
                   service (ADR 0028). Defaults to the overlay's manifest entry.
-                  A data-plane spec needs it from one of the two; an ARM spec
-                  takes it from @armProviderNamespace and must not set it.
+                  A data-plane spec needs it from this option, the manifest
+                  entry or a clojure-scoped @clientOption in the TypeSpec; an
+                  ARM spec takes it from @armProviderNamespace. Setting more
+                  than one source fails compilation.
     :ref          cloazure-descriptors tag, branch or full SHA (40 or 64 hex)
                   whose toolchain to use; defaults to default-ref. Tags and
                   branches are resolved to their commit with git ls-remote on
