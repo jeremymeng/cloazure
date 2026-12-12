@@ -142,3 +142,63 @@ sanitizer removal option.
 
 [kv-js]: https://github.com/Azure/azure-sdk-for-js/blob/52eb93e0e8bebf8b90e12c5ce6d59aa925291e6f/sdk/keyvault/keyvault-secrets/test/public/utils/testAuthentication.ts#L25-L60
 [kv-py]: https://github.com/Azure/azure-sdk-for-python/blob/e5345c9da5382ac718401360bd48bda350e3e3c3/sdk/keyvault/azure-keyvault-secrets/tests/conftest.py#L45-L63
+
+## Amendment (2026-12-12): per-service sanitizer removal
+
+Approved for W5.3 ([#39](https://github.com/jeremymeng/cloazure/issues/39));
+see [ADR 0029](0029-appconfig-pilot.md) for the evidence.
+In review, the user chose per-service configuration over adding a named
+profile to `cloazure.test` for each service. This replaces the Key Vault
+amendment's "there is no general sanitizer removal option".
+
+`start-recording!` accepts `:remove-sanitizers ["AZSDKnnnn" ...]`. After the
+mandatory defaults, the declared secrets and the session's `:sanitizers` are
+installed, setup removes exactly those central IDs for that recording ID and
+requires the proxy to confirm every one; otherwise the session is discarded
+before it receives traffic. Values that are not a sequence of `AZSDK` plus four
+digits are rejected, even in live mode. Each service declares its options in
+its own test code and uses them for both record and playback. This matches the
+other SDKs, where each package's tests remove central sanitizers themselves
+([.NET][ac-net], [JS][ac-js], [Python][ac-py], [Java][ac-java], [Go][ac-go]).
+
+Guardrails:
+
+- The upstream defaults remain the baseline. Every removed ID must be
+  justified in the service's ADR, with the narrower replacement sanitizers
+  that keep only synthetic values.
+- A service that removes any central sanitizer must commit a sanitizer test
+  that scans its recordings for the service's resource names, synthetic
+  secrets, non-zero GUIDs, credentials and any value the removed rules
+  would have redacted.
+- Ordinary sessions and all other defaults are unchanged. JSON `value`, IDs,
+  GUIDs and credentials stay redacted unless an approved ADR says otherwise.
+
+The Key Vault `:sanitizer-profile :key-vault-secrets` stays as approved; moving
+it to these options is tracked in
+[#94](https://github.com/jeremymeng/cloazure/issues/94).
+
+### First use: App Configuration
+
+Four central rules break App Configuration playback: `AZSDK2030` replaces the
+snapshot `Operation-Location` with `https://example.com`, so the LRO engine
+polls a URL that was never recorded; `AZSDK3490` (`$..etag`) turns the etag
+sent in `If-Match` into `Sanitized`, so the first conditional write no longer
+matches; `AZSDK3447` (`$.key`) and `AZSDK3493` (`$..name`) erase the
+key-value, key, label and snapshot names the scenario asserts. The .NET test
+framework and the JS, Python, Java and Go App Configuration tests all remove
+some or all of these (links above).
+
+`cloazure.appconfig.sanitizers/recording-options` removes those four IDs.
+It first redacts `*.azconfig.io` hosts to `sanitized-store`, then installs
+narrower replacements:
+
+- `Operation-Location` is kept only as
+  `https://sanitized-store.azconfig.io/operations?snapshot=pilot-…&api-version=…`;
+  anything else becomes `Sanitized`;
+- `$.key` is kept only for `pilot/…` keys, `$..name` only for `pilot…` names,
+  and `$..etag` only for 1–64 character `[A-Za-z0-9_-]` tokens.
+[ac-net]: https://github.com/Azure/azure-sdk-for-net/blob/e4526217a579687eec756dd651844792da7e1b2d/sdk/core/Azure.Core.TestFramework/src/RecordedTestBase.cs#L123-L148
+[ac-js]: https://github.com/Azure/azure-sdk-for-js/blob/52eb93e0e8bebf8b90e12c5ce6d59aa925291e6f/sdk/appconfiguration/app-configuration/test/public/utils/testHelpers.ts#L35-L40
+[ac-py]: https://github.com/Azure/azure-sdk-for-python/blob/e5345c9da5382ac718401360bd48bda350e3e3c3/sdk/appconfiguration/azure-appconfiguration/tests/conftest.py#L98-L105
+[ac-java]: https://github.com/Azure/azure-sdk-for-java/blob/706d0c8d43a513f1a19d07f3dd40b580afbd2d65/sdk/appconfiguration/azure-data-appconfiguration/src/test/java/com/azure/data/appconfiguration/ConfigurationClientTestBase.java#L53-L54
+[ac-go]: https://github.com/Azure/azure-sdk-for-go/blob/ebcf913f7a0f90c1a3d0e1520c2752041c6c2695/sdk/data/azappconfig/utils_test.go#L53-L65

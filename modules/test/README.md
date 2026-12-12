@@ -115,10 +115,19 @@ compressed/encoded payloads, and arbitrary repeated custom headers require
 service-specific sanitizers or must not be recorded. Never use real secrets as
 test data. Inspect generated recordings before committing. Do not remove
 defaults to make a test pass; add a narrowly scoped service sanitizer instead.
-The approved `:sanitizer-profile :key-vault-secrets` is the only exception:
-it replaces the central `AZSDK3430` rule for that session with one that
-preserves host-redacted `pilot-` secret IDs and versions. All other IDs are
-redacted. Use the same profile for recording and playback.
+Exceptions are explicit and per session, each justified by an ADR 0020
+amendment. Use the same options for recording and playback.
+
+- `:remove-sanitizers ["AZSDKnnnn" ...]` removes those central sanitizers
+  removes those central sanitizers for that session after `:sanitizers`
+  installs narrower replacements, and requires the proxy to confirm each
+  removal. Each service declares its own removals, justifies each ID in its
+  ADR and commits a sanitizer test over its recordings. App Configuration's
+  options live in `cloazure.appconfig.sanitizers`.
+- `:sanitizer-profile :key-vault-secrets` replaces the central `AZSDK3430`
+  rule for that session with one that preserves host-redacted `pilot-` secret
+  IDs and versions. All other IDs are redacted.
+
 Sanitizers run inside the proxy before persistence and during playback
 matching; recordings are never hand-edited or post-processed.
 

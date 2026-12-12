@@ -64,6 +64,9 @@
                 "dir/../outside" "dir//file"]]
     (is (thrown-with-msg? clojure.lang.ExceptionInfo #"Recording file"
                           (sut/start-recording! nil {:mode :record :recording-file path}))))
+  (doseq [ids ["AZSDK3430" ["AZSDK343"] ["azsdk3430"] [:AZSDK3430] ["AZSDK3430 "]]]
+    (is (thrown-with-msg? clojure.lang.ExceptionInfo #"central sanitizer IDs"
+                          (sut/start-recording! nil {:mode :live :remove-sanitizers ids}))))
   (doseq [url ["http://remote.test" "https://localhost:5001"
                "http://user:password@localhost:5000" "http://localhost:5000/path"
                "http://localhost:5000?token=unsafe"]]
