@@ -167,7 +167,7 @@ The engines live in core and **do not know about clients or descriptors' Clojure
 - the initial wire request.
 
 Model decoding happens in the client after the engine returns raw pages or the final response.
-- **Paging**: `cloazure.core.paging/pages` returns a lazy seq of wire responses. `pages-async` returns a `CompletableFuture` per page. The client wraps both as `az/pages` / `az/items`, decoding each page.
+- **Paging** ([ADR 0023](adr/0023-paging-engine.md)): `cloazure.core.paging/pages` returns a lazy, unchunked seq of wire pages, and `page-async` returns a `CompletableFuture` of one page at a string continuation (the next link or token). The client wraps them as `az/pages`, `az/items`, `az/page-async` and `az/page-fn` (a `cloazure.async/items-chan` page supplier), decoding each page with the codec.
 - **LRO**: a poller is a record implementing `poll!`, `done?`, `result` and `resume-token`.
   - Strategies are selected from response headers: `Operation-Location`, then `Azure-AsyncOperation`, then `Location`, then status on the resource. `final-state-via` decides where the final result comes from.
   - Poll intervals honor `Retry-After`, defaulting to `polling.default-interval-ms`.

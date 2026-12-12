@@ -1,6 +1,6 @@
 (ns cloazure.client-live-test
-  "Live Key Vault round-trip through the generic client with a W3.2 golden
-   descriptor (plan W3.5 and W3.4 acceptance).
+  "Live Key Vault round-trip and get-secrets paging through the generic client
+   with a W3.2 golden descriptor (plan W3.5, W3.4 and W4.1 acceptance).
 
    Uses the vault at KEYVAULT_URL when set. Otherwise it deploys
    services/keyvault-secrets/test-resources.bicep with the az CLI into a new
@@ -153,6 +153,41 @@
             (when (System/getenv "KEYVAULT_URL")
               (try (az/invoke client {:op :delete-secret :request {:secret-name secret-name}})
                    (catch Exception _ nil)))))))))
+
+(deftest ^:live key-vault-get-secrets-paging
+  (with-vault
+    (fn [url]
+      (let [client (kv-client url)
+            prefix (str "cloazure-paging-" (subs (str (UUID/randomUUID)) 0 8) "-")
+            names (mapv #(str prefix %) (range 3))]
+        (try
+          (doseq [n names]
+            (az/invoke client {:op :set-secret :request {:secret-name n :parameters {:value "v"}}}))
+          (let [invocation {:op :get-secrets :request {:maxresults 1}}
+                pages (vec (az/pages client invocation))
+                ids (into #{} (comp (mapcat :items) (map :id)) pages)]
+            (testing "maxresults=1 splits the listing over several pages"
+              (is (<= 3 (count pages)))
+              (is (every? #(<= (count (:items %)) 1) pages))
+              (is (every? :continuation (butlast pages)))
+              (is (nil? (:continuation (peek pages)))))
+            (testing "items cover every secret and decode"
+              (is (every? (fn [n] (some #(str/ends-with? % (str "/secrets/" n)) ids)) names))
+              (is (every? #(instance? Instant (get-in % [:attributes :created]))
+                          (az/items client invocation))))
+            (testing "page-async walks the same pages by continuation"
+              (let [async-ids (loop [continuation nil, out []]
+                                (let [page (.get ^CompletableFuture
+                                            (az/page-async client (assoc invocation :continuation continuation))
+                                                 60 TimeUnit/SECONDS)
+                                      out (into out (map :id) (:items page))]
+                                  (if-let [next (:continuation page)] (recur next out) out)))]
+                (is (= ids (set async-ids))))))
+          (finally
+            (when (System/getenv "KEYVAULT_URL")
+              (doseq [n names]
+                (try (az/invoke client {:op :delete-secret :request {:secret-name n}})
+                     (catch Exception _ nil))))))))))
 
 (deftest ^:live arm-subscriptions-without-descriptor
   (let [client (az/client {:endpoint "https://management.azure.com"

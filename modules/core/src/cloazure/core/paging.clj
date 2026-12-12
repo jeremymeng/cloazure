@@ -1,0 +1,296 @@
+(ns cloazure.core.paging
+  "The paging engine (architecture section 4.7, ADR 0023). It works on wire
+   requests and responses only and knows nothing about clients or the model
+   codec.
+
+   A paging spec is the descriptor's paging metadata (descriptor spec section
+   6) with parameter names resolved to wire locations:
+
+     {:item-path          [\"value\"]          ; wire path to the page's items
+      :next-link-path     [\"nextLink\"]       ; wire path to the next link, or
+      :next-link-reinject [\"api-version\"]    ; wire query names whose first-
+                                               ; request values replace the
+                                               ; next link's
+      :next-link-request  (fn [request next-link] wire-request)  ; optional
+      :continuation       {:request  {:in :query|:header :wire \"pageToken\"}
+                           :response {:in :header :header \"x-ms-continuation\"}
+                                   | {:in :body :path [\"@nextToken\"]}}}
+
+   Next-link and continuation-token paging are mutually exclusive.
+
+   A page's position is its continuation: nil for the first page, otherwise
+   the next link (an absolute URL) or the continuation token, as a string.
+   A page is
+
+     {:response     the wire response, its :body read into a byte array
+      :body         the body as JSON data with string keys (nil if empty)
+      :items        the vector at :item-path ([] when absent)
+      :continuation the next page's continuation, or nil on the last page}
+
+   An empty page with a continuation is followed. A continuation equal to the
+   one that fetched the page fails with a fault anomaly instead of looping.
+   A failed page's ex-info carries :cloazure.paging/continuation, the
+   position to resume from (nil for the first page)."
+  (:require [clojure.string :as str]
+            [cloazure.core.anomaly :as anomaly]
+            [cloazure.core.errors :as errors]
+            [cloazure.core.future :as future]
+            [cloazure.core.serde.body :as body]
+            [cloazure.core.serde.json :as json])
+  (:import (java.net URI URLDecoder)
+           (java.nio.charset StandardCharsets)
+           (java.util Locale)
+           (java.util.concurrent CompletableFuture)
+           (java.util.function BiConsumer)))
+
+(set! *warn-on-reflection* true)
+
+(defn- fail!
+  ([category message data] (fail! category message data nil))
+  ([category message data cause]
+   (throw (ex-info message (merge {:cognitect.anomalies/category category
+                                   :cognitect.anomalies/message message}
+                                  data)
+                   cause))))
+
+(defn- lower-case
+  ^String [^String s]
+  (.toLowerCase s Locale/ROOT))
+
+(defn- path?
+  [x]
+  (and (sequential? x) (seq x) (every? string? x)))
+
+(defn check-paging!
+  "Validates a paging spec and returns it. Throws an incorrect anomaly."
+  [{:keys [item-path next-link-path next-link-reinject next-link-request continuation] :as paging}]
+  (let [bad #(fail! anomaly/incorrect (str "Invalid paging spec: " %) {:cloazure.paging/paging paging})]
+    (when-not (map? paging) (bad "expected a map"))
+    (when-not (path? item-path) (bad ":item-path must be a non-empty vector of wire names"))
+    (when (and next-link-path continuation) (bad "next-link and continuation paging cannot be combined"))
+    (when-not (or next-link-path continuation) (bad "needs :next-link-path or :continuation"))
+    (when (and next-link-path (not (path? next-link-path)))
+      (bad ":next-link-path must be a non-empty vector of wire names"))
+    (when-not (or (nil? next-link-reinject) (and (sequential? next-link-reinject) (every? string? next-link-reinject)))
+      (bad ":next-link-reinject must be wire query parameter names"))
+    (when-not (or (nil? next-link-request) (ifn? next-link-request))
+      (bad ":next-link-request must be a function"))
+    (when continuation
+      (let [{:keys [request response]} continuation]
+        (when-not (and (#{:query :header} (:in request)) (string? (:wire request)))
+          (bad ":continuation :request must be {:in :query|:header :wire name}"))
+        (when-not (case (:in response)
+                    :header (string? (:header response))
+                    :body (path? (:path response))
+                    false)
+          (bad ":continuation :response must be {:in :header :header name} or {:in :body :path [...]}"))))
+    paging))
+
+;; Next requests ------------------------------------------------------------------
+
+(defn- param-name
+  [^String pair]
+  (URLDecoder/decode ^String (first (str/split pair #"=" 2)) StandardCharsets/UTF_8))
+
+(defn- without-query-params
+  "The URI's string with the named query parameters removed."
+  ^String [^URI uri names]
+  (let [s (str uri)
+        raw (.getRawQuery uri)]
+    (if (or (nil? raw) (empty? names))
+      s
+      (let [kept (remove #(contains? names (param-name %)) (remove str/blank? (str/split raw #"&")))
+            [before after] (str/split s #"\?" 2)
+            fragment (second (str/split after #"#" 2))]
+        (str before
+             (when (seq kept) (str "?" (str/join "&" kept)))
+             (when fragment (str "#" fragment)))))))
+
+(defn- absolute-link
+  "The next link resolved against the first request's URL, so relative links
+   work too."
+  ^URI [request ^String link]
+  (try
+    (.resolve (URI. ^String (:url request)) (URI. link))
+    (catch Exception e
+      (fail! anomaly/fault (str "Invalid next link " (pr-str link)) {:cloazure.paging/next-link link} e))))
+
+(defn- next-link-request
+  "GET of the next link with the first request's headers. Reinjected query
+   parameters take the first request's values, replacing any the link
+   carries."
+  [{:keys [next-link-reinject]} request link]
+  (let [uri (absolute-link request link)
+        reinject (into {}
+                       (keep (fn [wire]
+                               (when-let [v (get (:query request) wire)] [wire v])))
+                       next-link-reinject)]
+    (cond-> {:method :get
+             :url (without-query-params uri (set (keys reinject)))
+             :query reinject
+             :headers (dissoc (:headers request) "content-type" "content-length")}
+      (contains? request :cloazure/ctx) (assoc :cloazure/ctx (:cloazure/ctx request)))))
+
+(defn- token-request
+  [{:keys [continuation]} request token]
+  (let [{:keys [in wire]} (:request continuation)]
+    (case in
+      :query (assoc-in request [:query wire] token)
+      :header (assoc-in request [:headers (lower-case wire)] token))))
+
+(defn page-request
+  "The wire request that fetches the page at continuation (nil for the first
+   page) from the first page's wire request."
+  [{:keys [next-link-path] :as paging} request continuation]
+  (cond
+    (nil? continuation) request
+    next-link-path (if-let [f (:next-link-request paging)]
+                     (f request (str (absolute-link request continuation)))
+                     (next-link-request paging request continuation))
+    :else (token-request paging request continuation)))
+
+;; Pages --------------------------------------------------------------------------
+
+(defn- present-string
+  [x]
+  (when (and (string? x) (not (str/blank? x))) x))
+
+(defn- next-continuation
+  [{:keys [next-link-path continuation]} response data]
+  (present-string
+   (cond
+     next-link-path (get-in data next-link-path)
+     (= :header (get-in continuation [:response :in]))
+     (get (:headers response) (lower-case (get-in continuation [:response :header])))
+     :else (get-in data (get-in continuation [:response :path])))))
+
+(defn- items-at
+  [data item-path]
+  (let [items (when (map? data) (get-in data item-path))]
+    (cond
+      (nil? items) []
+      (sequential? items) (vec items)
+      :else (fail! anomaly/fault (str "The page's items at " (pr-str item-path) " are not an array")
+                   {:cloazure.paging/item-path item-path}))))
+
+(defn- read-page
+  [paging continuation response]
+  (let [bytes (body/->bytes (:body response))
+        response (assoc response :body bytes)
+        data (json/decode bytes)
+        next (next-continuation paging response data)]
+    (when (and next (= next continuation))
+      (fail! anomaly/fault "The service returned the same continuation again; paging stopped"
+             {:cloazure.paging/continuation next}))
+    {:response response
+     :body data
+     :items (items-at data (:item-path paging))
+     :continuation next}))
+
+(defn- close-body
+  [response]
+  (when-let [b (:body response)]
+    (when (instance? java.io.Closeable b)
+      (.close ^java.io.Closeable b))))
+
+(defn- unwrap
+  ^Throwable [^Throwable error]
+  (if (and (or (instance? java.util.concurrent.CompletionException error)
+               (instance? java.util.concurrent.ExecutionException error))
+           (.getCause error))
+    (recur (.getCause error))
+    error))
+
+(defn- with-continuation
+  "Adds :cloazure.paging/continuation (the failed page's position, nil for
+   the first page) to an ex-info failure, so the caller can resume from it."
+  ^Throwable [error continuation]
+  (let [error (unwrap error)]
+    (if (and (instance? clojure.lang.ExceptionInfo error)
+             (not (contains? (ex-data error) :cloazure.paging/continuation)))
+      (doto ^Throwable (ex-info (ex-message error) (assoc (ex-data error) :cloazure.paging/continuation continuation)
+                                (ex-cause error))
+        (.setStackTrace (.getStackTrace error)))
+      error)))
+
+(defn page-async
+  "Fetches one page and returns a CompletableFuture of it (see the namespace
+   doc). send-fn is (fn [wire-request] -> CompletableFuture<wire-response>),
+   normally a client pipeline. request is the first page's wire request;
+   continuation is nil for the first page. Options:
+
+     :success?  (fn [status continuation]) -> true for a page response; by
+                default a status below 400. Other responses fail with
+                cloazure.core.errors/response->ex-info.
+     :decode    (fn [page continuation]) -> the value to complete with, for
+                example a page with decoded items; by default the page.
+
+   Cancelling the returned future cancels the in-flight send-fn future."
+  ([send-fn paging request continuation]
+   (page-async send-fn paging request continuation nil))
+  ([send-fn paging request continuation {:keys [success? decode]}]
+   (try
+     (check-paging! paging)
+     (when-not (or (nil? continuation) (string? continuation))
+       (fail! anomaly/incorrect "A continuation must be a string or nil" {}))
+     (let [success? (or success? (fn [status _] (< status 400)))
+           decode (or decode (fn [page _] page))
+           ^CompletableFuture source (send-fn (page-request paging request continuation))
+           result (CompletableFuture.)]
+       (when-not (instance? CompletableFuture source)
+         (fail! anomaly/incorrect "send-fn must return a CompletableFuture" {}))
+       (.whenComplete result (reify BiConsumer
+                               (accept [_ _ _]
+                                 (when (.isCancelled result) (.cancel source true)))))
+       (.whenComplete source
+                      (reify BiConsumer
+                        (accept [_ response error]
+                          (cond
+                            error (.completeExceptionally result (with-continuation error continuation))
+                            (.isDone result) (close-body response)
+                            :else
+                            (try
+                              (if (success? (:status response) continuation)
+                                (.complete result (decode (read-page paging continuation response) continuation))
+                                (throw (errors/response->ex-info response)))
+                              (catch Throwable t
+                                (close-body response)
+                                (.completeExceptionally result (with-continuation t continuation))))))))
+       result)
+     (catch Exception e
+       (future/failed e)))))
+
+;; Lazy sequences -------------------------------------------------------------------
+
+(defn lazy-pages
+  "A lazy, unchunked seq of pages from (fetch continuation) ->
+   CompletableFuture<page>, starting at continuation (nil for the first page)
+   and following each page's :continuation until it is nil. A page is fetched
+   only when the seq is realized that far; fetch failures are thrown then."
+  [fetch continuation]
+  (lazy-seq
+   (let [page (future/deref-unwrapped (fetch continuation))]
+     (cons page (when-let [next (:continuation page)]
+                  (lazy-pages fetch next))))))
+
+(defn lazy-items
+  "A lazy seq of the :items of a seq of pages. The next page is realized only
+   after the current page's items are consumed."
+  [pages]
+  (lazy-seq
+   (when-let [s (seq pages)]
+     (concat (:items (first s)) (lazy-items (rest s))))))
+
+(defn pages
+  "A lazy, unchunked seq of wire pages (see page-async), from continuation
+   (default nil, the first page)."
+  ([send-fn paging request] (pages send-fn paging request nil nil))
+  ([send-fn paging request continuation opts]
+   (check-paging! paging)
+   (lazy-pages #(page-async send-fn paging request % opts) continuation)))
+
+(defn items
+  "A lazy seq of wire items across pages. See `pages`."
+  ([send-fn paging request] (items send-fn paging request nil nil))
+  ([send-fn paging request continuation opts]
+   (lazy-items (pages send-fn paging request continuation opts))))

@@ -24,19 +24,23 @@
     (doc kv :get-secret)                                ; => docs as data
     (invoke kv {:op :get-secret :request {:secret-name \"foo\"}})
     (invoke-async kv {:op :get-secret :request {...}})  ; CompletableFuture
+    (items kv {:op :get-secrets})                       ; lazy seq of items
+    (pages kv {:op :get-secrets})                       ; lazy seq of pages
 
   Operations are encoded and decoded by cloazure.descriptor.codec. Error
-  responses become ex-info from cloazure.core.errors. Paging (W4.1), LRO
-  (W4.2), defservice (W6.1) and with-defaults (W5.4) build on this
-  namespace."
+  responses become ex-info from cloazure.core.errors. Paging uses
+  cloazure.core.paging (ADR 0023). LRO (W4.2), defservice (W6.1) and
+  with-defaults (W5.4) build on this namespace."
   (:require [clojure.java.io :as io]
             [clojure.pprint :as pprint]
             [clojure.string :as str]
+            [cloazure.client.paging :as client-paging]
             [cloazure.core.anomaly :as anomaly]
             [cloazure.core.cancel :as cancel]
             [cloazure.core.credential :as credential]
             [cloazure.core.errors :as errors]
             [cloazure.core.future :as future]
+            [cloazure.core.paging :as core-paging]
             [cloazure.core.pipeline :as pipeline]
             [cloazure.core.policies.bearer-token :as bearer]
             [cloazure.core.policies.logging :as logging]
@@ -781,3 +785,128 @@
    Cognitect anomaly category, :status, :error-code and :request-id."
   [client invocation]
   (future/deref-unwrapped (invoke-async client invocation)))
+
+;; Paging ---------------------------------------------------------------------------
+
+(defn- paging-opts
+  [client opts]
+  (when (some #(contains? opts %) [:return :throw?])
+    (incorrect! "Paging returns decoded pages and throws service errors; :return and :throw? don't apply"))
+  (dissoc (call-opts client opts) :return :throw?))
+
+(defn- check-continuation!
+  [invocation]
+  (when-not (or (nil? (:continuation invocation)) (string? (:continuation invocation)))
+    (incorrect! ":continuation must be a string from a page's :continuation")))
+
+(defn- operation-page-source
+  [client invocation]
+  (check-descriptor-client! client)
+  (check-keys! invocation #{:op :request :opts :continuation} "paging invocation")
+  (when-not (or (nil? (:request invocation)) (map? (:request invocation)))
+    (incorrect! ":request must be a map"))
+  (let [{:keys [descriptor client-params]} client
+        op (operation! client (:op invocation))
+        opts (paging-opts client (:opts invocation))
+        key-style (get opts :keys :kebab)
+        request (or (:request invocation) {})
+        _ (validate! opts :request descriptor op request)
+        wire-request (fn [op request]
+                       (let [{:keys [method endpoint path query headers] :as encoded}
+                             (codec/encode-request descriptor op client-params request {:keys key-style})]
+                         (cond-> {:method method :url (join-url endpoint path) :query query :headers headers}
+                           (contains? encoded :body) (assoc :body (:body encoded)))))
+        {:keys [paging next-op]} (client-paging/operation-paging descriptor op request key-style wire-request)
+        first-request (wire-request op request)
+        page-op #(if (and % next-op) next-op op)
+        send-fn #((:send client) (with-ctx % opts))
+        page-opts {:success? (fn [status continuation]
+                               (declared-status? (get-in descriptor [:operations (page-op continuation)]) status))
+                   :decode (fn [page continuation]
+                             (let [op (page-op continuation)
+                                   result (client-paging/decode-page descriptor op (:item-path paging) page key-style)]
+                               (validate! opts :response descriptor op (:body result))
+                               result))}]
+    (fn [continuation]
+      (core-paging/page-async send-fn paging first-request continuation page-opts))))
+
+(defn- request-page-source
+  [client invocation]
+  (check-keys! invocation (conj request-keys :paging :continuation) "paging request")
+  (let [opts (paging-opts client (:opts invocation))
+        paging (core-paging/check-paging! (or (:paging invocation)
+                                              {:item-path ["value"] :next-link-path ["nextLink"]}))
+        first-request (raw-wire-request client invocation)
+        send-fn #((:send client) (with-ctx % opts))]
+    (fn [continuation]
+      (core-paging/page-async send-fn paging first-request continuation
+                              {:decode (fn [page _] (client-paging/raw-page page))}))))
+
+(defn- page-source
+  "(fn [continuation] -> CompletableFuture<page>) for an invocation. Throws
+   for an invalid invocation."
+  [client invocation]
+  (check-client! client)
+  (when-not (map? invocation)
+    (incorrect! "The paging invocation must be a map"))
+  (check-continuation! invocation)
+  (if (contains? invocation :op)
+    (operation-page-source client invocation)
+    (request-page-source client invocation)))
+
+(defn page-async
+  "Fetches one page and returns a CompletableFuture of it. A page is
+
+     {:items        [decoded items]
+      :continuation the next page's continuation (a string), or nil on the
+                    last page
+      :body         the decoded page response}
+
+   with :cloazure/response {:status :headers} metadata.
+
+   invocation is an `invoke` map for a paging operation ({:op :request
+   :opts}), or a raw `request` map with an optional :paging spec in
+   cloazure.core.paging form (default {:item-path [\"value\"]
+   :next-link-path [\"nextLink\"]}), whose pages hold wire JSON. Either may
+   carry :continuation to fetch the page at that position instead of the
+   first. Next links are fetched with GET and the first request's headers;
+   reinjected query parameters take the first request's values, replacing
+   any in the link.
+
+   :opts are as for invoke-async except :return and :throw?, which paging
+   rejects: any undeclared status fails with the service error. Cancelling
+   the returned future cancels the request."
+  [client invocation]
+  (try
+    ((page-source client invocation) (:continuation invocation))
+    (catch Exception error
+      (future/failed error))))
+
+(defn pages
+  "A lazy, unchunked seq of pages (see `page-async`), starting at the
+   invocation's :continuation (the first page by default). Each page is
+   fetched only when the seq is realized that far, so later pages are never
+   fetched ahead. Invalid invocations throw right away; request failures
+   throw when the failing page is realized."
+  [client invocation]
+  (core-paging/lazy-pages (page-source client invocation) (:continuation invocation)))
+
+(defn items
+  "A lazy seq of decoded items across pages. The next page is fetched only
+   after the current page's items are consumed. See `pages`."
+  [client invocation]
+  (core-paging/lazy-items (pages client invocation)))
+
+(defn page-fn
+  "A page supplier for cloazure.async/items-chan (ADR 0017):
+   (fn [request] -> CompletableFuture<page>) that fetches the page at the
+   request's :continuation, with its [:cloazure/ctx :cancel] token as the
+   :cancel option.
+
+     (async/items-chan (az/page-fn kv {:op :get-secrets}) {})"
+  [client invocation]
+  (page-source client invocation)
+  (fn [request]
+    (let [cancel (get-in request [:cloazure/ctx :cancel])]
+      (page-async client (cond-> (assoc invocation :continuation (:continuation request))
+                           cancel (assoc-in [:opts :cancel] cancel))))))
