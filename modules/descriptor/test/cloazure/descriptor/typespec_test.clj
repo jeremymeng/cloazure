@@ -38,6 +38,7 @@
     (is (validate! {:source :typespec :spec spec :api-version "7.5" :ref sha256}))
     (is (validate! {:source :typespec :spec (assoc spec :commit sha256) :ref sha1}))
     (is (validate! {:source :typespec :path "x" :ref "2026.12.0" :service-id "keyvault.secrets"}))
+    (is (validate! {:source :typespec :path "x" :ref "users/me/branch" :build-emitter? true}))
     (doseq [[opts why] [[{:source :typespec} "neither :path nor :spec"]
                         [{:source :typespec :path "x" :spec spec} "both"]
                         [{:source :descriptors :path "x"} "wrong source"]
@@ -45,6 +46,8 @@
                         [{:source :typespec :spec (assoc spec :commit (str sha1 "00"))} "42 hex"]
                         [{:source :typespec :spec (assoc spec :directory "../x")} "parent dir"]
                         [{:source :typespec :path "x" :ref "../main"} "bad ref"]
+                        [{:source :typespec :path "x" :ref "a/../b"} "parent segment in ref"]
+                        [{:source :typespec :path "x" :build-emitter? "yes"} "non-boolean build-emitter?"]
                         [{:source :typespec :path "x" :api-version "all"} "all versions"]
                         [{:source :typespec :path "x" :service-id "KeyVault"} "bad service id"]]]
       (testing why
@@ -76,7 +79,8 @@
     (let [before (source)]
       (is (= :copy (:kind before)))
       (is (= "local" (get-in before [:provenance "spec-repo"])))
-      (is (re-matches #"[0-9a-f]{40}" (get-in before [:provenance "spec-commit"])))
+      (is (= (apply str (repeat 40 "0")) (get-in before [:provenance "spec-commit"])) "a path has no commit")
+      (is (re-matches #"sha256:[0-9a-f]{64}" (:content-hash before)))
       (write! dir "node_modules/@typespec/compiler/package.json" "{}")
       (is (= (:key before) (:key (source))))
       (write! dir "models.tsp" "model M {}")
@@ -144,15 +148,53 @@
           :else "{}"))
       (fn [base hits]
         (with-bindings {#'typespec/*base-url* base}
-          (let [pin #(#'typespec/toolchain-pin cache "o/descriptors" %)
-                a (pin sha256)]
+          (let [pin #(#'typespec/toolchain-pin cache "o/descriptors" {:ref %1 :commit %2 :tag? false})
+                a (pin sha256 sha256)]
             (is (= (str "/o/descriptors/" sha256 "/package.json") (first @hits)))
             (is (= 3 (count @hits)))
             (is (str/ends-with? (second @hits) (str sha256 "/package-lock.json")))
-            (is (= (:key a) (:key (pin sha256))))
-            (is (= 3 (count @hits)) "a cached ref is not fetched again")
+            (is (= (:key a) (:key (pin "2026.12.0" sha256))))
+            (is (= 3 (count @hits)) "a cached commit is not fetched again, whatever ref named it")
             (reset! lock "{\"lockfileVersion\":3,\"changed\":true}")
-            (is (not= (:key a) (:key (pin "2026.12.0"))) "the key hashes the lockfile")))))))
+            (let [moved (pin "2026.12.0" (str/replace sha256 #"^553f" "0000"))]
+              (is (str/includes? (last @hits) "/0000") "a ref that moved fetches the files at its new commit")
+              (is (= "2026.12.0" (:ref moved)))
+              (is (not= (:key a) (:key moved)) "the key hashes the lockfile"))))))))
+
+(defn- git-in [dir & args]
+  (let [p (.start (doto (ProcessBuilder. ^java.util.List (into ["git" "-C" (str dir)] args))
+                    (.redirectErrorStream true)))
+        out (slurp (.getInputStream p))]
+    (assert (zero? (.waitFor p)) out)
+    (str/trim out)))
+
+(deftest refs-resolve-to-commits-with-git
+  (let [remotes (temp-dir)
+        repo (io/file remotes "o" "descriptors.git")
+        cache (temp-dir)
+        commit! (fn [msg]
+                  (git-in repo "-c" "user.name=t" "-c" "user.email=t@t" "commit" "--allow-empty" "-q" "-m" msg)
+                  (git-in repo "rev-parse" "HEAD"))
+        url (str/replace (.getPath remotes) "\\" "/")
+        resolve-ref #(with-bindings {#'typespec/*github-url* (str/replace %1 #"/$" "")}
+                       (#'typespec/resolve-ref cache "o/descriptors" %2))]
+    (.mkdirs repo)
+    (git-in repo "init" "-q" "-b" "main")
+    (let [first-commit (commit! "one")]
+      (git-in repo "tag" "2026.12.0")
+      (git-in repo "tag" "-a" "-m" "annotated" "2026.12.1")
+      (is (= {:ref "2026.12.0" :commit first-commit :tag? true} (resolve-ref url "2026.12.0")))
+      (is (= first-commit (:commit (resolve-ref url "2026.12.1"))) "an annotated tag is peeled to its commit")
+      (let [second-commit (commit! "two")]
+        (is (= {:ref "main" :commit second-commit :tag? false} (resolve-ref url "main")))
+        (git-in repo "tag" "-f" "2026.12.0")
+        (is (= second-commit (:commit (resolve-ref url "2026.12.0"))) "a moved tag resolves to its new commit")
+        (is (= {:ref sha256 :commit sha256 :tag? false} (resolve-ref "file:///nowhere" sha256))
+            "a full SHA needs no lookup")
+        (is (= :ref-not-found (:cloazure.descriptor/reason (failure #(resolve-ref url "2099.1.0")))))
+        (testing "offline, the last resolution is used"
+          (is (= second-commit (:commit (resolve-ref (str url "missing") "2026.12.0"))))
+          (is (= :command-failed (:cloazure.descriptor/reason (failure #(resolve-ref (str url "missing") "main-2"))))))))))
 
 (def ^:private tarball-name (str "cloazure-typespec-emitter-" sha1 ".tgz"))
 (def ^:private tarball "not really a tarball")
@@ -171,58 +213,101 @@
     "assets" [{"name" "index.json" "browser_download_url" (str base "/dl/index.json")}
               {"name" tarball-name "browser_download_url" (str base "/dl/" tarball-name)}]}))
 
-(defn- obtain-emitter [cache base ref]
-  (with-bindings {#'typespec/*api-url* base}
-    (#'typespec/emitter-tarball cache {:repo "o/descriptors" :ref ref
-                                       :emitter {:repo "o/cloazure" :commit sha1 :directory "emitter"}})))
+(defn- pin
+  [ref & {:keys [tag? sha256]}]
+  {:repo "o/descriptors" :ref ref :tag? (boolean tag?)
+   :emitter (cond-> {:repo "o/cloazure" :commit sha1 :directory "emitter"}
+              sha256 (assoc :sha256 sha256))})
+
+(defn- obtain-emitter [cache base pin & {:keys [build?]}]
+  (with-bindings {#'typespec/*api-url* base #'typespec/*github-url* base}
+    (#'typespec/emitter-tarball cache pin build?)))
 
 (defn- origin [cache]
   (edn/read-string (slurp (io/file cache "toolchain" "emitters" (str/replace tarball-name ".tgz" ".edn")))))
 
+(defn- cached-files [cache]
+  (remove #(str/ends-with? (str %) ".lock") (.list (io/file cache "toolchain" "emitters"))))
+
+(def ^:private direct (str "/o/descriptors/releases/download/2026.12.0/" tarball-name))
+
 (deftest emitter-tarball-comes-from-a-verified-release
-  (testing "the tagged release's asset is checked against its notes and cached with its origin"
+  (testing "a tag ref downloads directly, without the API, and checks the emitter.edn pin"
     (let [cache (temp-dir)]
       (with-server
-        (fn [base uri]
-          (condp = uri
-            "/repos/o/descriptors/releases/tags/2026.12.0" (release-json base "2026.12.0" (sha256-of tarball))
-            (str "/dl/" tarball-name) tarball
-            nil))
+        (fn [_ uri] (when (= uri direct) tarball))
         (fn [base hits]
-          (let [tgz (obtain-emitter cache base "2026.12.0")]
+          (let [p (pin "2026.12.0" :tag? true :sha256 (sha256-of tarball))
+                tgz (obtain-emitter cache base p)]
             (is (= tarball (slurp tgz)))
-            (is (= {:source :release :tag "2026.12.0" :sha256 (sha256-of tarball)}
-                   (select-keys (origin cache) [:source :tag :sha256])))
-            (is (= ["/repos/o/descriptors/releases/tags/2026.12.0" (str "/dl/" tarball-name)] @hits))
-            (is (= tgz (obtain-emitter cache base "2026.12.0")))
-            (is (= 2 (count @hits)) "a cached tarball is not fetched again"))))))
-  (testing "a tarball that does not match the notes is rejected and not cached"
+            (is (= {:source :release :tag "2026.12.0" :sha256 (sha256-of tarball) :verified-against :emitter-edn}
+                   (select-keys (origin cache) [:source :tag :sha256 :verified-against])))
+            (is (= [direct] @hits))
+            (is (= tgz (obtain-emitter cache base p)))
+            (is (= 1 (count @hits)) "a cached tarball is not fetched again"))))))
+  (testing "a tarball that does not match the pin is rejected and not cached"
+    (let [cache (temp-dir)]
+      (with-server
+        (fn [_ uri] (when (= uri direct) tarball))
+        (fn [base _]
+          (let [data (failure #(obtain-emitter cache base (pin "2026.12.0" :tag? true :sha256 (sha256-of "other"))))]
+            (is (= :emitter-checksum-mismatch (:cloazure.descriptor/reason data)))
+            (is (str/includes? (:cognitect.anomalies/message data) "toolchain/emitter.edn pins"))
+            (is (empty? (cached-files cache))))))))
+  (testing "without a pin, the release notes' sha256 is the temporary fallback"
     (let [cache (temp-dir)]
       (with-server
         (fn [base uri]
           (condp = uri
-            "/repos/o/descriptors/releases?per_page=100"
-            (str "[" (release-json base "2026.12.0" (apply str (repeat 64 "0"))) "]")
+            direct tarball
+            "/repos/o/descriptors/releases/tags/2026.12.0" (release-json base "2026.12.0" (sha256-of tarball))
+            nil))
+        (fn [base hits]
+          (obtain-emitter cache base (pin "2026.12.0" :tag? true))
+          (is (= :release-notes (:verified-against (origin cache))))
+          (is (= [direct "/repos/o/descriptors/releases/tags/2026.12.0"] @hits)))))
+    (let [cache (temp-dir)]
+      (with-server
+        (fn [base uri]
+          (condp = uri
+            direct tarball
+            "/repos/o/descriptors/releases/tags/2026.12.0" (release-json base "2026.12.0" (sha256-of "other"))
+            nil))
+        (fn [base _]
+          (is (= :emitter-checksum-mismatch
+                 (:cloazure.descriptor/reason (failure #(obtain-emitter cache base (pin "2026.12.0" :tag? true))))))))))
+  (testing "a SHA ref finds the release through the API, paging through every release"
+    (let [cache (temp-dir)
+          others (json/write-value-as-string
+                  (for [i (range 100)] {"tag_name" (str "2025.1." i) "assets" [] "body" ""}))]
+      (with-server
+        (fn [base uri]
+          (condp = uri
+            "/repos/o/descriptors/releases?per_page=100&page=1" others
+            "/repos/o/descriptors/releases?per_page=100&page=2" (str "[" (release-json base "2026.12.0" "x") "]")
             (str "/dl/" tarball-name) tarball
             nil))
         (fn [base hits]
-          (let [data (failure #(obtain-emitter cache base "2026.12.1"))]
-            (is (= :emitter-checksum-mismatch (:cloazure.descriptor/reason data)))
-            (is (= "/repos/o/descriptors/releases/tags/2026.12.1" (first @hits))
-                "an untagged ref falls back to searching releases")
-            (is (empty? (remove #(str/ends-with? (str %) ".lock")
-                                (.list (io/file cache "toolchain" "emitters"))))))))))
-  (testing "without a release asset for the commit, the emitter is built from source"
+          (obtain-emitter cache base (pin sha256 :sha256 (sha256-of tarball)))
+          (is (= ["/repos/o/descriptors/releases?per_page=100&page=1"
+                  "/repos/o/descriptors/releases?per_page=100&page=2"
+                  (str "/dl/" tarball-name)]
+                 @hits))
+          (is (= "2026.12.0" (:tag (origin cache))))))))
+  (testing "without a release for the commit it fails, unless building from source is asked for"
     (let [cache (temp-dir)
           built (atom nil)]
       (with-server
-        (fn [_ uri] (when (= uri "/repos/o/descriptors/releases?per_page=100") "[]"))
-        (fn [base hits]
+        (fn [_ uri] (when (= uri "/repos/o/descriptors/releases?per_page=100&page=1") "[]"))
+        (fn [base _]
+          (let [data (failure #(obtain-emitter cache base (pin sha256)))]
+            (is (= :no-emitter-release (:cloazure.descriptor/reason data)))
+            (is (str/includes? (:cognitect.anomalies/message data) (str "No release of o/descriptors attaches the emitter for commit " sha1)))
+            (is (empty? (cached-files cache))))
           (with-redefs-fn {#'typespec/build-emitter! (fn [emitter _src _stage tgz]
                                                        (reset! built emitter)
                                                        (spit tgz "built"))}
-            #(let [tgz (obtain-emitter cache base sha256)]
-               (is (= ["/repos/o/descriptors/releases?per_page=100"] @hits) "a SHA ref has no tagged release")
+            #(let [tgz (obtain-emitter cache base (pin sha256) :build? true)]
                (is (= "o/cloazure" (:repo @built)))
                (is (= "built" (slurp tgz)))
                (is (= :build (:source (origin cache)))))))))))
@@ -243,8 +328,18 @@
     (is (= "7.5" (get-in descriptor [:service :api-version])))
     (is (= sha1 (get-in descriptor [:provenance :spec-commit])))
     (is (contains? (:operations descriptor) :get-secret))
+    (testing "reports the toolchain the ref resolved to"
+      (is (= {:descriptors-repo "jeremymeng/cloazure-descriptors" :ref "2026.12.0" :descriptors-commit sha256}
+             (select-keys (:cloazure.descriptor/typespec descriptor) [:descriptors-repo :ref :descriptors-commit])))
+      (is (= {:source :release
+              :sha256 "c8be86c52c7523f2e3c2552556c0d18d86c16cd8aca1209c07e086c9f313ce19"}
+             (-> (io/file (System/getProperty "user.home") ".cloazure" "cache" "toolchain" "emitters"
+                          (str "cloazure-typespec-emitter-"
+                               (get-in descriptor [:cloazure.descriptor/typespec :emitter :commit]) ".edn"))
+                 slurp edn/read-string (select-keys [:source :sha256])))
+          "the release's emitter tarball, verified"))
     (testing "matches the released descriptor except for the overlay it did not use"
-      (is (= (update released :provenance dissoc :overlay) descriptor)))
+      (is (= (update released :provenance dissoc :overlay) (dissoc descriptor :cloazure.descriptor/typespec))))
     (testing "a second load is served from the cache"
       (let [modified (.lastModified ^File file)]
         (is (= file (typespec/compile-file opts)))
@@ -264,4 +359,6 @@
     (let [descriptor (typespec/load {:source :typespec :path (str dir) :service-id "demo" :api-version "2026-01-01"})]
       (is (= "demo" (get-in descriptor [:service :id])))
       (is (= "local" (get-in descriptor [:provenance :spec-repo])))
+      (is (= (apply str (repeat 40 "0")) (get-in descriptor [:provenance :spec-commit])))
+      (is (re-matches #"sha256:[0-9a-f]{64}" (get-in descriptor [:cloazure.descriptor/typespec :content-hash])))
       (is (contains? (:operations descriptor) :get-widget)))))
