@@ -187,7 +187,12 @@ Design: `cloazure-architecture.md` (cited as **A§n**). Descriptor contract: `cl
     - stub-transport tests from fixture examples;
     - `^:live` Key Vault `set-secret`/`get-secret` with a descriptor from a W3.2 golden, against a vault deployed from `services/keyvault-secrets/test-resources.bicep` (the agent writes the bicep).
 - **W3.6**
-  - `{:source :typespec :path|:spec …}` (A§6.3): sparse-clone the spec directory at SHA into `~/.cloazure/cache/specs/<sha>`; `npm ci` a cloazure-pinned toolchain (the cloazure-descriptors `package.json`/`package-lock.json`, ADR 0014), not the specs repo's; build or link `emitter/`; run `tsp compile`; cache by (SHA or content hash, emitter commit, api-version); clear error if Node is missing. Compile the given entrypoint as-is; never look up a cloazure-descriptors overlay automatically (ADR 0014).
+  - `{:source :typespec :path|:spec …}` (A§6.3), using a cloazure-pinned toolchain, never the specs repo's (ADR 0014):
+    - Toolchain: fetch `package.json` and `package-lock.json` from cloazure-descriptors at the resolved ref (as descriptors are fetched in A§6.2) into `~/.cloazure/cache/toolchain/<key>/`, where `<key>` hashes the lockfile and the emitter commit. Run `npm ci` there and install the packed emitter tarball into the same `node_modules`. Reuse the directory while the key matches.
+    - `:spec`: sparse-clone the spec directory at the SHA into `<toolchain>/specs/<sha>/`, so Node resolution from the entrypoint walks up to `<toolchain>/node_modules`. Nothing is installed under `specs/`.
+    - `:path` inside a cloazure-descriptors checkout (an ancestor has `manifest.edn` and `package-lock.json`): compile in place; that checkout's own root `npm ci` supplies the packages, and a clear error says to run it if `node_modules` is missing.
+    - Any other `:path`: copy the spec directory into `<toolchain>/specs/path-<content-hash>/` and compile the copy, so the user's checkout and any `node_modules` in it are never used. Relative imports that leave the directory fail with a missing-file error; use `:spec` or a descriptors checkout for those.
+    - Run `tsp compile`; cache results by (SHA or content hash, toolchain key, api-version); clear error if Node or npm is missing. Compile the given entrypoint as-is; never look up a cloazure-descriptors overlay automatically.
   - Acceptance: a `^:integration` test (needs Node) compiles KV Secrets from a pinned SHA.
 - **W3.7**
   - Malli registry from `:types`, per-op request/result schemas, `:validate` opt, and an `az/doc` enhancement via `requiring-resolve`.

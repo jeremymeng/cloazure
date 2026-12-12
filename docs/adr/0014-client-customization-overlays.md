@@ -235,6 +235,12 @@ checks against the spec.
   it is given as-is and never looks up an overlay itself. Users who want
   released naming point it at an overlay inside a cloazure-descriptors
   checkout. A spec directory alone doesn't get it.
+- Direct loading uses the same pinned toolchain: it fetches this repo's
+  `package.json` and lockfile into a cached toolchain directory, runs
+  `npm ci` there, and places (or copies) the spec under that directory so
+  library imports resolve to it. An overlay inside a cloazure-descriptors
+  checkout compiles in place with that checkout's root install. Details are
+  in architecture section 6.3 and plan W3.6.
 
 ## Review outcome (2026-12-11)
 

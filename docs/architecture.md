@@ -283,7 +283,7 @@ For specs not in the descriptor repo yet (a spec PR branch, a private spec, loca
                 :api-version "7.6-preview"})
 (az/descriptor {:source :typespec :spec {:commit "..." :directory "specification/..."} :api-version "..."})
 ```
-Results are cached by (spec content hash or SHA, emitter version, api-version). Production code should use 6.2. The given entrypoint is compiled as-is; no overlay is looked up automatically. A bare spec directory gets no cloazure-descriptors overlay, so names can differ from released descriptors; point `:path` at an overlay in a cloazure-descriptors checkout to reproduce them (ADR 0014).
+The toolchain is the one cloazure-descriptors pins (6.1), never the specs repo's: its `package.json` and `package-lock.json` are fetched at the resolved ref into `~/.cloazure/cache/toolchain/<key>/` (key = lockfile hash and emitter commit), installed with `npm ci` together with the emitter tarball, and reused. A `:spec` is sparse-cloned into `<toolchain>/specs/<sha>/` so its library imports walk up to that `node_modules`. A `:path` inside a cloazure-descriptors checkout compiles in place with that checkout's own root install; any other `:path` is copied into `<toolchain>/specs/path-<content-hash>/` first, so a `node_modules` in the user's checkout is never picked up. Results are cached by (spec content hash or SHA, toolchain key, api-version). Production code should use 6.2. The given entrypoint is compiled as-is; no overlay is looked up automatically. A bare spec directory gets no cloazure-descriptors overlay, so names can differ from released descriptors; point `:path` at an overlay in a cloazure-descriptors checkout to reproduce them (ADR 0014).
 
 ## 7. cloazure.client — the generic ServiceClient
 
