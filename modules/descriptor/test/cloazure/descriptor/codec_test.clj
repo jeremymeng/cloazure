@@ -131,7 +131,13 @@
         "string keys in a spread request are additional properties")
     (is (= :ambiguous-key (reason #(spread {:display-name "demo" "displayName" "x"}))))
     (is (= {:items [nil]} (codec/decode-value d edge {"items" [nil]})))
-    (is (= {:text nil} (codec/decode-value d edge {"text" nil})) "null decodes to nil for any type")))
+    (is (= {} (codec/decode-value d edge {"text" nil "labels" nil}))
+        "null for an optional non-nullable property decodes as absent")
+    (is (= {:nothing nil :opaque nil} (codec/decode-value d edge {"nothing" nil "opaque" nil}))
+        "null stays nil for nullable and unknown properties")
+    (is (= {:display-name nil} (codec/decode-value d {:kind :ref :name :Spread} {"displayName" nil}))
+        "null for a required property is kept, so validation reports it")
+    (is (nil? (codec/decode-value d {:kind :string} nil)) "null decodes to nil outside models")))
 
 (deftest model-keys-and-ambiguity
   (let [d (fixture "codec-edge-cases.json")

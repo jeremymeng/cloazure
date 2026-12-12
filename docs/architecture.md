@@ -337,7 +337,7 @@ A request is `{:method :path|:url :query :headers :body :opts}`. `:path` (sent a
                     :pipeline    {:retry {:max-retries 5}}}))
 
 (az/ops kv)                                   ; => [:get-secret :set-secret ...]
-(az/doc kv :get-secret)                        ; docs + param/result types as data (Malli schemas once cloazure.malli adds them)
+(az/doc kv :get-secret)                        ; docs + param/result types as data, plus :malli request/result forms with cloazure.malli
 (az/invoke kv {:op :get-secret :request {:secret-name "foo"}})       ; sync, throws on error
 (az/invoke-async kv {:op :get-secret :request {...}})              ; CompletableFuture
 (az/items kv {:op :get-secrets})                                     ; lazy seq via paging (W4.1)
@@ -355,7 +355,7 @@ Invocation map: `{:op kw, :request map, :opts map}`. `:opts` is the only place f
 | `:return` | `:body`, `:response`, `:raw` | `:body`: decoded result, with response info in metadata (descriptor spec §10). `:response`: `{:status :headers :body <decoded>}`. `:raw`: the undecoded wire response, with the body as an `InputStream`. |
 | `:throw?` | `true`, `false` | `false` returns `{:status :headers :body :cloazure/error}` for error statuses instead of throwing: `:body` is decoded by the operation's error type (string-keyed JSON for raw requests) and `:cloazure/error` is the ex-data that would have been thrown. Implies `:return :response`. |
 | `:keys` | `:kebab`, `:wire` | Key style for request and result maps. |
-| `:validate` | `nil`, `:request`, `:response`, `:both` | Requires `cloazure.malli` (`cloazure.malli/validate!`, W3.7); otherwise `unsupported`. |
+| `:validate` | `nil`, `:request`, `:response`, `:both` | Checks the request map and/or the decoded result against the operation's Malli schemas. Requires `cloazure.malli` (`cloazure.malli/validate!`, ADR 0025); otherwise `unsupported`. An invalid request is `incorrect`, an invalid result `fault`. |
 | `:timeout-ms`, `:try-timeout-ms`, `:cancel` | | Copied into `:cloazure/ctx`. Cancelling the future from `invoke-async`/`request-async` also cancels the call. |
 | `:headers` | map | Extra wire headers, e.g. `if-match`. They replace encoded headers of the same name. |
 
@@ -373,8 +373,9 @@ TypeSpec services may have sub-clients (operation groups). Each operation record
 Shared API-surface fixes (names, access, client layout) are TCGC decorators in the service's cloazure-descriptors overlay (6.1, [ADR 0014](adr/0014-client-customization-overlays.md)). Per-application overrides such as aliases, hidden operations and default parameters are Clojure data applied at runtime, alongside `with-defaults` (W5.4) and `defservice` (W6.1); they never rewrite descriptors. Post-emit patching of descriptor JSON is rejected: it isn't validated against the spec and breaks silently when the spec changes.
 
 ## 8. Validation (cloazure.malli)
-- Malli schemas (registry) are derived from descriptor `:types`, and each operation gets `[:map ...]` request/result schemas.
-- `:validate :request | :response | :both | nil` (default `nil`). `doc` always shows the schema. Malli generators make test data easy.
+- Malli schemas are derived from descriptor `:types` ([ADR 0025](adr/0025-malli-schemas.md)). Each operation gets a closed `[:map ...]` request schema, keyed as the codec keys requests, and a result schema for its decoded body. `(cloazure.malli/operation-schemas descriptor op {:keys :kebab})` returns `{:request <Schema> :result <Schema>}`; it is the provider for `doc` and `defservice`'s `:malli/schema` metadata.
+- Schemas describe the Clojure values of descriptor spec §8. Descriptor types sit in a local registry keyed `:<service-id>/<TypeName>`, and scalars are `:cloazure/*` value schemas (`cloazure.malli/registry`), so `m/form` is plain data. Request schemas make read-only and required constant properties optional and accept string or unqualified keyword keys in dictionaries and `unknown` data, as the encoder does; result schemas require every required property and take string keys only.
+- `:validate :request | :response | :both | nil` (default `nil`). Invalid requests throw `incorrect`, invalid results `fault`; the ex-data lists `{:in :message}` errors without values. With `cloazure.malli` on the classpath, `doc` shows the schema forms. Malli generators (with `org.clojure/test.check`) make test data that round-trips through the codec.
 
 ## 9. Observability
 - **Logging** via `clojure.tools.logging`. Headers and query params use an allow-list (others are redacted); bodies are off by default. Records include the retry attempt number (`[:cloazure/ctx :attempt]`, 1-based, set by retry). Creating a logging policy also installs a handler that logs `on-cancel` callback exceptions at warning level, unless a handler is already set (ADR 0006).

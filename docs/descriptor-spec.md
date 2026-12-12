@@ -197,6 +197,8 @@ A TypeRef is a JSON object with a `kind`:
 
 The `java.time` mappings are what the codec (W3.4) produces. In `.cljc` code, these conversions sit behind reader conditionals.
 
+JSON `null` decodes to nil, with one exception: in a model, `null` for an optional property whose type is not nullable (`nullable`, `unknown`, or a union containing either) is dropped, so the key is absent from the result. This mirrors encoding, where nil for such a property omits it. A `null` for a required property stays nil, so validation can report it ([ADR 0019](adr/0019-model-codec.md), amended 2026-12-12).
+
 Integer kinds and their ranges. TypeSpec's `uint8`, `uint16`, `int8` and
 `int16` are `int32`; `uint32` is `int64` because it fits a signed 64-bit
 value. `uint64` and the unbounded TypeSpec `integer` keep their own kinds
@@ -223,6 +225,8 @@ numbers on the wire, written with every digit (never as floats or strings).
   not malli's `:int`, which is `int?` (fixed precision only). `uint64` is
   `[:and integer? [:>= 0] [:<= 18446744073709551615N]]`; `integer` is
   `integer?`. Generators must produce values on both sides of the Long boundary.
+  `cloazure.malli` names these schemas `:cloazure/uint64`, `:cloazure/integer`
+  and so on, one per kind ([ADR 0025](adr/0025-malli-schemas.md)).
 
 For bytes with `encoding: "base64url"`, encoders emit the RFC 4648 URL-safe
 alphabet without `=` padding. Decoders accept both padded and unpadded input.

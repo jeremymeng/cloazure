@@ -1,8 +1,8 @@
 (ns cloazure.client-live-test
   "Live Key Vault round-trip, get-secrets paging and delete-secret LRO
    through the generic client with a W3.2 golden descriptor (plan W3.5,
-   W3.4, W4.1 and W4.2 acceptance), plus ARM resource-group create and
-   delete LRO (W4.2).
+   W3.4, W4.1, W4.2 and W3.7 acceptance; every Key Vault call runs with
+   :validate :both), plus ARM resource-group create and delete LRO (W4.2).
 
    The ARM test creates its own resource group cloazure-test-lro-<id> in
    AZURE_SUBSCRIPTION_ID (default: the az CLI's current subscription) and
@@ -109,7 +109,12 @@
               :endpoint url
               :credential (identity/azure-cli-credential
                            (if-let [tenant (System/getenv "AZURE_TENANT_ID")] {:tenant-id tenant} {}))
-              :opts {:timeout-ms 120000}}))
+              :opts {:timeout-ms 120000
+                     ;; W3.7 acceptance: every live call checks its request
+                     ;; and decoded result against the derived Malli schemas.
+                     ;; Failures on real responses are filed, not relaxed
+                     ;; (get-secrets paging: issue #83).
+                     :validate :both}}))
 
 (deftest ^:live key-vault-set-and-get-secret
   (with-vault

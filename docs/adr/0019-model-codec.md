@@ -1,6 +1,7 @@
 # ADR 0019: Descriptor-driven model codec
 
-- Status: accepted (reviewed by the user on 2026-12-12; see "Review outcome")
+- Status: accepted (reviewed by the user on 2026-12-12; see "Review outcome";
+  amended 2026-12-12, see "Amendment")
 - Date: 2026-12-12
 - Work item: [W3.4](https://github.com/jeremymeng/cloazure/issues/29)
 - Sources: [architecture section 4.6](../architecture.md#46-serialization),
@@ -92,7 +93,8 @@ on 2026-12-12.
    round-trips. Dictionary and unknown-data keys may be strings or
    unqualified keywords, written by name; they decode as strings. On decode,
    undeclared wire keys are kept with string keys (descriptor spec section
-   9, like .NET and Python), JSON `null` decodes to nil for any type, and
+   9, like .NET and Python), JSON `null` decodes to nil for any type (but
+   see the 2026-12-12 amendment for optional non-nullable properties), and
    required properties are not checked (Malli's `:validate`, W3.7, does
    that). Accepted in review.
 7. **Constants and discriminators.** A required, writable model constant
@@ -147,6 +149,28 @@ The user accepted all five review items as written:
    when omitted.
 9. A JSON string in a body never decodes as a number; strings are read as
    numbers or booleans only in response headers.
+
+## Amendment (2026-12-12): JSON null for optional non-nullable properties
+
+Found by W3.7's live `:validate :both` run
+([#83](https://github.com/jeremymeng/cloazure/issues/83)): Key Vault sends
+`"nextLink": null` on the last `get-secrets` page, but the descriptor
+declares `nextLink` as an optional, non-nullable string. Decision 6 decoded
+that as `{:next-link nil}`, which ADR 0025's result schemas reject.
+
+The user decided (in the ADR 0025 review) that decoding a model drops JSON
+`null` for an optional property whose type is not nullable (`nullable`,
+`unknown`, or a union containing either), so the key is absent. This
+mirrors decision 5, where nil for such a property omits it on encode, and
+matches generated .NET models, which skip `null` for these properties
+([`JsonValueKind.Null` … `continue`][net-skip-null]). Python, Java and Go
+models don't distinguish absent from `null` for such fields. JSON `null`
+for a required property, for a nullable or unknown one, and inside arrays
+and dictionaries still decodes to nil. The Malli schemas stay strict, so a
+required property that comes back `null` is still reported. The
+`codec-edge-cases` fixture has an example for this.
+
+[net-skip-null]: https://github.com/microsoft/typespec/blob/64ff7c6b9ac1463bbf0e6c1667fa4ae928b206ab/packages/http-client-csharp/generator/TestProjects/Local/Sample-TypeSpec/src/Generated/Models/RoundTripModel.Serialization.cs#L414-L421
 
 [net-ro]: https://github.com/Azure/azure-sdk-for-net/blob/e4526217a579687eec756dd651844792da7e1b2d/sdk/keyvault/Azure.Security.KeyVault.Secrets/src/Generated/Models/SecretBundle.Serialization.cs#L84-L128
 [net-unknown]: https://github.com/Azure/azure-sdk-for-net/blob/e4526217a579687eec756dd651844792da7e1b2d/sdk/keyvault/Azure.Security.KeyVault.Secrets/src/Generated/Models/SecretBundle.Serialization.cs#L252-L255
