@@ -1,4 +1,4 @@
-# ADR 0019: Descriptor-driven model codec
+# ADR 0018: Descriptor-driven model codec
 
 - Status: proposed (decisions 4 to 9 need user review)
 - Date: 2026-12-12

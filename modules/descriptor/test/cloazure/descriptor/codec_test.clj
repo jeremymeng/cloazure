@@ -223,12 +223,17 @@
                                         {:keys :wire})]
       (is (= {:contentType "t"} result))
       (is (= {:ETag "e"} (:cloazure/headers (meta result))))))
+  (is (= {"x-request-id" "1"}
+         (:headers (codec/encode-request (fixture "codec-edge-cases.json") :search {} {:segments ["a"] :request-id "1"}))))
+  ;; Rename the X-Request-ID header's wire name to "csv" so it collides with the csv query parameter.
   (let [data (-> (json/decode (slurp (io/file fixtures "codec-edge-cases.json") :encoding "UTF-8") {:bigdecimals? true})
                  (assoc-in ["operations" "search" "params" 8 "wire"] "csv"))
         d (load/from-string (json/encode-string data))]
     (is (= :ambiguous-key (reason #(codec/encode-request d :search {} {:segments ["a"] :csv ["b"]} {:keys :wire})))
         "a query and a header with the same wire name cannot be addressed by wire key")
-    (is (= {"csv" "1"} (:headers (codec/encode-request d :search {} {:segments ["a"] :request-id "1"}))))))
+    (is (= [{"csv" "b"} {"csv" "1"}]
+           ((juxt :query :headers) (codec/encode-request d :search {} {:segments ["a"] :csv ["b"] :request-id "1"})))
+        "kebab keys still address the colliding query and header separately")))
 
 (deftest unions-headers-and-bodies
   (let [d (fixture "codec-edge-cases.json")
