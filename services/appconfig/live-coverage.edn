@@ -1,0 +1,21 @@
+#{:check-key-value
+  :check-key-values
+  :check-keys
+  :check-labels
+  :check-revisions
+  :check-snapshot
+  :check-snapshots
+  :create-snapshot
+  :delete-key-value
+  :delete-lock
+  :get-key-value
+  :get-key-values
+  :get-keys
+  :get-labels
+  :get-operation-details
+  :get-revisions
+  :get-snapshot
+  :get-snapshots
+  :put-key-value
+  :put-lock
+  :update-snapshot}
