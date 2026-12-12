@@ -1,6 +1,6 @@
 # ADR 0017: core.async adapters and supplier-based item streams
 
-- Status: proposed
+- Status: accepted (reviewed by the user on 2026-12-12)
 - Date: 2026-12-12
 - Work item: [W6.3](https://github.com/jeremymeng/cloazure/issues/44)
 - Contracts: [ADR 0002](0002-core-contracts.md),
@@ -30,7 +30,7 @@ cancellation, scheduling or buffering behavior across languages.
 | [Go runtime.Pager](https://github.com/Azure/azure-sdk-for-go/blob/ebcf913f7a0f90c1a3d0e1520c2752041c6c2695/sdk/azcore/runtime/pager.go) | Explicit `More`/`NextPage`, one current page; no implicit async item iterator. | `NextPage(ctx)` passes explicit context to the fetcher; caller goroutines may wait. A fetch error makes `More` false, preventing infinite retries. There is no close/dispose method in this pager surface. |
 | [Rust Pager / PageIterator](https://github.com/Azure/azure-sdk-for-rust/blob/fc8cef4207d1e2cbfb04094a102999d5cf3d8000/sdk/core/azure_core/src/http/pager.rs) | `Stream`/`poll_next` drive page futures and flatten items; continuation is an explicit state. | A failed request yields `Err`, changes state to `Done`, and never calls the callback again. `FusedStream` exposes termination. Polling is asynchronous; dropping a stream is not equivalent to cancelling an externally owned future. |
 
-## Proposed decisions
+## Decisions
 
 ### 1. Explicit token cancellation, not channel-close cancellation
 
@@ -126,9 +126,18 @@ pages. Direct client overloads and descriptor-driven end-to-end paging remain
 deferred. Nothing is implemented or stubbed in those modules. Existing pipeline
 invocation is already useful and live-testable through the channel layer.
 
-## Review requested
+## Review outcome (2026-12-12)
 
-Approve or revise the explicit-cancellation-only lifecycle, default rendezvous
-buffer and accepted-item back-pressure, worker-per-item-stream tradeoff, and
-one-terminal-exception behavior. Also review the supplier integration boundary
-before W3.5/W4.1 adopt it. No new third-party dependency is added.
+All five choices were accepted as written:
+
+1. Cancellation is explicit through the `[:cloazure/ctx :cancel]` token only;
+   closing or abandoning a channel does not cancel the underlying call.
+2. Item channels are unbuffered by default with optional fixed buffering;
+   page fetches are sequential; result channels hold one value.
+3. One worker per active item stream; completion callbacks never block on
+   consumers.
+4. Already-accepted items are followed by one terminal exception, then the
+   channel closes; nil results and nil items are errors.
+5. The callable/page-supplier boundary is the integration point; direct
+   client overloads and descriptor-driven paging remain deferred to W3.5 and
+   W4.1. No new third-party dependency is added.

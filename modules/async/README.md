@@ -79,5 +79,5 @@ W3.5 (`invoke-async`) and W4.1 (descriptor-driven paging) are not implemented.
 These functions deliberately accept callables rather than inventing client
 APIs. A future W3.5 closure can call `invoke-async`; W4.1 can supply decoded
 pages in the shape above. Direct client overloads and end-to-end
-descriptor/client paging acceptance remain deferred. See proposed
+descriptor/client paging acceptance remain deferred. See accepted
 [ADR 0017](../../docs/adr/0017-core-async-adapters.md).
