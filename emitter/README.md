@@ -17,7 +17,7 @@ tsp compile . --emit @cloazure/typespec-emitter \
   --option "@cloazure/typespec-emitter.api-version=7.5" \
   --option "@cloazure/typespec-emitter.spec-repo=Azure/azure-rest-api-specs" \
   --option "@cloazure/typespec-emitter.spec-commit=<40-hex sha>" \
-  --option "@cloazure/typespec-emitter.spec-directory=specification/keyvault/Security.KeyVault.Secrets"
+  --option "@cloazure/typespec-emitter.spec-directory=specification/keyvault/data-plane/Secrets"
 ```
 
 | Option | Required | Meaning |
@@ -34,7 +34,9 @@ the compiler, TCGC and emitter versions; it never invents provenance values.
 The output is `<service-id>.json` in the emitter output directory, in canonical
 form (sorted keys, 2-space indent, trailing newline). Names are kebab-cased by
 the descriptor spec section 1 algorithm; fix awkward names with
-`@clientName(target, "name", "clojure")` in a `client.tsp`. Name collisions and
+`@clientName(target, "name", "clojure")` in the service's overlay
+`cloazure-descriptors/<service-id>/client.tsp`
+([ADR 0014](../docs/adr/0014-client-customization-overlays.md)). Name collisions and
 unsupported constructs fail emission with a diagnostic.
 
 TCGC, `@typespec/compiler`, `@typespec/http` and `@typespec/versioning` are peer

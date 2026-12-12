@@ -13,7 +13,7 @@ This is the contract between the TypeScript emitter and the Clojure runtime. Bot
   2. Split lower→upper boundaries (`displayName` → `display`,`Name`).
   3. Split acronym→word boundaries (`HTTPProxy` → `HTTP`,`Proxy`).
   4. Lower-case everything and join with `-`.
-  - Examples: `eTag` → `e-tag`, `nextLink` → `next-link`, `x-ms-client-request-id` → `x-ms-client-request-id`, `IPv6Address` → `i-pv6-address`. The last one is ugly but deterministic; fix such names with `@clientName` overrides in a `client.tsp`, not in code.
+  - Examples: `eTag` → `e-tag`, `nextLink` → `next-link`, `x-ms-client-request-id` → `x-ms-client-request-id`, `IPv6Address` → `i-pv6-address`. The last one is ugly but deterministic; fix such names with `@clientName(..., "clojure")` overrides in the service's `cloazure-descriptors` overlay (`<service-id>/client.tsp`, [ADR 0014](adr/0014-client-customization-overlays.md)), not in code. Unscoped `@clientName` in the spec's own `client.tsp` also applies; ones scoped to other languages don't.
   - If two properties of one model, or two params of one operation, map to the same `name`, emission fails with an error.
 - **Versioning.** `descriptor-version` is `1`. Before cloazure 0.1.0, v1 may change, but every change must update the schema, this doc and the fixtures in the same PR. After release, additive optional fields keep v1 and anything else bumps to 2.
 - **Unknown fields.** Runtimes must ignore unknown fields. The schema sets `additionalProperties: false` so the emitter can't drift silently.
@@ -27,7 +27,7 @@ This is the contract between the TypeScript emitter and the Clojure runtime. Bot
   "provenance": {
     "spec-repo": "Azure/azure-rest-api-specs",
     "spec-commit": "<40-hex sha>",
-    "spec-directory": "specification/keyvault/Security.KeyVault.Secrets",
+    "spec-directory": "specification/keyvault/data-plane/Secrets",
     "typespec-compiler": "0.x.y", "tcgc": "0.x.y", "emitter": "<version or git sha>"
   },
   "service": {
@@ -43,7 +43,7 @@ This is the contract between the TypeScript emitter and the Clojure runtime. Bot
   "types": { "SecretBundle": Type }
 }
 ```
-- `service.id` is assigned by the manifest (`cloazure-descriptors/manifest.edn`) and passed as an emitter option. It's dotted and lower-case.
+- `service.id` is assigned by the manifest (`cloazure-descriptors/manifest.edn`) and passed as an emitter option. It's dotted and lower-case. The compile entrypoint is that service's overlay `cloazure-descriptors/<service-id>/client.tsp`, not a file in the specs repo; `provenance.spec-directory` still names the spec directory the overlay imports ([ADR 0014](adr/0014-client-customization-overlays.md)).
 - `auth` entries: `{"type":"oauth2","scopes":[…]}`, `{"type":"api-key","in":"header","name":"…"}`, or `{"type":"none"}`. ARM uses the oauth2 scope `https://management.azure.com/.default`.
 - `types` keys are the TCGC (cross-language) type names, unchanged (PascalCase); they are identifiers, not data keys.
 - The file is the source content; `content-hash` lives in `index.json`, not in the file.
