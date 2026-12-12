@@ -32,6 +32,8 @@
 (def ^:private sha1 "99aa1b09f5ef59e56dedd40d56a1c76c756afcb5")
 ;; cloazure-descriptors' 2026.12.0 commit; that repo uses SHA-256 object ids.
 (def ^:private sha256 "553f205dd9325faf68dfc48bbbb308412517c2380942f5d87b1e713ccb155cd3")
+;; cloazure-descriptors' 2026.12.1 commit, which default-ref resolves to.
+(def ^:private released-commit "9ce1a1806c31c72a1300727cbf14f38009e3fa681281611beb4e13794089545b")
 
 (deftest validates-options
   (let [spec {:commit sha1 :directory "specification/keyvault/data-plane/Secrets"}]
@@ -355,15 +357,17 @@
     (is (= sha1 (get-in descriptor [:provenance :spec-commit])))
     (is (contains? (:operations descriptor) :get-secret))
     (testing "reports the toolchain the ref resolved to"
-      (is (= {:descriptors-repo "jeremymeng/cloazure-descriptors" :ref "2026.12.0" :descriptors-commit sha256}
+      (is (= {:descriptors-repo "jeremymeng/cloazure-descriptors" :ref "2026.12.1" :descriptors-commit released-commit}
              (select-keys (:cloazure.descriptor/typespec descriptor) [:descriptors-repo :ref :descriptors-commit])))
       (is (= {:source :release
+              :tag "2026.12.1"
+              :verified-against :emitter-edn
               :sha256 "c8be86c52c7523f2e3c2552556c0d18d86c16cd8aca1209c07e086c9f313ce19"}
              (-> (io/file (System/getProperty "user.home") ".cloazure" "cache" "toolchain" "emitters"
                           (str "cloazure-typespec-emitter-"
                                (get-in descriptor [:cloazure.descriptor/typespec :emitter :commit]) ".edn"))
-                 slurp edn/read-string (select-keys [:source :sha256])))
-          "the release's emitter tarball, verified"))
+                 slurp edn/read-string (select-keys [:source :tag :verified-against :sha256])))
+          "the release's emitter tarball, verified against the emitter.edn pin"))
     (testing "matches the released descriptor except for the overlay it did not use"
       (is (= (update released :provenance dissoc :overlay) (dissoc descriptor :cloazure.descriptor/typespec))))
     (testing "a second load is served from the cache"
