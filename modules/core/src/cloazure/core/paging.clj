@@ -173,19 +173,25 @@
       :else (fail! anomaly/fault (str "The page's items at " (pr-str item-path) " are not an array")
                    {:cloazure.paging/item-path item-path}))))
 
-(defn- read-page
-  [paging continuation response]
-  (let [bytes (body/->bytes (:body response))
-        response (assoc response :body bytes)
-        data (json/decode bytes)
-        next (next-continuation paging response data)]
-    (when (and next (= next continuation))
-      (fail! anomaly/fault "The service returned the same continuation again; paging stopped"
-             {:cloazure.paging/continuation next}))
-    {:response response
-     :body data
-     :items (items-at data (:item-path paging))
-     :continuation next}))
+(defn read-page
+  "Reads a wire response into a page (see the namespace doc): its body into
+   bytes, and the items and next continuation from its JSON. path, when
+   given, is the wire path of the page within the body, as an LRO's
+   result-path for lro-paging. Fails with a fault when the continuation
+   repeats the one that fetched the page."
+  ([paging continuation response] (read-page paging continuation response nil))
+  ([paging continuation response path]
+   (let [bytes (body/->bytes (:body response))
+         response (assoc response :body bytes)
+         data (cond-> (json/decode bytes) (seq path) (get-in path))
+         next (next-continuation paging response data)]
+     (when (and next (= next continuation))
+       (fail! anomaly/fault "The service returned the same continuation again; paging stopped"
+              {:cloazure.paging/continuation next}))
+     {:response response
+      :body data
+      :items (items-at data (:item-path paging))
+      :continuation next})))
 
 (defn- close-body
   [response]

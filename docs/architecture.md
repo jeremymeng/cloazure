@@ -168,10 +168,11 @@ The engines live in core and **do not know about clients or descriptors' Clojure
 
 Model decoding happens in the client after the engine returns raw pages or the final response.
 - **Paging** ([ADR 0023](adr/0023-paging-engine.md)): `cloazure.core.paging/pages` returns a lazy, unchunked seq of wire pages, and `page-async` returns a `CompletableFuture` of one page at a string continuation (the next link or token). The client wraps them as `az/pages`, `az/items`, `az/page-async` and `az/page-fn` (a `cloazure.async/items-chan` page supplier), decoding each page with the codec.
-- **LRO**: a poller is a record implementing `poll!`, `done?`, `result` and `resume-token`.
-  - Strategies are selected from response headers: `Operation-Location`, then `Azure-AsyncOperation`, then `Location`, then status on the resource. `final-state-via` decides where the final result comes from.
-  - Poll intervals honor `Retry-After`, defaulting to `polling.default-interval-ms`.
-  - The client exposes `az/begin` (returns a poller) and `az/wait` (returns `CompletableFuture<decoded result>`).
+- **LRO** ([ADR 0024](adr/0024-lro-engine.md)): `cloazure.core.lro` keeps the polling state as plain data and a `Poller` record offers `poll-async`, `wait-async`, `status`, `done?`, `result` and `resume-token`.
+  - Strategies are selected from response headers: `Operation-Location`, then `Azure-AsyncOperation`, then `Location`, then status on the resource (`provisioningState`, PUT/PATCH). `final-state-via` decides where the final result comes from. A client-side `:poll` operation (e.g. Key Vault `get-deleted-secret` after `delete-secret`) covers operations that aren't LROs.
+  - Poll intervals honor `retry-after-ms`, `x-ms-retry-after-ms` and `Retry-After`, defaulting to `polling.default-interval-ms`.
+  - The resume token is an EDN string of the polling URLs and state (no credentials or bodies).
+  - The client exposes `az/begin` (returns a poller), `az/wait` (returns `CompletableFuture<decoded result>`; cancelling it or its `:cancel` token stops polling, not the operation), `az/poll!`, `az/status`, `az/done?`, `az/result` and `az/resume-token`. `lro-paging` operations page through `az/pages`/`az/items` from the final result.
 
 ## 5. cloazure.identity
 
@@ -340,7 +341,9 @@ A request is `{:method :path|:url :query :headers :body :opts}`. `:path` (sent a
 (az/invoke kv {:op :get-secret :request {:secret-name "foo"}})       ; sync, throws on error
 (az/invoke-async kv {:op :get-secret :request {...}})              ; CompletableFuture
 (az/items kv {:op :get-secrets})                                     ; lazy seq via paging (W4.1)
-(-> (az/begin kv {:op :delete-secret ...}) az/wait deref)            ; LRO (W4.2)
+(-> (az/begin kv {:op :delete-secret :request {...}
+                  :poll {:op :get-deleted-secret :request {...}}})
+    az/wait deref)                                                   ; LRO (W4.2, ADR 0024)
 (az/invoke kv {:op :get-secret :request {...} :opts {:return :response}})
 ```
 An operation succeeds only on a status its descriptor declares; any other status, including an undeclared 2xx, throws. Client parameters come from the request map, then `:params`/`:endpoint` (or `:api-version`), then the descriptor default. There is no implicit credential: an oauth2-only descriptor needs `:credential`, and the base layer needs `:scopes` with a credential. Pipeline defaults are retry and logging on, redirects off, and a shared JDK transport.
