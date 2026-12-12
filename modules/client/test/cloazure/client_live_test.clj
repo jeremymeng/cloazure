@@ -1,6 +1,7 @@
 (ns cloazure.client-live-test
   "Live Key Vault round-trip and get-secrets paging through the generic client
-   with a W3.2 golden descriptor (plan W3.5, W3.4 and W4.1 acceptance).
+   with a W3.2 golden descriptor (plan W3.5, W3.4, W4.1 and W3.7 acceptance;
+   every call runs with :validate :both).
 
    Uses the vault at KEYVAULT_URL when set. Otherwise it deploys
    services/keyvault-secrets/test-resources.bicep with the az CLI into a new
@@ -101,7 +102,12 @@
               :endpoint url
               :credential (identity/azure-cli-credential
                            (if-let [tenant (System/getenv "AZURE_TENANT_ID")] {:tenant-id tenant} {}))
-              :opts {:timeout-ms 120000}}))
+              :opts {:timeout-ms 120000
+                     ;; W3.7 acceptance: every live call checks its request
+                     ;; and decoded result against the derived Malli schemas.
+                     ;; Failures on real responses are filed, not relaxed
+                     ;; (get-secrets paging: issue #83).
+                     :validate :both}}))
 
 (deftest ^:live key-vault-set-and-get-secret
   (with-vault

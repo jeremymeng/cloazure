@@ -223,6 +223,8 @@ numbers on the wire, written with every digit (never as floats or strings).
   not malli's `:int`, which is `int?` (fixed precision only). `uint64` is
   `[:and integer? [:>= 0] [:<= 18446744073709551615N]]`; `integer` is
   `integer?`. Generators must produce values on both sides of the Long boundary.
+  `cloazure.malli` names these schemas `:cloazure/uint64`, `:cloazure/integer`
+  and so on, one per kind ([ADR 0025](adr/0025-malli-schemas.md)).
 
 For bytes with `encoding: "base64url"`, encoders emit the RFC 4648 URL-safe
 alphabet without `=` padding. Decoders accept both padded and unpadded input.
