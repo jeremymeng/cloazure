@@ -870,7 +870,8 @@
    :next-link-path [\"nextLink\"]}), whose pages hold wire JSON. Either may
    carry :continuation to fetch the page at that position instead of the
    first. Next links are fetched with GET and the first request's headers;
-   reinjected query parameters are added only when the link lacks them.
+   reinjected query parameters take the first request's values, replacing
+   any in the link.
 
    :opts are as for invoke-async except :return and :throw?, which paging
    rejects: any undeclared status fails with the service error. Cancelling

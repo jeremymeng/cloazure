@@ -8,9 +8,9 @@
 
      {:item-path          [\"value\"]          ; wire path to the page's items
       :next-link-path     [\"nextLink\"]       ; wire path to the next link, or
-      :next-link-reinject [\"api-version\"]    ; wire query names copied from the
-                                               ; first request when the next
-                                               ; link lacks them
+      :next-link-reinject [\"api-version\"]    ; wire query names whose first-
+                                               ; request values replace the
+                                               ; next link's
       :next-link-request  (fn [request next-link] wire-request)  ; optional
       :continuation       {:request  {:in :query|:header :wire \"pageToken\"}
                            :response {:in :header :header \"x-ms-continuation\"}
@@ -88,14 +88,23 @@
 
 ;; Next requests ------------------------------------------------------------------
 
-(defn- query-names
-  "Decoded parameter names in a URI's raw query."
-  [^URI uri]
-  (into #{}
-        (comp (remove str/blank?)
-              (map #(first (str/split % #"=" 2)))
-              (map #(URLDecoder/decode ^String % StandardCharsets/UTF_8)))
-        (some-> (.getRawQuery uri) (str/split #"&"))))
+(defn- param-name
+  [^String pair]
+  (URLDecoder/decode ^String (first (str/split pair #"=" 2)) StandardCharsets/UTF_8))
+
+(defn- without-query-params
+  "The URI's string with the named query parameters removed."
+  ^String [^URI uri names]
+  (let [s (str uri)
+        raw (.getRawQuery uri)]
+    (if (or (nil? raw) (empty? names))
+      s
+      (let [kept (remove #(contains? names (param-name %)) (remove str/blank? (str/split raw #"&")))
+            [before after] (str/split s #"\?" 2)
+            fragment (second (str/split after #"#" 2))]
+        (str before
+             (when (seq kept) (str "?" (str/join "&" kept)))
+             (when fragment (str "#" fragment)))))))
 
 (defn- absolute-link
   "The next link resolved against the first request's URL, so relative links
@@ -108,17 +117,16 @@
 
 (defn- next-link-request
   "GET of the next link with the first request's headers. Reinjected query
-   parameters are added only when the link doesn't carry them."
+   parameters take the first request's values, replacing any the link
+   carries."
   [{:keys [next-link-reinject]} request link]
   (let [uri (absolute-link request link)
-        present (query-names uri)
         reinject (into {}
                        (keep (fn [wire]
-                               (when-let [v (get (:query request) wire)]
-                                 (when-not (contains? present wire) [wire v]))))
+                               (when-let [v (get (:query request) wire)] [wire v])))
                        next-link-reinject)]
     (cond-> {:method :get
-             :url (str uri)
+             :url (without-query-params uri (set (keys reinject)))
              :query reinject
              :headers (dissoc (:headers request) "content-type" "content-length")}
       (contains? request :cloazure/ctx) (assoc :cloazure/ctx (:cloazure/ctx request)))))

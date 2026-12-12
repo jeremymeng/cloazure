@@ -144,7 +144,7 @@ This is the contract between the TypeScript emitter and the Clojure runtime. Bot
 - **Next link:**
   - `next-link-op` null means GET the next link as-is, carrying the same headers.
   - Otherwise it names the operation that fetches the next page.
-- **`next-link-reinject`:** param names whose values are re-added to the next-link query if missing (TCGC `nextLinkReInjectedParameters`, e.g. `api-version`).
+- **`next-link-reinject`:** param names whose first-request values are sent with the next-link request, replacing any value of the same name in the link (TCGC `nextLinkReInjectedParameters`, e.g. `api-version`; [ADR 0023](adr/0023-paging-engine.md)).
 - **`continuation`** (token-based paging, instead of a next link):
   ```json
   {"request-param": "max-page-token",

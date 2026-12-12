@@ -1,6 +1,6 @@
 # ADR 0023: Paging engine and client pages/items
 
-- Status: proposed (awaiting user review)
+- Status: accepted (reviewed by the user on 2026-12-12)
 - Date: 2026-12-12
 - Work item: [W4.1](https://github.com/jeremymeng/cloazure/issues/35)
 - Contracts: [descriptor spec §6](../descriptor-spec.md),
@@ -62,13 +62,13 @@ Azure/typespec-rust `fdafd981`. Full links are at the end.
    request's headers (minus `content-type`/`content-length`). The pipeline
    adds auth, request-id and telemetry again. Relative links resolve against
    the first request URL, as in .NET, Go, Python and Rust. Reinjected query
-   parameters are **added only when the link lacks them**, as the descriptor
-   spec states ("re-added … if missing") and as JS does for api-version.
-   .NET, Python, Go and Rust replace instead. Adding only when missing keeps
-   the service's link authoritative and needs no special case for
-   `api-version`. Nothing is reinjected unless the descriptor lists it (ADR
-   0015, decision 4). Page-size parameters are not carried; the services
-   embed them in their next links (verified live with Key Vault `maxresults`).
+   parameters **replace** any value the link carries: the link's parameter
+   of that name is removed and the first request's value is sent, as in
+   .NET, Python, Go and Rust (JS only adds a missing `api-version`). This
+   keeps the client's `api-version` authoritative across pages. Nothing is
+   reinjected unless the descriptor lists it (ADR 0015, decision 4).
+   Page-size parameters are not carried; the services embed them in their
+   next links (verified live with Key Vault `maxresults`).
 4. **`next-link-op`.** Later pages use the named operation, with the caller's
    request keys that it accepts and the link bound to its one required
    caller-supplied parameter, preferring a `url`-format string. Its declared
@@ -116,11 +116,16 @@ Azure/typespec-rust `fdafd981`. Full links are at the end.
   `paging-continuation`, plus a `^:live` Key Vault `get-secrets` over
   `maxresults=1` pages, sync and async.
 
-## Open questions for review
+## Review outcome (2026-12-12)
 
-1. Reinjection: add only when missing (current) or replace like .NET, Go,
-   Python and Rust?
-2. Keep the repeated-continuation guard (decision 5)?
+The user reviewed the two open questions:
+
+1. Reinjection: **replace**, matching .NET, Go, Python and Rust. Reinjected
+   first-request query parameters such as `api-version` overwrite any value
+   in the next link (decision 3; descriptor spec §6 updated to match).
+2. The repeated-continuation guard (decision 5) is **kept**.
+
+All other decisions were accepted as written.
 
 [N1]: https://github.com/Azure/azure-sdk-for-net/blob/e4526217a579687eec756dd651844792da7e1b2d/sdk/core/Azure.Core/src/Shared/PageableHelpers.cs#L281-L292
 [N3]: https://github.com/microsoft/typespec/blob/64ff7c6b9ac1463bbf0e6c1667fa4ae928b206ab/packages/http-client-csharp/generator/Microsoft.TypeSpec.Generator.ClientModel/src/Providers/RestClientProvider.cs#L316-L370

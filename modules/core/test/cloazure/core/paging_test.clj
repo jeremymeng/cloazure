@@ -51,9 +51,9 @@
       (is (= {:method :get :url "https://example.test/items?skip=2"
               :query {"api-version" "1" "top" "2"} :headers (:headers first-request)}
              (second @sent))))
-    (testing "an empty page is followed; a relative link resolves; present parameters are kept"
-      (is (= {:method :get :url "https://example.test/items?skip=4&api-version=2"
-              :query {"top" "2"} :headers (:headers first-request)}
+    (testing "an empty page is followed; a relative link resolves; reinjected values replace the link's"
+      (is (= {:method :get :url "https://example.test/items?skip=4"
+              :query {"api-version" "1" "top" "2"} :headers (:headers first-request)}
              (nth @sent 2))))
     (testing "an empty next link ends paging"
       (is (= 3 (count @sent))))))

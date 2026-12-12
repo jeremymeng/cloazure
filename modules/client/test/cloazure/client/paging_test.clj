@@ -52,16 +52,16 @@
   (try (f) nil (catch ExceptionInfo e (ex-data e))))
 
 (deftest next-link-fixture
-  (testing "list-items follows next links and reinjects api-version only when missing"
+  (testing "list-items follows next links and reinjects api-version, replacing the link's"
     (let [transport (tt/test-transport
                      [(json-response {"nextLink" "https://example.test/items?skip=2" "value" ["a" "b"]})
-                      (json-response {"nextLink" "https://example.test/items?skip=3&api-version=1" "value" []})
+                      (json-response {"nextLink" "https://example.test/items?api-version=2&skip=3#f" "value" []})
                       (json-response {"nextLink" nil "value" ["c"]})])
           c (client @next-link-descriptor transport)]
       (is (= ["a" "b" "c"] (az/items c {:op :list-items})))
       (is (= [{:method :get :url "https://example.test/items" :query {"api-version" "1"} :headers {}}
               {:method :get :url "https://example.test/items?skip=2" :query {"api-version" "1"} :headers {}}
-              {:method :get :url "https://example.test/items?skip=3&api-version=1" :query {} :headers {}}]
+              {:method :get :url "https://example.test/items?skip=3#f" :query {"api-version" "1"} :headers {}}]
              (mapv sent @transport)))))
   (testing "pages decode with the codec and expose the continuation"
     (let [transport (tt/test-transport
