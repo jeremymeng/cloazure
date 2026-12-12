@@ -1,6 +1,6 @@
 # ADR 0027: OpenTelemetry tracing module
 
-- Status: proposed (awaiting user review)
+- Status: accepted (reviewed by the user on 2026-12-12; see "Review outcome")
 - Date: 2026-12-12
 - Work item: [W6.2](https://github.com/jeremymeng/cloazure/issues/43)
 - Contracts: [architecture §4.1, §4.3, §7, §9](../architecture.md),
@@ -104,18 +104,18 @@ and `error.type` ([guide]).
    the call returns. Cancellation still travels through the cancel token
    (ADR 0004).
 
-## Open questions for review
+## Review outcome (2026-12-12)
 
-- **`az.namespace` source.** Descriptors don't record the resource provider
-  namespace, so it is a per-client `:namespace` option for now. Should the
-  emitter add a `service.namespace` descriptor field (e.g. from ARM
-  `@armProviderNamespace`, or a manifest entry for data plane)? That would
-  need a descriptor spec change.
-- **Operation span names.** Keep `<client>.<op>` (Clojure-idiomatic), or emit
-  `{Namespace}.{Interface}.{Operation}` once TCGC cross-language ids are in
-  descriptors?
-- **Pager and poller spans.** Per request today. Rust instead uses one span
-  per pager or poller stream.
+The user decided the three open questions:
+
+1. **`az.namespace` source.** Keep the per-client `:namespace` option.
+   Adding a namespace field to descriptors (ARM from
+   `@armProviderNamespace`, data plane from a manifest entry) is a follow-up:
+   [#87](https://github.com/jeremymeng/cloazure/issues/87).
+2. **Operation span names.** Keep `<client>.<op>`.
+3. **Pager and poller spans.** Keep one span per page or poll request, as
+   .NET, Java, Python, JS and Go do. Rust's one span per pager or poller
+   stream is not adopted.
 
 ## Consequences
 
