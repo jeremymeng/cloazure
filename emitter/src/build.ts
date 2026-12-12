@@ -3,10 +3,12 @@ import {
   getDoc,
   getService,
   type DiagnosticTarget,
+  type Namespace,
   type Program,
 } from "@typespec/compiler";
 import { isHeader, isStatusCode, Visibility } from "@typespec/http";
 import { getVersions } from "@typespec/versioning";
+import { getArmProviderNamespace } from "@azure-tools/typespec-azure-resource-manager";
 import {
   listAllServiceNamespaces,
   type SdkBodyParameter,
@@ -60,6 +62,8 @@ export interface ToolVersions {
 const SERVICE_ID = /^[a-z0-9]+(?:[.-][a-z0-9]+)*$/;
 const SPEC_COMMIT = /^[0-9a-f]{40}$/;
 const GIT_BLOB = /^[0-9a-f]{40}$/;
+// Same rule as the schema's service.resource-provider-namespace (ADR 0028).
+const RESOURCE_PROVIDER_NAMESPACE = /^[A-Z][A-Za-z0-9]*(?:\.[A-Z][A-Za-z0-9]*)+$/;
 // Relative, "/"-separated, no empty, "." or ".." segments; same rule as the schema.
 const OVERLAY_PATH = /^(?!\.\.?(?:\/|$))[^/\\]+(?:\/(?!\.\.?(?:\/|$))[^/\\]+)*$/;
 /**
@@ -206,6 +210,7 @@ class Builder {
     code:
       | "invalid-service-id"
       | "invalid-provenance"
+      | "resource-provider-namespace"
       | "missing-api-version"
       | "invalid-name"
       | "name-collision"
@@ -213,7 +218,7 @@ class Builder {
       | "lro-custom-link",
     format: Record<string, string>,
     target: DiagnosticTarget | undefined,
-    messageId?: "unknown" | "commit" | "overlayPair" | "overlayPath" | "overlayBlob",
+    messageId?: "unknown" | "commit" | "overlayPair" | "overlayPath" | "overlayBlob" | "both" | "invalid",
   ): void {
     this.failed = true;
     reportDiagnostic(this.program, {
@@ -277,6 +282,7 @@ class Builder {
       return undefined;
     }
     const ns = namespaces[0];
+    const rpNamespace = this.resourceProviderNamespace(ns);
     const root = this.sdk.sdkPackage.clients[0];
     const requested = this.options["api-version"];
     // Every version the service declares, not TCGC's client list trimmed to <= the selected one,
@@ -305,8 +311,34 @@ class Builder {
       title: getService(this.program, ns)?.title ?? ns.name,
       "api-version": apiVersion,
       "api-versions": apiVersions,
+      "resource-provider-namespace": rpNamespace,
       docs: getDoc(this.program, ns),
     };
+  }
+
+  /**
+   * The Azure resource provider namespace from exactly one source: the
+   * service's `@armProviderNamespace` (ARM) or the resource-provider-namespace
+   * option set by the cloazure-descriptors manifest (data plane). ADR 0028.
+   */
+  private resourceProviderNamespace(ns: Namespace): string | undefined {
+    const option = this.options["resource-provider-namespace"] ?? undefined;
+    const arm = getArmProviderNamespace(this.program, ns);
+    if (option !== undefined && arm !== undefined) {
+      this.error("resource-provider-namespace", { option, arm }, ns, "both");
+      return undefined;
+    }
+    const value = option ?? arm;
+    if (value === undefined) {
+      this.error("resource-provider-namespace", {}, ns);
+      return undefined;
+    }
+    if (typeof value !== "string" || !RESOURCE_PROVIDER_NAMESPACE.test(value)) {
+      const source = option !== undefined ? "the resource-provider-namespace option" : "@armProviderNamespace";
+      this.error("resource-provider-namespace", { value: String(value), source }, ns, "invalid");
+      return undefined;
+    }
+    return value;
   }
 
   private auth(root: SdkClient): Auth[] {

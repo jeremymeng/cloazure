@@ -8,6 +8,7 @@ export interface CloazureEmitterOptions {
   "spec-directory": string;
   "overlay-path"?: string;
   "overlay-git-blob"?: string;
+  "resource-provider-namespace"?: string;
 }
 
 const optionsSchema: JSONSchemaType<CloazureEmitterOptions> = {
@@ -49,6 +50,12 @@ const optionsSchema: JSONSchemaType<CloazureEmitterOptions> = {
       description:
         "Recorded as provenance.overlay.git-blob: the overlay's 40-hex git blob SHA (git hash-object). Set together with overlay-path.",
     },
+    "resource-provider-namespace": {
+      type: "string",
+      nullable: true,
+      description:
+        "Recorded as service.resource-provider-namespace for a data-plane service (e.g. Microsoft.KeyVault), from the cloazure-descriptors manifest. Must be omitted for a service that declares @armProviderNamespace.",
+    },
   },
   required: ["service-id", "spec-repo", "spec-commit", "spec-directory"],
 };
@@ -70,6 +77,15 @@ export const $lib = createTypeSpecLibrary({
         overlayPair: "The overlay-path and overlay-git-blob emitter options must be set together.",
         overlayPath: paramMessage`The overlay-path option must be a relative path with "/" separators and no "." or ".." segments; got "${"value"}".`,
         overlayBlob: paramMessage`The overlay-git-blob option must be a 40-character lower-case hex git blob SHA; got "${"value"}".`,
+      },
+    },
+    "resource-provider-namespace": {
+      severity: "error",
+      messages: {
+        default:
+          "The service has no resource provider namespace: set the resource-provider-namespace emitter option for a data-plane service, or declare @armProviderNamespace for an ARM service.",
+        both: paramMessage`The resource-provider-namespace option ("${"option"}") is set but the service declares @armProviderNamespace ("${"arm"}"); use exactly one source.`,
+        invalid: paramMessage`Resource provider namespace "${"value"}" (from ${"source"}) must be dot-separated segments that each start with an upper-case letter followed by letters or digits, e.g. Microsoft.KeyVault.`,
       },
     },
     "missing-api-version": {

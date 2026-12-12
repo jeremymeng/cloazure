@@ -129,6 +129,27 @@
     (is (= :accept (get-in ops [:get-secret :wire->name :header "api-version"])))
     (is (= "API-VERSION" (get-in ops [:get-secret :name->wire :accept])))))
 
+(deftest resource-provider-namespace
+  (is (= "Microsoft.KeyVault"
+         (get-in (load/from-file (fixture "kv-secrets-mini")) [:service :resource-provider-namespace])))
+  (is (= "Microsoft.Resources"
+         (get-in (load/from-file (fixture "arm-resource-group-mini")) [:service :resource-provider-namespace])))
+  (testing "optional, so descriptors from before ADR 0028 still load"
+    (is (not (contains? (:service (load-data (update (raw "kv-secrets-mini") "service" dissoc
+                                                     "resource-provider-namespace")))
+                        :resource-provider-namespace))))
+  (is (= "Dynatrace.Observability"
+         (get-in (load-data (assoc-in (raw "kv-secrets-mini") ["service" "resource-provider-namespace"]
+                                      "Dynatrace.Observability"))
+                 [:service :resource-provider-namespace])))
+  (doseq [value ["microsoft.keyvault" "KeyVault" "Microsoft..KeyVault" "Microsoft.Key-Vault" "" nil 1]]
+    (testing (pr-str value)
+      (let [data (failure #(load-data (assoc-in (raw "kv-secrets-mini")
+                                                ["service" "resource-provider-namespace"] value)))]
+        (is (= :resource-provider-namespace (:cloazure.descriptor/reason data)))
+        (is (= [:service :resource-provider-namespace] (:cloazure.descriptor/path data)))
+        (is (= :cognitect.anomalies/incorrect (:cognitect.anomalies/category data)))))))
+
 (deftest rejects-invalid-json-and-versions
   (doseq [[reason text] [[:unsupported-version "{}"]
                          [:unsupported-version "{\"descriptor-version\":\"1\"}"]

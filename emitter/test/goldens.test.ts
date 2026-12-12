@@ -24,7 +24,8 @@ interface Specs {
   "spec-repo": string;
   "spec-commit": string;
   lockfile: string;
-  services: { "service-id": string; "spec-directory": string }[];
+  /** `resource-provider-namespace` mirrors the manifest entry; ARM services omit it (ADR 0028). */
+  services: { "service-id": string; "spec-directory": string; "resource-provider-namespace"?: string }[];
 }
 const specs = JSON.parse(readFileSync(join(root, "specs.json"), "utf8")) as Specs;
 
@@ -47,6 +48,9 @@ async function generate(service: Specs["services"][number]): Promise<Map<string,
     "spec-directory": service["spec-directory"],
     "overlay-path": overlay,
     "overlay-git-blob": gitBlob(join(root, overlay)),
+    ...(service["resource-provider-namespace"] !== undefined
+      ? { "resource-provider-namespace": service["resource-provider-namespace"] }
+      : {}),
   };
   const generated = await generateDescriptors({
     program,
@@ -152,5 +156,21 @@ describe.skipIf(!existsSync(join(specsDir, ".git")) && !process.env.CI)("goldens
     });
     expect(ops["resource-groups-create-or-update"]).toMatchObject({ kind: "basic", http: { method: "put" }, lro: null });
     expect(ops["resource-groups-create-or-update"].responses.map((r) => r.status)).toEqual([[200, 201]]);
+  });
+
+  it("records each service's resource provider namespace; ARM derives it from @armProviderNamespace", () => {
+    const expected: Record<string, string> = {
+      "keyvault.secrets": "Microsoft.KeyVault",
+      appconfig: "Microsoft.AppConfiguration",
+      "arm.resources": "Microsoft.Resources",
+    };
+    for (const service of specs.services) {
+      for (const content of committed(service["service-id"]).values()) {
+        expect((JSON.parse(content) as Descriptor).service["resource-provider-namespace"]).toBe(
+          expected[service["service-id"]],
+        );
+      }
+    }
+    expect(specs.services.find((s) => s["service-id"] === "arm.resources")).not.toHaveProperty("resource-provider-namespace");
   });
 });

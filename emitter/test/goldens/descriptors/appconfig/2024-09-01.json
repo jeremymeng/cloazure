@@ -3339,6 +3339,7 @@
     ],
     "docs": "Azure App Configuration REST API",
     "id": "appconfig",
+    "resource-provider-namespace": "Microsoft.AppConfiguration",
     "title": "Azure App Configuration"
   },
   "types": {

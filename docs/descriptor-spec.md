@@ -35,6 +35,7 @@ This is the contract between the TypeScript emitter and the Clojure runtime. Bot
     "title": "KeyVault.Secrets",
     "api-version": "7.5",
     "api-versions": ["7.4", "7.5"],
+    "resource-provider-namespace": "Microsoft.KeyVault",
     "docs": "…"
   },
   "auth": [ {"type": "oauth2", "scopes": ["https://vault.azure.net/.default"]} ],
@@ -44,6 +45,7 @@ This is the contract between the TypeScript emitter and the Clojure runtime. Bot
 }
 ```
 - `service.id` is assigned by the manifest (`cloazure-descriptors/manifest.edn`) and passed as an emitter option. It's dotted and lower-case. The compile entrypoint is that service's overlay `cloazure-descriptors/<service-id>/client.tsp`, not a file in the specs repo; `provenance.spec-directory` still names the spec directory the overlay imports ([ADR 0014](adr/0014-client-customization-overlays.md)).
+- `service.resource-provider-namespace` is the service's Azure resource provider namespace, e.g. `Microsoft.KeyVault`, and matches `^[A-Z][A-Za-z0-9]*(\.[A-Z][A-Za-z0-9]*)+$` (no `Microsoft.` prefix is required: `Dynatrace.Observability` is valid). The emitter takes it from exactly one source: `@armProviderNamespace` on an ARM service, or the `resource-provider-namespace` emitter option, which cloazure-descriptors fills from the manifest entry's `:resource-provider-namespace`, for a data-plane service. Both or neither is an emitter error, so the emitter always writes it. The field is optional in the schema and loader so that descriptors emitted before it still load; tracing uses it for `azure.resource_provider.namespace` unless the client's `:namespace` tracing option overrides it ([ADR 0028](adr/0028-descriptor-resource-provider-namespace.md)).
 - `auth` entries: `{"type":"oauth2","scopes":[…]}`, `{"type":"api-key","in":"header","name":"…"}`, or `{"type":"none"}`. ARM uses the oauth2 scope `https://management.azure.com/.default`.
 - `types` keys are the TCGC (cross-language) type names, unchanged (PascalCase); they are identifiers, not data keys.
 - The file is the source content; `content-hash` lives in `index.json`, not in the file.

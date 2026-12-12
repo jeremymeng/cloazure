@@ -4135,6 +4135,7 @@
     ],
     "docs": "Provides operations for working with resources and resource groups.",
     "id": "arm.resources",
+    "resource-provider-namespace": "Microsoft.Resources",
     "title": "ResourceManagementClient"
   },
   "types": {

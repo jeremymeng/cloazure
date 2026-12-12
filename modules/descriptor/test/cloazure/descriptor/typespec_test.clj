@@ -41,6 +41,7 @@
     (is (validate! {:source :typespec :spec (assoc spec :commit sha256) :ref sha1}))
     (is (validate! {:source :typespec :path "x" :ref "2026.12.0" :service-id "keyvault.secrets"}))
     (is (validate! {:source :typespec :path "x" :ref "users/me/branch" :build-emitter? true}))
+    (is (validate! {:source :typespec :path "x" :resource-provider-namespace "Dynatrace.Observability"}))
     (doseq [[opts why] [[{:source :typespec} "neither :path nor :spec"]
                         [{:source :typespec :path "x" :spec spec} "both"]
                         [{:source :descriptors :path "x"} "wrong source"]
@@ -51,7 +52,11 @@
                         [{:source :typespec :path "x" :ref "a/../b"} "parent segment in ref"]
                         [{:source :typespec :path "x" :build-emitter? "yes"} "non-boolean build-emitter?"]
                         [{:source :typespec :path "x" :api-version "all"} "all versions"]
-                        [{:source :typespec :path "x" :service-id "KeyVault"} "bad service id"]]]
+                        [{:source :typespec :path "x" :service-id "KeyVault"} "bad service id"]
+                        [{:source :typespec :path "x" :resource-provider-namespace "microsoft.keyvault"}
+                         "lower-case resource provider namespace"]
+                        [{:source :typespec :path "x" :resource-provider-namespace "KeyVault"}
+                         "single-segment resource provider namespace"]]]
       (testing why
         (is (= {:category :cognitect.anomalies/incorrect :reason :invalid-options}
                (-> (failure #(validate! opts))
@@ -96,6 +101,7 @@
             (pr-str {:services [{:id "keyvault.secrets" :source :typespec
                                  :spec {:repo "Azure/azure-rest-api-specs" :commit sha1
                                         :directory "specification/keyvault/data-plane/Secrets"}
+                                 :resource-provider-namespace "Microsoft.KeyVault"
                                  :api-versions ["7.5"]}]}))
     (write! root "package-lock.json" "{}")
     (write! root "tspconfig.yaml" "")
@@ -103,6 +109,7 @@
     (let [source (#'typespec/path-source {:path (str (io/file root "keyvault.secrets"))})]
       (is (= :checkout (:kind source)))
       (is (= "keyvault.secrets" (:service-id source)))
+      (is (= "Microsoft.KeyVault" (:resource-provider-namespace source)) "from the manifest entry")
       (is (= {"spec-repo" "Azure/azure-rest-api-specs"
               "spec-commit" sha1
               "spec-directory" "specification/keyvault/data-plane/Secrets"
@@ -114,6 +121,29 @@
         #(let [data (failure (fn [] (typespec/compile-file {:source :typespec :path (str overlay)})))]
            (is (= :toolchain-missing (:cloazure.descriptor/reason data)))
            (is (str/includes? (:cognitect.anomalies/message data) "npm ci")))))))
+
+(deftest compile-passes-the-resource-provider-namespace-and-keys-the-cache-by-it
+  (let [node-root (temp-dir)
+        cache (temp-dir)
+        calls (atom [])]
+    (write! node-root "node_modules/@typespec/compiler/package.json" "{\"bin\":{\"tsp\":\"cmd/tsp.js\"}}")
+    (with-redefs-fn {#'typespec/exec!
+                     (fn [_ args & _]
+                       (let [option (fn [k] (some #(second (re-matches (re-pattern (str ".*\\." k "=(.*)")) %)) args))]
+                         (swap! calls conj (option "resource-provider-namespace"))
+                         (write! (io/file (option "emitter-output-dir")) "demo/1.json" "{}")
+                         ""))}
+      #(let [compile (fn [rp] (#'typespec/cached-compile!
+                               cache "toolchain" (apply str (repeat 64 "a"))
+                               {:node-root node-root :cwd node-root :entry (io/file node-root "main.tsp")
+                                :config (io/file node-root "tspconfig.yaml") :service-id "demo"
+                                :api-version "1" :resource-provider-namespace rp :provenance {}}))
+             plain (compile nil)
+             kv (compile "Microsoft.KeyVault")]
+         (is (= [nil "Microsoft.KeyVault"] @calls) "the option is passed only when set")
+         (is (not= plain kv) "a different namespace is a different cache entry")
+         (is (= kv (compile "Microsoft.KeyVault")))
+         (is (= 2 (count @calls)) "the second compile with the same namespace is cached")))))
 
 (defn- with-server
   "Calls (f base-url hits) with a local HTTP server. (respond base-url path)

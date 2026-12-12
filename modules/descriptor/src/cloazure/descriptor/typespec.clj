@@ -245,6 +245,10 @@
 (def ^:private ref-pattern #"[A-Za-z0-9][A-Za-z0-9._/-]*")
 (def ^:private service-id-pattern #"[a-z0-9]+([.-][a-z0-9]+)*")
 
+(def ^:private resource-provider-namespace-pattern
+  "Same rule as the descriptor schema's service.resource-provider-namespace (ADR 0028)."
+  #"[A-Z][A-Za-z0-9]*(?:\.[A-Z][A-Za-z0-9]*)+")
+
 (defn sha?
   "True for a full lower-case commit SHA: 40 hex digits (SHA-1) or 64 (SHA-256)."
   [s]
@@ -255,7 +259,8 @@
   (fail! anomaly/incorrect :invalid-options message data))
 
 (defn- validate!
-  [{:keys [source path spec api-version service-id ref descriptors-repo cache-dir build-emitter?] :as opts}]
+  [{:keys [source path spec api-version service-id resource-provider-namespace ref descriptors-repo cache-dir
+           build-emitter?] :as opts}]
   (when-not (map? opts) (incorrect! "Expected an options map" {}))
   (when-not (= :typespec source) (incorrect! "Expected :source :typespec" {:cloazure.descriptor/value source}))
   (when (= (some? path) (some? spec)) (incorrect! "Expected exactly one of :path or :spec" {}))
@@ -282,6 +287,11 @@
   (when (and (some? service-id) (not (and (string? service-id) (re-matches service-id-pattern service-id))))
     (incorrect! "Expected :service-id to be dotted lower-case, e.g. keyvault.secrets"
                 {:cloazure.descriptor/value service-id}))
+  (when (and (some? resource-provider-namespace)
+             (not (and (string? resource-provider-namespace)
+                       (re-matches resource-provider-namespace-pattern resource-provider-namespace))))
+    (incorrect! "Expected :resource-provider-namespace to be dot-separated segments starting with upper-case letters, e.g. Microsoft.KeyVault"
+                {:cloazure.descriptor/value resource-provider-namespace}))
   (when (and (some? ref) (not (and (string? ref) (re-matches ref-pattern ref)
                                    (not-any? #{"." ".."} (str/split ref #"/")))))
     (incorrect! "Expected :ref to be a cloazure-descriptors tag, branch or full commit SHA"
@@ -355,6 +365,7 @@
                           0 16)
      :key (sha256-hex "checkout" hash rel)
      :service-id (or (:service-id opts) (:id service) (derive-service-id (.getName (.getParentFile entry))))
+     :resource-provider-namespace (:resource-provider-namespace service)
      :provenance (if service
                    {"spec-repo" (get-in service [:spec :repo])
                     "spec-commit" (get-in service [:spec :commit])
@@ -793,7 +804,8 @@
 
 (defn- compile!
   "Runs tsp compile into a fresh directory; returns the emitted descriptor file."
-  ^File [{:keys [^File node-root ^File cwd ^File entry ^File config ^File out service-id api-version provenance]}]
+  ^File [{:keys [^File node-root ^File cwd ^File entry ^File config ^File out service-id api-version
+                 resource-provider-namespace provenance]}]
   (let [opt (fn [k v] ["--option" (str emitter-name "." k "=" v)])
         args (concat [(str (tsp-cli node-root)) "compile" (str entry)
                       "--config" (str config)
@@ -801,6 +813,8 @@
                      (opt "emitter-output-dir" (str out))
                      (opt "service-id" service-id)
                      (when api-version (opt "api-version" api-version))
+                     (when resource-provider-namespace
+                       (opt "resource-provider-namespace" resource-provider-namespace))
                      (mapcat (fn [[k v]] (opt k v)) (sort provenance)))
         result (try
                  (exec! :node args :dir cwd)
@@ -823,9 +837,12 @@
                    {:cloazure.descriptor/output result}))))
 
 (defn- cached-compile!
-  "Compiles unless <cache>/typespec/<toolchain-key>/<source-key>/<api>.json exists."
+  "Compiles unless <cache>/typespec/<toolchain-key>/<source-key>/<api>.json exists.
+  A resource provider namespace option is part of the source key."
   [cache-dir toolchain-key source-key compile-opts]
-  (let [target (io/file cache-dir "typespec" toolchain-key (subs source-key 0 32)
+  (let [rp-namespace (:resource-provider-namespace compile-opts)
+        source-key (if rp-namespace (sha256-hex source-key "resource-provider-namespace" rp-namespace) source-key)
+        target (io/file cache-dir "typespec" toolchain-key (subs source-key 0 32)
                         (:service-id compile-opts)
                         (str (or (:api-version compile-opts) "_default") ".json"))]
     (when-not (.isFile target)
@@ -847,6 +864,8 @@
         source (if (:path opts) (path-source opts) (spec-source opts))
         compile-opts {:service-id (:service-id source)
                       :api-version (:api-version opts)
+                      :resource-provider-namespace (or (:resource-provider-namespace opts)
+                                                       (:resource-provider-namespace source))
                       :provenance (:provenance source)}
         local (cond-> {}
                 (:content-hash source) (assoc :content-hash (:content-hash source)))]
@@ -901,6 +920,11 @@
     :api-version  the version to emit; defaults to the latest declared.
     :service-id   descriptor service id; defaults to the overlay id or the
                   lower-cased spec directory name.
+    :resource-provider-namespace  the Azure resource provider namespace,
+                  e.g. \"Microsoft.KeyVault\", recorded in the descriptor's
+                  service (ADR 0028). Defaults to the overlay's manifest entry.
+                  A data-plane spec needs it from one of the two; an ARM spec
+                  takes it from @armProviderNamespace and must not set it.
     :ref          cloazure-descriptors tag, branch or full SHA (40 or 64 hex)
                   whose toolchain to use; defaults to default-ref. Tags and
                   branches are resolved to their commit with git ls-remote on
