@@ -6,6 +6,8 @@
 (set! *warn-on-reflection* true)
 
 (deftype ^:private AzureDeveloperCliCredential [options]
+  Object
+  (toString [_] "#<AzureDeveloperCliCredential>")
   credential/TokenCredential
   (get-token [_ request] (cli/acquire-token "azd" options request)))
 

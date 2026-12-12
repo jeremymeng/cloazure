@@ -174,6 +174,7 @@
     (let [[pending _] (acquire constructor {} {:exit exit :out "fake-secret" :err stderr} {:scopes scopes})
           e (error pending)]
       (is (= category (:cognitect.anomalies/category (ex-data e))))
+      (is (= (= category anomaly/unavailable) (true? (:cloazure/credential-unavailable (ex-data e)))))
       (is (str/includes? (ex-message e) hint))
       (is (not (str/includes? (pr-str e) "fake-secret")))
       (is (nil? (ex-cause e)))))
@@ -239,7 +240,18 @@
   (let [e (error (cli/run-process {:command ["cloazure-nonexistent-executable"]
                                    :directory (io/file (System/getProperty "java.io.tmpdir"))
                                    :timeout-ms 10000 :cancel (cancel/token)}))]
-    (is (= anomaly/unavailable (:cognitect.anomalies/category (ex-data e)))))
+    (is (= anomaly/unavailable (:cognitect.anomalies/category (ex-data e))))
+    (is (true? (:cloazure/credential-unavailable (ex-data e))))
+    (let [missing (error (credential/get-token
+                          (cli/azure-cli-credential {:process-runner (fn [_] (future/failed e))})
+                          {:scopes scopes}))]
+      (is (true? (:cloazure/credential-unavailable (ex-data missing))))))
+  (let [timeout (error (credential/get-token
+                        (cli/azure-cli-credential
+                         {:process-runner (fn [_] (future/failed (ex-info "timed out" {:cognitect.anomalies/category anomaly/unavailable})))})
+                        {:scopes scopes}))]
+    (is (= anomaly/unavailable (:cognitect.anomalies/category (ex-data timeout))))
+    (is (nil? (:cloazure/credential-unavailable (ex-data timeout)))))
   (let [e (error (cli/run-process
                   {:command (java-command "(loop [] (print (apply str (repeat 8192 \\x))) (flush) (recur))")
                    :directory (io/file (System/getProperty "java.io.tmpdir"))

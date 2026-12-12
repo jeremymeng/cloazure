@@ -26,6 +26,19 @@
   (ex-info message {:cognitect.anomalies/category category
                     :cognitect.anomalies/message message}))
 
+(defn- not-available
+  "An unavailable failure marked so credential chains try the next credential."
+  [message]
+  (ex-info message {:cognitect.anomalies/category anomaly/unavailable
+                    :cognitect.anomalies/message message
+                    :cloazure/credential-unavailable true}))
+
+(def ^:private no-identity "Managed identity is unavailable: IMDS has no assigned identity")
+(def ^:private no-probe-response "Managed identity is unavailable: IMDS did not respond to the probe")
+
+;; Only these static messages survive sanitizing; others could carry transport text.
+(def ^:private unavailable-messages #{no-identity no-probe-response})
+
 (defn- nonblank? [s]
   (and (string? s) (not (str/blank? s))))
 
@@ -102,11 +115,12 @@
   (let [error (errors/response->ex-info {:status (:status response) :headers {}})
         unavailable? (and (= :imds source) (#{400 404} (:status response)))
         message (if unavailable?
-                  "Managed identity is unavailable: IMDS has no assigned identity"
+                  no-identity
                   (str "Managed identity endpoint returned HTTP " (:status response)))]
     (ex-info message
              (cond-> (assoc (ex-data error) :cognitect.anomalies/message message)
-               unavailable? (assoc :cognitect.anomalies/category anomaly/unavailable)))))
+               unavailable? (assoc :cognitect.anomalies/category anomaly/unavailable
+                                   :cloazure/credential-unavailable true)))))
 
 (defn- checked-endpoint ^URI [endpoint]
   (try
@@ -217,7 +231,7 @@
 
       (or (nonblank? endpoint) (nonblank? header) (nonblank? arc)
           (nonblank? (get env "MSI_ENDPOINT")))
-      (throw (failure anomaly/unavailable "Managed identity environment is incomplete or unsupported"))
+      (throw (not-available "Managed identity environment is incomplete or unsupported"))
 
       :else
       {:source :imds :url (imds-url env)
@@ -251,12 +265,23 @@
                         anomaly/unavailable anomaly/interrupted}
                       (:cognitect.anomalies/category data) anomaly/fault)
         status (when (and (integer? (:status data)) (<= 100 (:status data) 599)) (:status data))
-        message (str "Managed identity token acquisition failed"
-                     (when status (str " (HTTP " status ")")))]
+        unavailable? (and (= anomaly/unavailable category)
+                          (true? (:cloazure/credential-unavailable data)))
+        message (if unavailable?
+                  (get unavailable-messages (:cognitect.anomalies/message data)
+                       "Managed identity is unavailable")
+                  (str "Managed identity token acquisition failed"
+                       (when status (str " (HTTP " status ")"))))]
     (ex-info message
              (cond-> {:cognitect.anomalies/category category
                       :cognitect.anomalies/message message}
-               status (assoc :status status)))))
+               status (assoc :status status)
+               unavailable? (assoc :cloazure/credential-unavailable true)))))
+
+(defn- probe-failure [error]
+  (if (= anomaly/interrupted (:cognitect.anomalies/category (ex-data error)))
+    error
+    (not-available no-probe-response)))
 
 (defn- acquire-response [send request source env]
   (future/then
@@ -281,12 +306,15 @@
      :http-client  HttpClient transport; defaults to the JDK transport
      :environment  environment map; defaults to a snapshot of System/getenv
      :probe-imds?  use a 1s, no-retry reachability probe (for credential chains)
+                   until IMDS first answers with any HTTP response
 
    get-token takes one resource or /.default scope and optional :cloazure/ctx.
    The context's :cancel, :timeout-ms and :try-timeout-ms are honoured; default
    overall/attempt timeouts are 90s/10s. Optional IMDS probing omits Metadata.
    AZURE_POD_IDENTITY_AUTHORITY_HOST overrides the IMDS base URL only.
    Claims and tenant overrides are unsupported.
+   Failures meaning no identity is available here (no probe response, IMDS
+   400/404, incomplete environment) carry :cloazure/credential-unavailable.
    No logging, token caching or fallback to another configured source."
   ([] (managed-identity {}))
   ([options]
@@ -308,6 +336,8 @@
              (throw (failure anomaly/incorrect ":http-client must implement HttpClient")))
          send #(protocols/send! transport %)
          probe (pipeline/build-pipeline [] transport)
+         ;; Like the other SDKs, stop probing once IMDS has answered.
+         imds-answered? (atom false)
          run (pipeline/build-pipeline
               []
               (fn [request]
@@ -321,13 +351,18 @@
                                      (async-work token #(token-value response (Instant/now) source selector value))
                                      (throw (service-error response source))))))]
                     (future/catch
-                     (if (and (= :imds source) probe-imds?)
+                     (if (and (= :imds source) probe-imds? (not @imds-answered?))
                        (future/then
-                        (probe (-> request
-                                   (assoc :headers {})
-                                   (assoc-in [:cloazure/ctx :timeout-ms] 1000)
-                                   (assoc-in [:cloazure/ctx :try-timeout-ms] 1000)))
-                        (fn [response] (discard! response) (fetch)))
+                        (future/catch
+                         (probe (-> request
+                                    (assoc :headers {})
+                                    (assoc-in [:cloazure/ctx :timeout-ms] 1000)
+                                    (assoc-in [:cloazure/ctx :try-timeout-ms] 1000)))
+                         #(future/failed (probe-failure %)))
+                        (fn [response]
+                          (discard! response)
+                          (reset! imds-answered? true)
+                          (fetch)))
                        (fetch))
                      #(future/failed (safe-error %))))
                   (catch Exception error (future/failed (safe-error error))))))]
