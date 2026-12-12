@@ -1,7 +1,6 @@
 // Key Vault for cloazure live tests (docs/architecture.md section 10).
-// cloazure.client-live-test deploys this into a dedicated resource group
-// named cloazure-test-kvsecrets-<id>, deletes the group afterwards and purges
-// the soft-deleted vault.
+// The pilot deploys this into a dedicated cloazure-test-kvsecrets-<id> group,
+// deletes the group afterwards and purges the soft-deleted vault.
 
 @description('Object ID of the principal that runs the live tests; granted secret permissions through an access policy.')
 param testPrincipalId string
@@ -12,10 +11,13 @@ param tenantId string = subscription().tenantId
 @description('Vault name prefix; a hash of the resource group id makes it unique.')
 param baseName string = 'cloazurekv'
 
+@description('Known before deployment so the pilot can also clean up a partially deployed vault.')
+param vaultName string = take('${baseName}${uniqueString(resourceGroup().id)}', 24)
+
 param location string = resourceGroup().location
 
 resource vault 'Microsoft.KeyVault/vaults@2023-07-01' = {
-  name: take('${baseName}${uniqueString(resourceGroup().id)}', 24)
+  name: vaultName
   location: location
   tags: {
     purpose: 'cloazure-live-test'

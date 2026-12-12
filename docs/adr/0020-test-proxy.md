@@ -120,3 +120,25 @@ The user accepted this ADR as written, with no changes:
 4. Conservative sanitization of scalar `value` fields: accepted.
 5. Opaque/binary payloads and arbitrary repeated custom headers requiring
    declared literals or service-specific sanitizers: accepted.
+
+## Amendment (2026-12-12): Key Vault secret IDs
+
+Approved for W5.2 ([#38](https://github.com/jeremymeng/cloazure/issues/38)).
+Key Vault response IDs carry the version used in later requests. Test-proxy's
+central `AZSDK3430` replaces every `$..id` with the same string, making
+versioned reads and listing impossible to replay. Azure's
+[JavaScript][kv-js] and [Python][kv-py] tests both remove this rule for Key
+Vault and sanitize the hostname separately.
+
+The explicit `:sanitizer-profile :key-vault-secrets` installs a replacement
+`$..id` sanitizer after the mandatory defaults. It preserves only IDs under
+`https://sanitized-vault.vault.azure.net` (optionally port 443) for synthetic
+`pilot-` secret names, with an optional 32-hex version, and redacts other IDs.
+Setup then removes only `AZSDK3430` for that recording ID and requires the
+proxy to confirm the removal. If setup fails, discard the session before it can
+receive test traffic. Apply the same profile to record and playback. All
+other defaults and ordinary sessions are unchanged; there is no general
+sanitizer removal option.
+
+[kv-js]: https://github.com/Azure/azure-sdk-for-js/blob/52eb93e0e8bebf8b90e12c5ce6d59aa925291e6f/sdk/keyvault/keyvault-secrets/test/public/utils/testAuthentication.ts#L25-L60
+[kv-py]: https://github.com/Azure/azure-sdk-for-python/blob/e5345c9da5382ac718401360bd48bda350e3e3c3/sdk/keyvault/azure-keyvault-secrets/tests/conftest.py#L45-L63

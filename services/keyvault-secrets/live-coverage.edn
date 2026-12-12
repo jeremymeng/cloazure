@@ -1,0 +1,12 @@
+#{:backup-secret
+  :delete-secret
+  :get-deleted-secret
+  :get-deleted-secrets
+  :get-secret
+  :get-secret-versions
+  :get-secrets
+  :purge-deleted-secret
+  :recover-deleted-secret
+  :restore-secret
+  :set-secret
+  :update-secret}
