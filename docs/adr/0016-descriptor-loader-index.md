@@ -1,6 +1,6 @@
 # ADR 0016: Descriptor loading and lookup indexes
 
-- Status: proposed
+- Status: accepted (reviewed by the user on 2026-12-12; see "Review outcome")
 - Date: 2026-12-12
 - Work item: [W3.3](https://github.com/jeremymeng/cloazure/issues/28)
 - Sources: [architecture section 6](../architecture.md#6-service-descriptor-the-heart-of-the-design),
@@ -33,7 +33,7 @@ interface during generation, and [Rust][rust-base] collects inherited
 properties explicitly. Cloazure keeps base links for validation, but consumes
 already-flattened properties rather than rebuilding the model at runtime.
 
-## Decisions for review
+## Decisions
 
 1. **Explicit sources; version and semantics at load time.** Use
    `cloazure.descriptor.load/{from-file,from-resource,from-string}`. All three
@@ -74,6 +74,14 @@ already-flattened properties rather than rebuilding the model at runtime.
 The loader supports the existing v1 schema, optional overlay provenance,
 and per-version files without introducing a schema change or implementing
 the model codec.
+
+## Review outcome (2026-12-12)
+
+The user accepted all three decisions as written:
+
+1. Explicit sources; version and semantics at load time.
+2. Preserving wire and literal data with scoped reverse lookups.
+3. Validating connectivity before serving lookups.
 
 [net-wire]: https://github.com/microsoft/typespec/blob/64ff7c6b9ac1463bbf0e6c1667fa4ae928b206ab/packages/http-client-csharp/emitter/src/lib/client-converter.ts#L182-L208
 [net-client]: https://github.com/microsoft/typespec/blob/64ff7c6b9ac1463bbf0e6c1667fa4ae928b206ab/packages/http-client-csharp/emitter/src/lib/client-converter.ts#L100-L120
