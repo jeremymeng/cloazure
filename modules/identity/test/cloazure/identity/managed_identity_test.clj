@@ -12,7 +12,8 @@
            (java.io ByteArrayInputStream)
            (java.nio.file Files Path)
            (java.time Instant)
-           (java.util.concurrent CompletableFuture TimeUnit)))
+           (java.util.concurrent CompletableFuture TimeUnit)
+           (java.util.function BiConsumer)))
 
 (set! *warn-on-reflection* true)
 
@@ -31,6 +32,13 @@
 
 (defn- error-of [f]
   (try (f) nil (catch ExceptionInfo error error)))
+
+(defn- completion-signal [^CompletableFuture pending]
+  (let [completed (promise)]
+    (.whenComplete pending
+                   (reify BiConsumer
+                     (accept [_ _ _] (deliver completed true))))
+    completed))
 
 (defn- request-error [options script request]
   (let [http (transport/test-transport script)
@@ -297,6 +305,7 @@
     (fn [_ path]
       (let [started (promise)
             pending (CompletableFuture.)
+            completed (completion-signal pending)
             token (cancel/token)
             http (transport/test-transport
                   [{:status 401 :headers {"www-authenticate" (str "Basic realm=" path)}}
@@ -308,6 +317,7 @@
         (is (= anomaly/interrupted
                (:cognitect.anomalies/category
                 (ex-data (error-of #(future/deref-unwrapped result))))))
+        (is (= true (deref completed 2000 :timed-out)))
         (is (.isCancelled pending))
         (is (= 2 (count @http)))))))
 
@@ -357,6 +367,7 @@
   (doseq [mode [:cancel :timeout :future]]
     (let [token (cancel/token)
           pending (CompletableFuture.)
+          completed (completion-signal pending)
           http (transport/test-transport [pending])
           c (mi/managed-identity {:environment app-env :http-client http})
           result (credential/get-token c
@@ -368,6 +379,8 @@
         :future (.cancel ^CompletableFuture result true)
         :timeout nil)
       (is (thrown? Exception (.get ^CompletableFuture result 2 TimeUnit/SECONDS)))
+      ;; The result can fail before the transport's cancellation callback returns.
+      (is (= true (deref completed 2000 :timed-out)) (str mode))
       (is (.isCancelled pending)))))
 
 (deftest ^:live live-managed-identity
