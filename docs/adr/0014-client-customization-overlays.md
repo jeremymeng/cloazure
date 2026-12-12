@@ -106,13 +106,21 @@ checks against the spec.
      manifest.edn
      tspconfig.yaml            ; shared, emitter-agnostic settings only
      keyvault.secrets/client.tsp
-     .specs/                   ; gitignored: spec checkout at the service's pinned commit
+     .specs/                   ; gitignored: sparse checkout of the spec directory at the service's pinned commit
      node_modules -> .specs/node_modules   ; gitignored link made by the generator
    ```
 
    - Overlays import `../.specs/<spec-directory>/{client,main}.tsp`. The
-     generator checks out each service's pinned commit into `.specs/`, so
-     services are generated one at a time.
+     generator makes `.specs/` a sparse, blobless checkout (`git sparse-checkout
+     set --cone <spec-directory>`, `git fetch --depth 1 --filter=blob:none`) of
+     each service's pinned commit, so services are generated one at a time.
+     Cone mode always includes the repo's root files, so `package.json`,
+     `pnpm-lock.yaml` and `pnpm-workspace.yaml` are present for the install.
+     For Key Vault Secrets this is 288 files (about 1.2 MB) and took about
+     4 seconds. Most specs import only files inside their own directory plus
+     libraries. A spec whose relative imports leave its directory fails to
+     compile with a missing-file error; W3b.1 then adds that directory to the
+     sparse set (for example from an optional manifest field).
    - `.specs/` is installed from the specs repo's own lockfile (architecture
      section 6.1). The specs repo uses pnpm ([`packageManager`][specs-pkg],
      [`pnpm-lock.yaml`][specs-lock]), so this is `pnpm install
@@ -228,6 +236,8 @@ The user reviewed the proposed decisions and marked this ADR accepted:
   descriptors remain byte-identical. No schema change in this ADR; the field
   is a W3.2 contract change and W3b.1 fills it.
 - Decision 8: entrypoint drift stays warning-only.
+- Follow-up from review: `.specs/` is a sparse, blobless checkout of the
+  service's spec directory, not a full clone (decision 4).
 - Direct `.tsp` loading stays explicit: no automatic overlay lookup.
 - Fixed stale examples in the docs: the specs repo uses pnpm, and Key Vault
   Secrets lives in `specification/keyvault/data-plane/Secrets`.

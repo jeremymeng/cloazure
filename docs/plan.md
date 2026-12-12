@@ -203,7 +203,7 @@ Design: `cloazure-architecture.md` (cited as **A§n**). Descriptor contract: `cl
 
 - **W3b.1**
   - `manifest.edn` for the three pilots; one overlay `<id>/client.tsp` per service (the compile entrypoint, ADR 0014); a root `tspconfig.yaml`; `toolchain/emitter.edn` (cloazure commit); `descriptors/**`; `index.json` with sha256.
-  - Generation starts with the ADR 0014 layout: specs checked out into gitignored `.specs/` and installed with `pnpm install --frozen-lockfile`, `node_modules` linked to `.specs/node_modules`, and the emitter installed there as a packed tarball. Validate this layout in CI before making it a requirement.
+  - Generation starts with the ADR 0014 layout: a sparse, blobless checkout of each service's spec directory into gitignored `.specs/`, installed with `pnpm install --frozen-lockfile`, `node_modules` linked to `.specs/node_modules`, and the emitter installed there as a packed tarball. Validate this layout in CI before making it a requirement.
   - Compute each overlay's path and git blob SHA and pass them to the emitter once W3.2 adds the provenance field.
   - Onboarding tool: writes the manifest entry and a stub overlay importing the spec's `client.tsp`, or `main.tsp` if it has none.
   - Checks: fail when a manifest entry and an overlay don't match, or when an overlay's spec import isn't `<spec-directory>/{client,main}.tsp`; warn (never fail) when an overlay imports `main.tsp` but the spec has a `client.tsp` at the pinned commit.
