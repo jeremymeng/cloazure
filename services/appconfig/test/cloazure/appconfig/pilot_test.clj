@@ -1,6 +1,7 @@
 (ns cloazure.appconfig.pilot-test
   (:require [clojure.test :as t :refer [deftest is testing]]
             [cloazure.appconfig.fixture :as fixture]
+            [cloazure.appconfig.sanitizers :as sanitizers]
             [cloazure.client :as az]
             [cloazure.core.credential :as credential]
             [cloazure.core.future :as future]
@@ -47,9 +48,9 @@
    (fn [proxy]
      (ct/call-with-recording
       proxy
-      {:mode mode :recording-file recording-file
-       :secrets (cond-> [test-value] store (conj store))
-       :sanitizer-profile :app-configuration}
+      (merge sanitizers/recording-options
+             {:mode mode :recording-file recording-file
+              :secrets (cond-> [test-value] store (conj store))})
       (fn [session]
         (let [client (az/client
                       {:descriptor (fixture/descriptor)

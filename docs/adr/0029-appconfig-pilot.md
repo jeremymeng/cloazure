@@ -93,10 +93,12 @@ that commit.
    first conditional write, and could not reach the snapshot LRO: the central
    rules turn the body etag used for `If-Match` into `Sanitized`, the snapshot
    `Operation-Location` into `https://example.com`, and the asserted key and
-   name fields into `Sanitized` (see the amendment in ADR 0020). The proposed
-   `:sanitizer-profile :app-configuration` keeps those four fields only for
-   synthetic `pilot` values on the redacted `sanitized-store` host, as the
-   Key Vault profile does for IDs. With it, the same 63 assertions pass in
+   name fields into `Sanitized` (see the amendment in ADR 0020). Rather than a
+   new named profile in `cloazure.test`, the amendment adds a per-service
+   `:remove-sanitizers` option. `cloazure.appconfig.sanitizers` uses it to
+   remove `AZSDK2030`, `AZSDK3447`, `AZSDK3490` and `AZSDK3493` and keeps
+   those fields only for synthetic `pilot` values on the redacted
+   `sanitized-store` host. With it, the same 63 assertions pass in
    live, record and playback runs without changing any assertion; playback
    only expects `Sanitized` for `value`, as ADR 0020 decision 4 requires. The
    sanitizer test checks the committed recording for the store name, the
@@ -105,12 +107,26 @@ that commit.
 
 ## Review questions
 
-1. Approve the `:app-configuration` profile in the ADR 0020 amendment
-   (removing `AZSDK2030`, `AZSDK3447`, `AZSDK3490`, `AZSDK3493` only for that
-   session, replaced by the allow-lists above)? Without it, the recorded tier
-   cannot replay App Configuration and W5.3's playback acceptance is blocked.
+1. Approve the per-service `:remove-sanitizers` option and its guardrails in
+   the ADR 0020 amendment, with App Configuration removing `AZSDK2030`,
+   `AZSDK3447`, `AZSDK3490` and `AZSDK3493` replaced by the allow-lists above?
+   Without an exception, the recorded tier cannot replay App Configuration and
+   W5.3's playback acceptance is blocked.
 2. Accept a 276 KB recording to cover real multi-page listing (decision 4)?
 3. Defer a Sync-Token policy beyond the pilot (decision 7)?
+
+## Review progress (2026-12-12)
+
+- Question 1: the user asked for per-service sanitizer configuration instead
+  of a named `:app-configuration` profile, with the Key Vault profile moved in
+  a follow-up. The amendment was revised accordingly and awaits approval of
+  its final wording.
+- Question 2: the user accepted the recording size. There is no page-size
+  parameter in 2026-04-01 (only the `After` continuation token), so 101 items
+  are the minimum for a real second page.
+- Question 3: the user agreed to defer the Sync-Token policy.
+
+This ADR stays proposed until the amendment is approved.
 
 [N1]: https://github.com/Azure/azure-sdk-for-net/blob/e4526217a579687eec756dd651844792da7e1b2d/sdk/appconfiguration/Azure.Data.AppConfiguration/src/ConfigurationClient.cs#L950
 [N2]: https://github.com/Azure/azure-sdk-for-net/blob/e4526217a579687eec756dd651844792da7e1b2d/sdk/appconfiguration/Azure.Data.AppConfiguration/src/SyncTokenPolicy.cs#L14

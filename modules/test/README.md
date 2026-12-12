@@ -115,17 +115,18 @@ compressed/encoded payloads, and arbitrary repeated custom headers require
 service-specific sanitizers or must not be recorded. Never use real secrets as
 test data. Inspect generated recordings before committing. Do not remove
 defaults to make a test pass; add a narrowly scoped service sanitizer instead.
-Explicit `:sanitizer-profile` values are the only exceptions, each defined by
-an ADR 0020 amendment. Use the same profile for recording and playback.
+Exceptions are explicit and per session, each justified by an ADR 0020
+amendment. Use the same options for recording and playback.
 
-- `:key-vault-secrets` replaces the central `AZSDK3430` rule for that session
-  with one that preserves host-redacted `pilot-` secret IDs and versions. All
-  other IDs are redacted.
-- `:app-configuration` (proposed for W5.3, pending review) redacts
-  `*.azconfig.io` hosts to `sanitized-store`, then replaces `AZSDK2030`,
-  `AZSDK3447`, `AZSDK3490` and `AZSDK3493` with rules that keep only
-  synthetic `pilot` keys and names, opaque etags and the store's snapshot
-  `Operation-Location` monitor. Everything else is still redacted.
+- `:remove-sanitizers ["AZSDKnnnn" ...]` (proposed for W5.3, pending review)
+  removes those central sanitizers for that session after `:sanitizers`
+  installs narrower replacements, and requires the proxy to confirm each
+  removal. Each service declares its own removals, justifies each ID in its
+  ADR and commits a sanitizer test over its recordings. App Configuration's
+  options live in `cloazure.appconfig.sanitizers`.
+- `:sanitizer-profile :key-vault-secrets` replaces the central `AZSDK3430`
+  rule for that session with one that preserves host-redacted `pilot-` secret
+  IDs and versions. All other IDs are redacted.
 
 Sanitizers run inside the proxy before persistence and during playback
 matching; recordings are never hand-edited or post-processed.

@@ -26,6 +26,10 @@
 (defn- operation-location [entry]
   (some (fn [[k v]] (when (= "operation-location" (str/lower-case k)) v)) (get entry "ResponseHeaders")))
 
+(defn- allow-only [json-path pattern]
+  {:Name "BodyKeySanitizer"
+   :Body {:jsonPath json-path :regex (str "(?s)\\A(?!" pattern "\\z).*\\z") :value "Sanitized"}})
+
 (deftest ^:integration record-sanitize-and-replay-with-upstream-offline
   (let [directory (.toFile (Files/createTempDirectory "cloazure-proxy-" (make-array FileAttribute 0)))
         server (HttpServer/create (InetSocketAddress. "127.0.0.1" 0) 0)
@@ -96,14 +100,22 @@
              (is (= "Sanitized" (get body "value"))))
            (sut/call-with-recording
             proxy (assoc opts :mode :record :recording-file "app-config.json"
-                         :sanitizer-profile :app-configuration)
+                         :sanitizers
+                         [(allow-only "$.key" "pilot/[a-z0-9/-]+")
+                          (allow-only "$..name" "pilot[a-z0-9/-]*")
+                          (allow-only "$..etag" "[A-Za-z0-9_-]{1,64}")
+                          {:Name "HeaderRegexSanitizer"
+                           :Body {:key "Operation-Location"
+                                  :regex "(?s)\\A(?!https://private-store\\.azconfig\\.io/operations\\?snapshot=pilot-[a-z0-9-]+&api-version=[a-z0-9-]+\\z).*\\z"
+                                  :value "Sanitized"}}]
+                         :remove-sanitizers ["AZSDK2030" "AZSDK3447" "AZSDK3490" "AZSDK3493"])
             #(send! % (update request :url str/replace "/secrets/demo" "/app-config/demo")))
            (let [entry (get-in (json/decode (slurp (io/file directory "app-config.json"))) ["Entries" 0])
                  body (get entry "ResponseBody")]
              (is (= ["pilot/sample" "pilot-sample" "opaque_etag-1"] (mapv #(get body %) ["key" "name" "etag"])))
              (is (= {"id" "Sanitized" "name" "Sanitized" "etag" "Sanitized"} (get body "nested")))
              (is (= "Sanitized" (get body "value")))
-             (is (= "https://sanitized-store.azconfig.io/operations?snapshot=pilot-sample&api-version=2026-04-01"
+             (is (= "https://private-store.azconfig.io/operations?snapshot=pilot-sample&api-version=2026-04-01"
                     (operation-location entry))))
            (sut/call-with-recording
             proxy (assoc opts :mode :record)
