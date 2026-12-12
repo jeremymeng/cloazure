@@ -87,7 +87,7 @@
   #{:descriptor :client :endpoint :params})
 
 (def ^:private pipeline-keys
-  #{:retry :logging :redirect :policies :transport})
+  #{:retry :logging :redirect :tracing :policies :transport})
 
 (def ^:private opt-keys
   #{:return :throw? :keys :validate :timeout-ms :try-timeout-ms :cancel :headers})
@@ -241,23 +241,36 @@
 (defn- assemble-pipeline
   [descriptor pipeline-opts auth]
   (check-keys! pipeline-opts pipeline-keys ":pipeline")
-  (let [{retry-opts :retry logging-opts :logging redirect? :redirect :keys [policies transport]} pipeline-opts]
+  (let [{retry-opts :retry logging-opts :logging redirect? :redirect tracing :tracing
+         :keys [policies transport]} pipeline-opts]
     (doseq [[k v] [[:retry retry-opts] [:logging logging-opts]]]
       (when-not (or (nil? v) (false? v) (map? v))
         (incorrect! (str ":pipeline " k " must be an options map or false"))))
     (when-not (or (nil? redirect?) (boolean? redirect?))
       (incorrect! ":pipeline :redirect must be a boolean"))
+    (when-not (or (nil? tracing) (false? tracing)
+                  (and (map? tracing) (every? #{:operation :attempt} (keys tracing))
+                       (every? ifn? (vals tracing))))
+      (incorrect! (str ":pipeline :tracing must be false or a map of :operation and :attempt "
+                       "policies, e.g. from cloazure.otel/tracing")))
     (when-not (or (nil? policies) (sequential? policies))
       (incorrect! ":pipeline :policies must be a vector of {:name :position :policy} entries"))
-    (let [sdk (cond-> {:user-agent (user-agent-entry descriptor)
+    (let [{operation-policy :operation attempt-policy :attempt} (when (map? tracing) tracing)
+          sdk (cond-> {:user-agent (user-agent-entry descriptor)
                        :request-id {:name :request-id :policy (request-id/request-id-policy)}}
                 (not (false? retry-opts))
                 (assoc :retry {:name :retry :policy (retry/retry-policy (or retry-opts {}))})
                 redirect? (assoc :redirect {:name :redirect :policy (redirect/redirect-policy)})
                 auth (assoc :auth auth)
+                attempt-policy (assoc :tracing {:name :tracing :policy attempt-policy})
                 (not (false? logging-opts))
                 (assoc :logging {:name :logging :policy (logging/logging-policy (or logging-opts {}))}))
-          entries (pipeline/assemble sdk (vec policies))]
+          ;; The operation span wraps retries, so it leads the per-call slot,
+          ;; after request-id has set x-ms-client-request-id.
+          entries (pipeline/assemble sdk (cond->> (vec policies)
+                                           operation-policy
+                                           (into [{:name :tracing-operation :position :per-call
+                                                   :policy operation-policy}])))]
       {:entries entries
        :send (pipeline/build-pipeline entries (or transport @default-transport))})))
 
@@ -373,6 +386,10 @@
      :pipeline     {:retry     retry-policy options, or false to disable
                     :logging   logging-policy options, or false to disable
                     :redirect  true to follow redirects (off by default)
+                    :tracing   {:operation policy :attempt policy}, e.g.
+                               from cloazure.otel/tracing (off by default).
+                               :attempt fills the :tracing slot; :operation
+                               leads the :per-call slot as :tracing-operation
                     :policies  user {:name :position :policy} entries
                     :transport an HttpClient or send function; defaults to a
                                shared cloazure.http.jdk client}
@@ -440,11 +457,22 @@
       (or slash-end? slash-start?) (str endpoint path)
       :else (str endpoint "/" path))))
 
+(defn- operation-ctx
+  "The [:cloazure/ctx :operation] identity of descriptor operation op, read by
+   tracing policies (ADR 0027)."
+  [client op]
+  (let [{:keys [descriptor]} client]
+    {:service (get-in descriptor [:service :id])
+     :client (get-in descriptor [:operations op :client])
+     :op op}))
+
 (defn- with-ctx
-  [wire opts]
-  (let [ctx (into {} (remove (comp nil? val)) (select-keys opts [:cancel :timeout-ms :try-timeout-ms]))]
-    (cond-> (update wire :headers merge (:headers opts))
-      (seq ctx) (assoc :cloazure/ctx ctx))))
+  ([wire opts] (with-ctx wire opts nil))
+  ([wire opts operation]
+   (let [ctx (cond-> (into {} (remove (comp nil? val)) (select-keys opts [:cancel :timeout-ms :try-timeout-ms]))
+               operation (assoc :operation operation))]
+     (cond-> (update wire :headers merge (:headers opts))
+       (seq ctx) (assoc :cloazure/ctx ctx)))))
 
 (defn- close-body
   [response]
@@ -462,26 +490,27 @@
   "The single request path: sends a wire request through the client's
    pipeline and completes the returned future with (handle response).
    Cancelling the returned future cancels the pipeline call."
-  [client wire opts handle]
-  (let [^CompletableFuture source ((:send client) (with-ctx wire opts))
-        result (CompletableFuture.)]
-    (.whenComplete result
-                   (reify BiConsumer
-                     (accept [_ _ _]
-                       (when (.isCancelled result)
-                         (.cancel source true)))))
-    (.whenComplete source
-                   (reify BiConsumer
-                     (accept [_ response error]
-                       (cond
-                         error (.completeExceptionally result (unwrap error))
-                         (.isDone result) (close-body response)
-                         :else (try
-                                 (.complete result (handle response))
-                                 (catch Throwable t
-                                   (close-body response)
-                                   (.completeExceptionally result t)))))))
-    result))
+  ([client wire opts handle] (send-async client wire opts nil handle))
+  ([client wire opts operation handle]
+   (let [^CompletableFuture source ((:send client) (with-ctx wire opts operation))
+         result (CompletableFuture.)]
+     (.whenComplete result
+                    (reify BiConsumer
+                      (accept [_ _ _]
+                        (when (.isCancelled result)
+                          (.cancel source true)))))
+     (.whenComplete source
+                    (reify BiConsumer
+                      (accept [_ response error]
+                        (cond
+                          error (.completeExceptionally result (unwrap error))
+                          (.isDone result) (close-body response)
+                          :else (try
+                                  (.complete result (handle response))
+                                  (catch Throwable t
+                                    (close-body response)
+                                    (.completeExceptionally result t)))))))
+     result)))
 
 (defn- return-mode
   [opts]
@@ -769,7 +798,7 @@
           (codec/encode-request descriptor op client-params request {:keys key-style})
           wire (cond-> {:method method :url (join-url endpoint path) :query query :headers headers}
                  (contains? encoded :body) (assoc :body (:body encoded)))]
-      (send-async client wire opts
+      (send-async client wire opts (operation-ctx client op)
                   (fn [response]
                     (handle opts response #(declared-status? operation %)
                             (fn [response]
@@ -808,10 +837,11 @@
 
 (defn- poll-sender
   "Sends polls through the pipeline with the call's context options but not
-   its :headers, which belong to the initial request."
-  [client opts]
+   its :headers, which belong to the initial request. Polls carry the LRO's
+   operation identity, if any."
+  [client opts operation]
   (let [opts (dissoc opts :headers)]
-    #((:send client) (with-ctx % opts))))
+    #((:send client) (with-ctx % opts operation))))
 
 (defn- raw-result
   [{:keys [response]}]
@@ -850,6 +880,7 @@
                                   :pending-statuses (set (or (:pending-statuses poll) [404]))
                                   :success-statuses (client-lro/declared-statuses descriptor poll-op)}))]
     {:spec spec
+     :operation (operation-ctx client op)
      :wire (encode-wire client op request key-style)
      :success? #(declared-status? (get-in descriptor [:operations op]) %)
      :finish #(client-lro/decode-result descriptor % key-style)}))
@@ -868,10 +899,9 @@
   [client {:keys [resume-token op] :as invocation} opts]
   (check-keys! invocation #{:resume-token :op :opts} "LRO resume invocation")
   (let [state (core-lro/from-token resume-token)
-        context (:context state)
-        send-fn (poll-sender client opts)]
+        context (:context state)]
     (if (:raw context)
-      (core-lro/poller send-fn state raw-result)
+      (core-lro/poller (poll-sender client opts nil) state raw-result)
       (let [{:keys [descriptor]} client
             _ (check-descriptor-client! client)
             _ (when-not (= (:service context) (get-in descriptor [:service :id]))
@@ -881,7 +911,8 @@
         (when (:poll-op context) (operation! client (:poll-op context)))
         (when (and (some? op) (not= token-op (operation! client op)))
           (incorrect! (str "The resume token is for operation " (name token-op))))
-        (core-lro/poller send-fn state #(client-lro/decode-result descriptor % (get opts :keys :kebab)))))))
+        (core-lro/poller (poll-sender client opts (operation-ctx client token-op)) state
+                         #(client-lro/decode-result descriptor % (get opts :keys :kebab)))))))
 
 (defn begin-async
   "Starts a long-running operation (LRO) and returns a CompletableFuture of
@@ -922,11 +953,11 @@
     (let [opts (lro-opts client (:opts invocation))]
       (if (contains? invocation :resume-token)
         (future/completed (resume client invocation opts))
-        (let [{:keys [spec wire success? finish]} (if (contains? invocation :op)
-                                                    (operation-lro client invocation opts)
-                                                    (request-lro client invocation))
-              send-fn (poll-sender client opts)]
-          (send-async client wire opts
+        (let [{:keys [spec wire success? finish operation]} (if (contains? invocation :op)
+                                                              (operation-lro client invocation opts)
+                                                              (request-lro client invocation))
+              send-fn (poll-sender client opts operation)]
+          (send-async client wire opts operation
                       (fn [response]
                         (if (success? (:status response))
                           (core-lro/poller send-fn (core-lro/start spec wire response) finish)
@@ -1033,7 +1064,7 @@
         {:keys [paging next-op]} (client-paging/operation-paging descriptor op request key-style wire-request)
         first-request (wire-request op request)
         page-op #(if (and % next-op) next-op op)
-        send-fn #((:send client) (with-ctx % opts))
+        send-fn #((:send client) (with-ctx % opts (operation-ctx client op)))
         lro (when (= :lro-paging (get-in descriptor [:operations op :kind]))
               (get-in descriptor [:operations op :lro]))
         typed-page (fn [page data]
