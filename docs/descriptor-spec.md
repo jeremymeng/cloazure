@@ -174,6 +174,8 @@ A TypeRef is a JSON object with a `kind`:
 | `string` | `format?`: `uri`, `uuid`, `url`, `eTag`, `armId` | String |
 | `boolean` | | Boolean |
 | `int32`, `int64`, `safeint` | | Long |
+| `uint64` | | Long when ≤ `Long/MAX_VALUE`, otherwise `clojure.lang.BigInt`; range 0..2^64-1 |
+| `integer` | | Long when it fits, otherwise `clojure.lang.BigInt`; unbounded |
 | `float32`, `float64` | | Double |
 | `decimal` | | BigDecimal |
 | `bytes` | `encoding`: `base64`, `base64url`, `binary` | byte[] (binary: InputStream on responses) |
@@ -190,6 +192,33 @@ A TypeRef is a JSON object with a `kind`:
 | `unknown` | | decoded JSON, **string keys, not converted** |
 
 The `java.time` mappings are what the codec (W3.4) produces. In `.cljc` code, these conversions sit behind reader conditionals.
+
+Integer kinds and their ranges. TypeSpec's `uint8`, `uint16`, `int8` and
+`int16` are `int32`; `uint32` is `int64` because it fits a signed 64-bit
+value. `uint64` and the unbounded TypeSpec `integer` keep their own kinds
+because a JVM `long` is signed and cannot hold every value. All are JSON
+numbers on the wire, written with every digit (never as floats or strings).
+
+| kind | valid range |
+|---|---|
+| `int32` | -2^31..2^31-1 |
+| `int64` | -2^63..2^63-1 |
+| `safeint` | -(2^53-1)..2^53-1 |
+| `uint64` | 0..2^64-1 |
+| `integer` | unbounded |
+
+- **Codec (W3.4).** Decoding `uint64` or `integer` yields a Long when the value
+  is within `Long/MIN_VALUE..Long/MAX_VALUE` and a `clojure.lang.BigInt`
+  otherwise. jsonista/Jackson already decodes over-range integers as
+  `java.math.BigInteger`; the codec normalizes that to `BigInt` (`bigint`).
+  Encoding accepts Long, Integer, `BigInt` and `BigInteger` and writes the exact
+  integer. For `uint64` it rejects negative values and values above 2^64-1
+  instead of wrapping; other integer kinds reject values outside their range.
+  Never coerce through `long` or `double`.
+- **Malli (W3.7).** Use `integer?`-based schemas (Long and `BigInt`/`BigInteger`),
+  not malli's `:int`, which is `int?` (fixed precision only). `uint64` is
+  `[:and integer? [:>= 0] [:<= 18446744073709551615N]]`; `integer` is
+  `integer?`. Generators must produce values on both sides of the Long boundary.
 
 For bytes with `encoding: "base64url"`, encoders emit the RFC 4648 URL-safe
 alphabet without `=` padding. Decoders accept both padded and unpadded input.

@@ -58,6 +58,22 @@
    :wire-response {:status 200 :headers {"content-type" "application/json"}
                    :body "{\"millisecondsFloat\":36.2505,\"secondsInt\":36}"}
    :result {:seconds-int #cloazure/duration "PT36S" :milliseconds-float #cloazure/duration "PT0.0362505S"}}
+  {:name "uint64 and integer values that fit a signed 64-bit integer stay Long"
+   :operation "echo-types" :client-params {}
+   :request {:parameters {:u64 9223372036854775807 :big -9223372036854775808}}
+   :wire-request {:method :post :url "https://example.test/types" :query {} :headers {"content-type" "application/json"}
+                  :body "{\"big\":-9223372036854775808,\"u64\":9223372036854775807}"}
+   :wire-response {:status 200 :headers {"content-type" "application/json"}
+                   :body "{\"big\":-9223372036854775808,\"u64\":9223372036854775807}"}
+   :result {:u64 9223372036854775807 :big -9223372036854775808}}
+  {:name "uint64 and integer values beyond Long are BigInt and keep every digit"
+   :operation "echo-types" :client-params {}
+   :request {:parameters {:u64 18446744073709551615N :big -123456789012345678901234567890N}}
+   :wire-request {:method :post :url "https://example.test/types" :query {} :headers {"content-type" "application/json"}
+                  :body "{\"big\":-123456789012345678901234567890,\"u64\":18446744073709551615}"}
+   :wire-response {:status 200 :headers {"content-type" "application/json"}
+                   :body "{\"big\":-123456789012345678901234567890,\"u64\":18446744073709551615}"}
+   :result {:u64 18446744073709551615N :big -123456789012345678901234567890N}}
   {:name "Array styles, temporal and boolean queries, and header names"
    :operation "search" :client-params {}
    :request {:segments ["a" "b"] :csv ["a" "b"] :ssv ["a" "b"] :tsv ["a" "b"] :pipes ["a" "b"] :multi ["a" "b"]

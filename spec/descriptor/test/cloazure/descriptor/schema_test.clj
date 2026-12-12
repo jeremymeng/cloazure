@@ -129,6 +129,25 @@
                  (get (body-data (:body wire-request)) "base64"))
               "standard base64 retains padding"))))))
 
+(deftest wide-integer-golden-examples
+  (let [examples (filter #(and (= "echo-types" (:operation %))
+                               (contains? (get-in % [:request :parameters]) :u64))
+                         (:examples (read-examples "fixtures/codec-edge-cases.examples.edn")))
+        body-data #(tree-data (.readTree (ObjectMapper.) ^String %))
+        long-range? #(<= Long/MIN_VALUE % Long/MAX_VALUE)]
+    (is (= #{Long clojure.lang.BigInt} (set (map (comp class :u64 :result) examples)))
+        "goldens cover both sides of the Long boundary")
+    (doseq [{:keys [name request wire-request wire-response result]} examples]
+      (testing name
+        (doseq [k [:u64 :big]]
+          (let [v (get result k)]
+            (is (= v (get-in request [:parameters k])))
+            (is (== v (get (body-data (:body wire-request)) (clojure.core/name k))))
+            (is (== v (get (body-data (:body wire-response)) (clojure.core/name k))))
+            (is (instance? (if (long-range? v) Long clojure.lang.BigInt) v)
+                "values within Long range are Long; larger ones are BigInt")))
+        (is (<= 0 (:u64 result) 18446744073709551615N) "uint64 range is 0..2^64-1")))))
+
 (defn -main
   "Runs the standalone descriptor contract tests; exits nonzero on failure."
   [& _]
