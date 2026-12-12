@@ -1,7 +1,783 @@
 (ns cloazure.client
-  "cloazure-client: the generic data-driven ServiceClient (docs/architecture.md §7).
+  "cloazure-client: a generic Azure ServiceClient (docs/architecture.md
+  section 7, ADR 0021), in two layers.
 
-  Placeholder namespace from the Phase 0 scaffold (W0.1); later work items
-  in docs/plan.md add the implementation.")
+  The base layer needs no descriptor. It is an HTTP client with the standard
+  Azure pipeline (telemetry, request id, retry, optional redirects, bearer
+  auth, logging) and raw requests:
+
+    (def arm (client {:endpoint    \"https://management.azure.com\"
+                      :credential  (identity/default-credential)
+                      :scopes      [\"https://management.azure.com/.default\"]
+                      :api-version \"2022-12-01\"}))
+    (request arm {:method :get :path \"/subscriptions\"})  ; => {\"value\" [...]}
+    (request-async arm {...})                             ; CompletableFuture
+
+  The descriptor layer adds operations from a TypeSpec service descriptor
+  (cloazure.descriptor.load), sent through the same pipeline and request
+  path:
+
+    (def kv (client {:descriptor (load/from-resource \"...\")
+                     :endpoint   \"https://myvault.vault.azure.net\"
+                     :credential (identity/default-credential)}))
+    (ops kv)                                            ; => [:get-secret ...]
+    (doc kv :get-secret)                                ; => docs as data
+    (invoke kv {:op :get-secret :request {:secret-name \"foo\"}})
+    (invoke-async kv {:op :get-secret :request {...}})  ; CompletableFuture
+
+  Operations are encoded and decoded by cloazure.descriptor.codec. Error
+  responses become ex-info from cloazure.core.errors. Paging (W4.1), LRO
+  (W4.2), defservice (W6.1) and with-defaults (W5.4) build on this
+  namespace."
+  (:require [clojure.java.io :as io]
+            [clojure.pprint :as pprint]
+            [clojure.string :as str]
+            [cloazure.core.anomaly :as anomaly]
+            [cloazure.core.cancel :as cancel]
+            [cloazure.core.credential :as credential]
+            [cloazure.core.errors :as errors]
+            [cloazure.core.future :as future]
+            [cloazure.core.pipeline :as pipeline]
+            [cloazure.core.policies.bearer-token :as bearer]
+            [cloazure.core.policies.logging :as logging]
+            [cloazure.core.policies.redirect :as redirect]
+            [cloazure.core.policies.request-id :as request-id]
+            [cloazure.core.policies.retry :as retry]
+            [cloazure.core.policies.user-agent :as user-agent]
+            [cloazure.core.serde.body :as body]
+            [cloazure.core.serde.json :as json]
+            [cloazure.descriptor.codec :as codec]
+            [cloazure.http.jdk :as http])
+  (:import (clojure.lang ExceptionInfo IObj)
+           (java.io InputStream Writer)
+           (java.net URI)
+           (java.nio.charset Charset StandardCharsets)
+           (java.util Locale Properties)
+           (java.util.concurrent CompletableFuture CompletionException ExecutionException)
+           (java.util.function BiConsumer)))
 
 (set! *warn-on-reflection* true)
+
+;; Errors ----------------------------------------------------------------------
+
+(defn- fail!
+  [category message data]
+  (throw (ex-info message (merge {:cognitect.anomalies/category category
+                                  :cognitect.anomalies/message message}
+                                 data))))
+
+(defn- incorrect!
+  ([message] (incorrect! message nil))
+  ([message data] (fail! anomaly/incorrect message data)))
+
+;; Options ---------------------------------------------------------------------
+
+(def ^:private client-keys
+  #{:descriptor :client :endpoint :params :api-version :credential :scopes :tenant-id :pipeline :opts})
+
+(def ^:private descriptor-keys
+  #{:descriptor :client :endpoint :params})
+
+(def ^:private pipeline-keys
+  #{:retry :logging :redirect :policies :transport})
+
+(def ^:private opt-keys
+  #{:return :throw? :keys :validate :timeout-ms :try-timeout-ms :cancel :headers})
+
+(defn- check-keys!
+  [m allowed what]
+  (when-not (or (nil? m) (map? m))
+    (incorrect! (str what " must be a map")))
+  (when-let [unknown (seq (remove allowed (keys m)))]
+    (incorrect! (str "Unknown " what " keys " (pr-str (vec unknown)) "; expected some of "
+                     (pr-str (vec (sort allowed)))))))
+
+(defn- wire-name
+  [k what]
+  (cond
+    (string? k) k
+    (simple-keyword? k) (name k)
+    :else (incorrect! (str what " names must be strings or unqualified keywords"))))
+
+(defn- lower-case
+  ^String [^String s]
+  (.toLowerCase s Locale/ROOT))
+
+(defn- wire-headers
+  [headers]
+  (when-not (or (nil? headers) (and (map? headers) (every? string? (vals headers))))
+    (incorrect! ":headers must be a map of header names to strings"))
+  (into {} (map (fn [[k v]] [(lower-case (wire-name k "Header")) v])) headers))
+
+(defn- check-opts!
+  "Validates an :opts map (architecture section 7) and returns it with
+   :headers normalized to lower-case string names."
+  [opts]
+  (check-keys! opts opt-keys ":opts")
+  (let [{:keys [return throw? validate timeout-ms try-timeout-ms cancel headers]} opts
+        key-style (:keys opts)]
+    (when-not (contains? #{nil :body :response :raw} return)
+      (incorrect! ":return must be :body, :response or :raw"))
+    (when-not (or (nil? throw?) (boolean? throw?))
+      (incorrect! ":throw? must be a boolean"))
+    (when-not (contains? #{nil :kebab :wire} key-style)
+      (incorrect! ":keys must be :kebab or :wire"))
+    (when-not (contains? #{nil :request :response :both} validate)
+      (incorrect! ":validate must be nil, :request, :response or :both"))
+    (doseq [[k v] [[:timeout-ms timeout-ms] [:try-timeout-ms try-timeout-ms]]]
+      (when-not (or (nil? v) (pos-int? v))
+        (incorrect! (str k " must be a positive integer"))))
+    (when-not (or (nil? cancel) (cancel/token? cancel))
+      (incorrect! ":cancel must be a cloazure.core.cancel token"))
+    (cond-> opts
+      (some? headers) (assoc :headers (wire-headers headers)))))
+
+(defn- call-opts
+  "Client :opts with per-call opts merged over them (headers merged too)."
+  [client opts]
+  (let [opts (check-opts! opts)]
+    (assoc (merge (:opts client) opts)
+           :headers (merge (get-in client [:opts :headers]) (:headers opts)))))
+
+;; Client ----------------------------------------------------------------------
+
+(defrecord Client [endpoint api-version opts pipeline send
+                   descriptor client-name operations client-params])
+
+(defn- describe
+  [c]
+  (str "#<cloazure.client.Client "
+       (if-let [d (:descriptor c)]
+         (str (get-in d [:service :id]) " " (get-in d [:service :api-version]) " " (:client-name c))
+         (or (:endpoint c) "(no endpoint)"))
+       ">"))
+
+(defmethod print-method Client [c ^Writer w] (.write w ^String (describe c)))
+
+(defmethod pprint/simple-dispatch Client [c] (print (describe c)))
+
+(defn client?
+  "True if x was returned by `client`."
+  [x]
+  (instance? Client x))
+
+(defn- check-client!
+  [c]
+  (when-not (client? c)
+    (incorrect! "Expected a client from cloazure.client/client")))
+
+(defn- check-descriptor-client!
+  [c]
+  (check-client! c)
+  (when-not (:descriptor c)
+    (incorrect! "This client has no descriptor; use request, or create it with :descriptor or with-descriptor")))
+
+(def ^:private default-transport
+  (delay (http/http-client)))
+
+(def ^:private version
+  (delay
+    (or (when-let [resource (io/resource "META-INF/maven/io.github.jeremymeng/cloazure-client/pom.properties")]
+          (try
+            (with-open [in (io/input-stream resource)]
+              (let [props (doto (Properties.) (.load ^InputStream in))]
+                (.getProperty props "version")))
+            (catch Exception _ nil)))
+        "dev")))
+
+(def ^:private http-token #"[!#$%&'*+.^_`|~0-9A-Za-z-]+")
+
+(defn- user-agent-entry
+  [descriptor]
+  (let [id (get-in descriptor [:service :id])
+        package (if (and (string? id) (re-matches http-token id)) id "client")
+        ver (if (re-matches http-token @version) @version "dev")]
+    {:name :user-agent :policy (user-agent/user-agent-policy package ver)}))
+
+(defn- http-url?
+  [s]
+  (and (string? s)
+       (try
+         (let [uri (URI. ^String s)]
+           (boolean (and (re-matches #"(?i)https?" (or (.getScheme uri) "")) (.getHost uri))))
+         (catch Exception _ false))))
+
+(defn- auth-entry
+  [descriptor {:keys [credential scopes tenant-id]}]
+  (let [auth (:auth descriptor)
+        types (set (map :type auth))
+        scopes (or scopes (some #(when (= :oauth2 (:type %)) (:scopes %)) auth))]
+    (when-not (or (nil? tenant-id) (string? tenant-id))
+      (incorrect! ":tenant-id must be a string"))
+    (cond
+      credential
+      (do (when-not (satisfies? credential/TokenCredential credential)
+            (incorrect! ":credential must implement cloazure.core.credential/TokenCredential"))
+          (when-not (and (sequential? scopes) (seq scopes))
+            (incorrect! (if descriptor
+                          "The descriptor declares no oauth2 scopes; pass :scopes"
+                          "A :credential needs :scopes, e.g. [\"https://management.azure.com/.default\"]")))
+          {:name :auth
+           :policy (bearer/bearer-token-policy credential (cond-> {:scopes (vec scopes)}
+                                                            tenant-id (assoc :tenant-id tenant-id)))})
+
+      (or (nil? descriptor) (empty? auth) (contains? types :none)) nil
+
+      (contains? types :oauth2)
+      (incorrect! "This service needs a :credential (for example cloazure.identity/default-credential)")
+
+      :else (fail! anomaly/unsupported
+                   (str "Unsupported auth " (pr-str (vec (sort types))) "; only oauth2 is supported")
+                   nil))))
+
+(defn- assemble-pipeline
+  [descriptor pipeline-opts auth]
+  (check-keys! pipeline-opts pipeline-keys ":pipeline")
+  (let [{retry-opts :retry logging-opts :logging redirect? :redirect :keys [policies transport]} pipeline-opts]
+    (doseq [[k v] [[:retry retry-opts] [:logging logging-opts]]]
+      (when-not (or (nil? v) (false? v) (map? v))
+        (incorrect! (str ":pipeline " k " must be an options map or false"))))
+    (when-not (or (nil? redirect?) (boolean? redirect?))
+      (incorrect! ":pipeline :redirect must be a boolean"))
+    (when-not (or (nil? policies) (sequential? policies))
+      (incorrect! ":pipeline :policies must be a vector of {:name :position :policy} entries"))
+    (let [sdk (cond-> {:user-agent (user-agent-entry descriptor)
+                       :request-id {:name :request-id :policy (request-id/request-id-policy)}}
+                (not (false? retry-opts))
+                (assoc :retry {:name :retry :policy (retry/retry-policy (or retry-opts {}))})
+                redirect? (assoc :redirect {:name :redirect :policy (redirect/redirect-policy)})
+                auth (assoc :auth auth)
+                (not (false? logging-opts))
+                (assoc :logging {:name :logging :policy (logging/logging-policy (or logging-opts {}))}))
+          entries (pipeline/assemble sdk (vec policies))]
+      {:entries entries
+       :send (pipeline/build-pipeline entries (or transport @default-transport))})))
+
+;; Descriptor binding ------------------------------------------------------------
+
+(defn- root-client
+  [descriptor requested]
+  (let [{:keys [roots]} (get-in descriptor [:cloazure/index :client-tree])]
+    (cond
+      requested (if (contains? (:clients descriptor) requested)
+                  requested
+                  (incorrect! (str "Unknown client " (pr-str requested))
+                              {:cloazure.client/clients (vec (sort (keys (:clients descriptor))))}))
+      (= 1 (count roots)) (first roots)
+      :else (incorrect! "The descriptor has several root clients; pass :client"
+                        {:cloazure.client/clients roots}))))
+
+(defn- client-subtree
+  "Names of a client and its descendants, the client first."
+  [descriptor client-name]
+  (let [children (get-in descriptor [:cloazure/index :client-tree :children])]
+    (loop [todo [client-name] out []]
+      (if-let [c (first todo)]
+        (recur (into (subvec todo 1) (get children c)) (conj out c))
+        out))))
+
+(defn- endpoint-params
+  [descriptor client-name]
+  (get-in descriptor [:clients client-name :endpoint :params]))
+
+(defn- client-param-values
+  "Client parameter bindings keyed by parameter name, from :endpoint and
+   :params (which also accepts endpoint parameters). :endpoint may be a
+   string when the endpoint template has exactly one parameter."
+  [descriptor client-name subtree endpoint params]
+  (let [ep-params (endpoint-params descriptor client-name)
+        endpoint (cond
+                   (nil? endpoint) {}
+                   (map? endpoint) endpoint
+                   (string? endpoint)
+                   (if (= 1 (count ep-params))
+                     {(:name (first ep-params)) endpoint}
+                     (incorrect! (str "The endpoint template has " (count ep-params)
+                                      " parameters; pass :endpoint as a map keyed by parameter name")))
+                   :else (incorrect! ":endpoint must be a string or a map"))
+        _ (when-not (or (nil? params) (map? params))
+            (incorrect! ":params must be a map keyed by client parameter name"))
+        known-endpoint (into #{} (comp (mapcat #(endpoint-params descriptor %)) (map :name)) subtree)
+        known-params (into #{} (comp (mapcat #(get-in descriptor [:clients % :params])) (map :name)) subtree)]
+    (doseq [k (keys endpoint)]
+      (when-not (contains? known-endpoint k)
+        (incorrect! (str "Unknown endpoint parameter " (pr-str k))
+                    {:cloazure.client/endpoint-params (vec (sort known-endpoint))})))
+    (doseq [k (keys params)]
+      (when-not (or (contains? known-params k) (contains? known-endpoint k))
+        (incorrect! (str "Unknown client parameter " (pr-str k))
+                    {:cloazure.client/client-params (vec (sort (into known-params known-endpoint)))})))
+    (let [values (merge endpoint params)]
+      (doseq [{:keys [name required] :as param} ep-params]
+        (when (and required (nil? (get values name)) (not (contains? param :default)))
+          (incorrect! (str "Missing required endpoint parameter " name))))
+      {:values (into {} (remove (comp nil? val)) values)
+       :known-params known-params})))
+
+(defn- expanded-endpoint
+  "The client's endpoint template with its bound (or default) string
+   parameters substituted raw, or nil when one is missing or not a string."
+  [descriptor client-name values]
+  (let [{:keys [template params]} (get-in descriptor [:clients client-name :endpoint])
+        by-wire (into {} (map (juxt :wire identity)) params)
+        missing (volatile! false)
+        url (str/replace (str template) #"\{([^{}]+)\}"
+                         (fn [[_ wire]]
+                           (let [param (get by-wire wire)
+                                 v (if (contains? values (:name param))
+                                     (get values (:name param))
+                                     (:default param))]
+                             (if (string? v) v (do (vreset! missing true) "")))))]
+    (when-not @missing url)))
+
+(defn- bind-descriptor
+  [base {:keys [descriptor endpoint params] :as options}]
+  (when-not (and (map? descriptor) (map? (:cloazure/index descriptor)))
+    (incorrect! ":descriptor must be a descriptor from cloazure.descriptor.load"))
+  (let [client-name (root-client descriptor (:client options))
+        subtree (client-subtree descriptor client-name)
+        {:keys [values known-params]} (client-param-values descriptor client-name subtree endpoint params)
+        values (cond-> values
+                 (and (:api-version base) (contains? known-params :api-version)
+                      (not (contains? values :api-version)))
+                 (assoc :api-version (:api-version base)))]
+    (assoc base
+           :descriptor descriptor
+           :client-name client-name
+           :operations (into #{} (mapcat #(get-in descriptor [:clients % :operations])) subtree)
+           :client-params values
+           :endpoint (or (expanded-endpoint descriptor client-name values) (:endpoint base)))))
+
+(defn client
+  "Creates a client. Options:
+
+     :endpoint     base URL string for `request` paths. With a descriptor,
+                   endpoint parameter values keyed by parameter name, or a
+                   string when the endpoint template has one parameter.
+     :api-version  added as the api-version query parameter of `request`s
+                   that don't set it, and the default for a descriptor's
+                   :api-version client parameter
+     :credential   a cloazure.core.credential/TokenCredential; there is no
+                   implicit default credential
+     :scopes       token scopes; required with a credential unless the
+                   descriptor declares oauth2 scopes
+     :tenant-id    tenant passed to the credential
+     :pipeline     {:retry     retry-policy options, or false to disable
+                    :logging   logging-policy options, or false to disable
+                    :redirect  true to follow redirects (off by default)
+                    :policies  user {:name :position :policy} entries
+                    :transport an HttpClient or send function; defaults to a
+                               shared cloazure.http.jdk client}
+     :opts         default per-call options (see `request` and `invoke`)
+
+   Descriptor layer (optional):
+     :descriptor   a descriptor from cloazure.descriptor.load; enables `ops`,
+                   `doc`, `invoke` and `invoke-async`. A credential is then
+                   required when the descriptor's auth is oauth2 only.
+     :client       the descriptor client (keyword); defaults to the only root
+     :params       client parameters keyed by name, e.g. :subscription-id
+                   (endpoint parameters are accepted here too). Each request
+                   may override any client parameter; unset ones fall back to
+                   the descriptor default.
+
+   The pipeline is assembled once (cloazure.core.pipeline/assemble) and
+   available as :pipeline. Invalid options throw an incorrect anomaly."
+  [options]
+  (check-keys! options client-keys "client option")
+  (let [{:keys [descriptor endpoint api-version opts] pipeline-opts :pipeline} options]
+    (when-not descriptor
+      (when-let [k (some #(when (contains? options %) %) [:client :params])]
+        (incorrect! (str k " needs a :descriptor")))
+      (when-not (or (nil? endpoint) (http-url? endpoint))
+        (incorrect! ":endpoint must be an absolute http(s) URL string")))
+    (when-not (or (nil? api-version) (string? api-version))
+      (incorrect! ":api-version must be a string"))
+    (when (and descriptor (not (and (map? descriptor) (map? (:cloazure/index descriptor)))))
+      (incorrect! ":descriptor must be a descriptor from cloazure.descriptor.load"))
+    (let [opts (check-opts! opts)
+          {:keys [entries send]} (assemble-pipeline descriptor pipeline-opts (auth-entry descriptor options))
+          base (map->Client {:endpoint (when (string? endpoint) endpoint)
+                             :api-version api-version
+                             :opts (or opts {})
+                             :pipeline entries
+                             :send send})]
+      (if descriptor
+        (bind-descriptor base (select-keys options descriptor-keys))
+        base))))
+
+(defn with-descriptor
+  "Returns client with a descriptor bound, keeping its pipeline (including
+   its auth policy and scopes). options are :descriptor (required),
+   :client, :endpoint and :params, as for `client`. Without :endpoint, the
+   client's base URL fills the descriptor's single endpoint parameter."
+  [client options]
+  (check-client! client)
+  (check-keys! options descriptor-keys "with-descriptor option")
+  (let [options (cond-> options
+                  (and (not (contains? options :endpoint)) (:endpoint client))
+                  (assoc :endpoint (:endpoint client)))]
+    (bind-descriptor (assoc client :descriptor nil :client-name nil :operations nil :client-params nil)
+                     options)))
+
+;; The request path --------------------------------------------------------------
+
+(defn- join-url
+  "Joins a base URL and path with exactly one slash between them."
+  [^String endpoint ^String path]
+  (let [slash-end? (str/ends-with? endpoint "/")
+        slash-start? (str/starts-with? path "/")]
+    (cond
+      (= "" path) endpoint
+      (and slash-end? slash-start?) (str endpoint (subs path 1))
+      (or slash-end? slash-start?) (str endpoint path)
+      :else (str endpoint "/" path))))
+
+(defn- with-ctx
+  [wire opts]
+  (let [ctx (into {} (remove (comp nil? val)) (select-keys opts [:cancel :timeout-ms :try-timeout-ms]))]
+    (cond-> (update wire :headers merge (:headers opts))
+      (seq ctx) (assoc :cloazure/ctx ctx))))
+
+(defn- close-body
+  [response]
+  (when (instance? InputStream (:body response))
+    (.close ^InputStream (:body response))))
+
+(defn- unwrap
+  [^Throwable error]
+  (if (and (or (instance? CompletionException error) (instance? ExecutionException error))
+           (.getCause error))
+    (recur (.getCause error))
+    error))
+
+(defn- send-async
+  "The single request path: sends a wire request through the client's
+   pipeline and completes the returned future with (handle response).
+   Cancelling the returned future cancels the pipeline call."
+  [client wire opts handle]
+  (let [^CompletableFuture source ((:send client) (with-ctx wire opts))
+        result (CompletableFuture.)]
+    (.whenComplete result
+                   (reify BiConsumer
+                     (accept [_ _ _]
+                       (when (.isCancelled result)
+                         (.cancel source true)))))
+    (.whenComplete source
+                   (reify BiConsumer
+                     (accept [_ response error]
+                       (cond
+                         error (.completeExceptionally result (unwrap error))
+                         (.isDone result) (close-body response)
+                         :else (try
+                                 (.complete result (handle response))
+                                 (catch Throwable t
+                                   (close-body response)
+                                   (.completeExceptionally result t)))))))
+    result))
+
+(defn- return-mode
+  [opts]
+  (let [throw? (get opts :throw? true)]
+    [throw? (get opts :return (if throw? :body :response))]))
+
+(defn- error-response
+  "The :throw? false result for an error status: the response with its body
+   decoded by decode-error (a fn of the body bytes and the ex-data, returning
+   nil to fall back to the generic decoding), and the ex-data that would have
+   been thrown under :cloazure/error."
+  [response decode-error]
+  (let [bytes (body/->bytes (:body response))
+        data (ex-data (errors/response->ex-info (assoc response :body bytes)))]
+    {:status (:status response)
+     :headers (:headers response)
+     :body (or (decode-error bytes data) (:body data))
+     :cloazure/error (dissoc data :cloazure/response)}))
+
+(defn- handle
+  "Common response handling. success? decides the status; decode turns a
+   successful response into a result; decode-error is as in error-response."
+  [opts response success? decode decode-error]
+  (let [[throw? return] (return-mode opts)]
+    (cond
+      (not (success? (:status response)))
+      (cond
+        throw? (throw (errors/response->ex-info response))
+        (= :raw return) response
+        :else (error-response response decode-error))
+
+      (= :raw return) response
+
+      :else
+      (let [result (decode response)]
+        (if (= :response return)
+          {:status (:status response) :headers (:headers response) :body result}
+          result)))))
+
+;; Raw requests -------------------------------------------------------------------
+
+(def ^:private request-keys
+  #{:method :path :url :query :headers :body :opts})
+
+(defn- media-type
+  [headers]
+  (some-> (get headers "content-type") (str/split #";" 2) first str/trim lower-case))
+
+(defn- json-media?
+  [media]
+  (boolean (and media (or (= "application/json" media) (= "text/json" media)
+                          (and (str/starts-with? media "application/") (str/ends-with? media "+json"))))))
+
+(defn- charset
+  ^Charset [headers]
+  (or (when-let [[_ cs] (some->> (get headers "content-type")
+                                 (re-find #"(?i);\s*charset\s*=\s*\"?([^\s;\"]+)"))]
+        (try (Charset/forName cs) (catch Exception _ nil)))
+      StandardCharsets/UTF_8))
+
+(defn- decode-raw-body
+  "JSON bodies decode with string keys, text/* and XML bodies to a String,
+   anything else to a byte array. An empty body is nil."
+  [{:keys [headers] :as response}]
+  (let [media (media-type headers)
+        bytes (body/->bytes (:body response))]
+    (when (and bytes (pos? (alength ^bytes bytes)))
+      (cond
+        (json-media? media) (json/decode bytes)
+        (and media (or (str/starts-with? media "text/") (str/ends-with? media "xml")))
+        (String. ^bytes bytes (charset headers))
+        :else bytes))))
+
+(defn- with-response-meta
+  [result response]
+  (if (and (instance? IObj result) (coll? result))
+    (vary-meta result assoc :cloazure/response (select-keys response [:status :headers]))
+    result))
+
+(defn- query-value
+  [v]
+  (cond
+    (string? v) v
+    (or (number? v) (boolean? v) (keyword? v)) (if (keyword? v) (name v) (str v))
+    (sequential? v) (mapv query-value v)
+    :else (incorrect! ":query values must be strings, numbers, booleans or vectors of them")))
+
+(defn- json-data
+  "Converts keyword map keys to strings, recursively, so JSON object keys
+   sort consistently; values are left to the JSON encoder."
+  [x]
+  (cond
+    (map? x) (persistent! (reduce-kv (fn [m k v]
+                                       (assoc! m (if (keyword? k) (subs (str k) 1) k) (json-data v)))
+                                     (transient {}) x))
+    (sequential? x) (mapv json-data x)
+    :else x))
+
+(defn- raw-wire-request
+  [client {:keys [method path url query headers body]}]
+  (let [method (or method :get)
+        _ (when-not (simple-keyword? method)
+            (incorrect! ":method must be an unqualified keyword such as :get"))
+        base (:endpoint client)
+        url (cond
+              url (if (http-url? url) url (incorrect! ":url must be an absolute http(s) URL"))
+              base (join-url base (or path ""))
+              :else (incorrect! "This client has no :endpoint; pass an absolute :url"))
+        _ (when-not (or (nil? query) (map? query))
+            (incorrect! ":query must be a map"))
+        query (into {} (map (fn [[k v]] [(wire-name k "Query") (query-value v)])) query)
+        query (cond-> query
+                (and (:api-version client) (not (contains? query "api-version")))
+                (assoc "api-version" (:api-version client)))
+        headers (wire-headers headers)
+        json? (or (map? body) (vector? body))]
+    (when-not (or (nil? body) json? (bytes? body) (string? body) (instance? InputStream body) (fn? body))
+      (incorrect! ":body must be a map or vector (sent as JSON), bytes, a String, an InputStream or a function"))
+    (cond-> {:method (keyword (lower-case (name method))) :url url :query query :headers headers}
+      json? (assoc :body (json/encode-string (json-data body)))
+      (and json? (not (contains? headers "content-type"))) (assoc-in [:headers "content-type"] "application/json")
+      (and (some? body) (not json?)) (assoc :body body))))
+
+(defn request-async
+  "Sends a raw HTTP request through the client's pipeline and returns a
+   CompletableFuture of its result. req is
+
+     {:method  :get (default), :post, ...
+      :path    resolved against the client's :endpoint (sent as given, so
+               percent-encode path segments yourself), or
+      :url     an absolute URL instead
+      :query   {\"name\" \"value\" | [\"v1\" \"v2\"]}; numbers and booleans
+               become strings. The client's :api-version is added unless set.
+      :headers {\"name\" \"value\"}; names are lower-cased
+      :body    a map or vector is sent as JSON (content-type
+               application/json unless set); bytes, a String, an
+               InputStream or a function returning one is sent as-is
+      :opts    per-call options, as for `invoke-async` (:keys and :validate
+               don't apply)}
+
+   A status below 400 is success. With :return :body (the default) the
+   result is the decoded body: JSON with string keys (a map or vector result
+   has :cloazure/response {:status :headers} metadata), a String for text
+   and XML, a byte array otherwise, or nil when empty. :response and :raw
+   work as for operations. A status of 400 or more fails with the
+   cloazure.core.errors service error, or with :throw? false returns
+   {:status :headers :body :cloazure/error}."
+  [client req]
+  (try
+    (check-client! client)
+    (check-keys! req request-keys "request")
+    (let [opts (call-opts client (:opts req))]
+      (send-async client (raw-wire-request client req) opts
+                  (fn [response]
+                    (handle opts response #(< % 400)
+                            #(cond-> (decode-raw-body %)
+                               (= :body (second (return-mode opts))) (with-response-meta %))
+                            (constantly nil)))))
+    (catch Exception error
+      (future/failed error))))
+
+(defn request
+  "Sends a raw HTTP request and waits for its result. See `request-async`."
+  [client req]
+  (future/deref-unwrapped (request-async client req)))
+
+;; Operations and docs ------------------------------------------------------------
+
+(defn ops
+  "The descriptor client's operation names (its own and its sub-clients'),
+   sorted."
+  [client]
+  (check-descriptor-client! client)
+  (vec (sort (:operations client))))
+
+(defn- operation!
+  [client op]
+  (let [op (if (string? op) (keyword op) op)]
+    (if (and (keyword? op) (contains? (:operations client) op))
+      op
+      (incorrect! (str "Unknown operation " (pr-str op)) {:cloazure.client/ops (ops client)}))))
+
+(defn- param-doc
+  [param]
+  (-> (select-keys param [:name :wire :in :required :type :docs :default :client-param :style])
+      (update :client-param boolean)))
+
+(defn doc
+  "Describes an operation as data: its docs, HTTP method and path, request
+   parameters (excluding constants, including client parameters and the body
+   parameter), responses and error type. Parameter :name is the request map
+   key."
+  [client op]
+  (check-descriptor-client! client)
+  (let [op (operation! client op)
+        {:keys [descriptor]} client
+        operation (get-in descriptor [:operations op])
+        by-name (get-in descriptor [:cloazure/index :operation-params op :by-name])
+        body-param (when (= :param (get-in operation [:body :mode])) (get-in operation [:body :param]))
+        params (concat (map #(get by-name (:name %)) (:params operation))
+                       (endpoint-params descriptor (:client operation)))]
+    (cond-> {:op op
+             :client (:client operation)
+             :kind (:kind operation)
+             :deprecated (boolean (:deprecated operation))
+             :http (:http operation)
+             :params (into [] (comp (remove #(contains? % :constant)) (map param-doc)) params)
+             :responses (:responses operation)
+             :error (get-in operation [:error :type])}
+      (:docs operation) (assoc :docs (:docs operation))
+      body-param (update :params conj (assoc (param-doc body-param) :in :body))
+      (:body operation) (assoc :body (dissoc (:body operation) :param)))))
+
+(defn- validate!
+  [opts direction descriptor op value]
+  (let [mode (:validate opts)]
+    (when (or (= :both mode) (= direction mode))
+      (if-let [f (try (requiring-resolve 'cloazure.malli/validate!) (catch Exception _ nil))]
+        (f descriptor op direction value {:keys (get opts :keys :kebab)})
+        (fail! anomaly/unsupported ":validate needs cloazure.malli/validate! (W3.7) on the classpath" nil)))))
+
+(defn- declared-status?
+  [operation status]
+  (boolean (some #(some #{status} (:status %)) (:responses operation))))
+
+(defn- typed-error
+  "Decodes an error body with the operation's error type; the generic Azure
+   error shape (no error type) becomes {:error <kebab-cased error>}."
+  [descriptor operation content-type key-style]
+  (fn [bytes data]
+    (let [error-type (get-in operation [:error :type])]
+      (or (when (and error-type (map? (:body data)))
+            (try (codec/decode-body descriptor error-type bytes content-type {:keys key-style})
+                 (catch ExceptionInfo _ nil)))
+          (when (:error data) {:error (:error data)})))))
+
+(defn- check-invocation!
+  [invocation]
+  (check-keys! invocation #{:op :request :opts} "invocation")
+  (when-not (contains? invocation :op)
+    (incorrect! "The invocation map needs :op"))
+  (when-not (or (nil? (:request invocation)) (map? (:request invocation)))
+    (incorrect! ":request must be a map")))
+
+(defn invoke-async
+  "Invokes a descriptor operation asynchronously and returns a
+   CompletableFuture of its result. invocation is {:op kw, :request map,
+   :opts map}; :opts merge over the client's :opts (with :headers merged):
+
+     :return         :body (default) the decoded result; a map result carries
+                     :cloazure/headers and :cloazure/response metadata
+                     (descriptor spec section 10). :response gives
+                     {:status :headers :body <decoded>}. :raw gives the wire
+                     response with its unread InputStream body.
+     :throw?         true (default) fails on any status the operation doesn't
+                     declare, with cloazure.core.errors/response->ex-info.
+                     false returns {:status :headers :body :cloazure/error}
+                     instead (body decoded by the operation's error type) and
+                     implies :return :response.
+     :keys           :kebab (default) or :wire key style for the request and
+                     result.
+     :validate       nil, :request, :response or :both; needs cloazure.malli.
+     :timeout-ms, :try-timeout-ms, :cancel
+                     copied into :cloazure/ctx.
+     :headers        extra wire headers; they replace encoded headers of the
+                     same name.
+
+   The request goes through the same path as `request-async`. Invalid
+   invocations and encoding failures fail the future with an incorrect
+   anomaly. Cancelling the returned future cancels the call: the pipeline's
+   cancel token aborts retries, token fetches and the HTTP request, and the
+   future fails with CancellationException."
+  [client invocation]
+  (try
+    (check-descriptor-client! client)
+    (check-invocation! invocation)
+    (let [{:keys [descriptor client-params]} client
+          op (operation! client (:op invocation))
+          operation (get-in descriptor [:operations op])
+          opts (call-opts client (:opts invocation))
+          key-style (get opts :keys :kebab)
+          request (or (:request invocation) {})
+          _ (validate! opts :request descriptor op request)
+          {:keys [method endpoint path query headers] :as encoded}
+          (codec/encode-request descriptor op client-params request {:keys key-style})
+          wire (cond-> {:method method :url (join-url endpoint path) :query query :headers headers}
+                 (contains? encoded :body) (assoc :body (:body encoded)))]
+      (send-async client wire opts
+                  (fn [response]
+                    (handle opts response #(declared-status? operation %)
+                            (fn [response]
+                              (let [result (codec/decode-response descriptor op response {:keys key-style})]
+                                (validate! opts :response descriptor op result)
+                                result))
+                            (typed-error descriptor operation
+                                         (get-in response [:headers "content-type"]) key-style)))))
+    (catch Exception error
+      (future/failed error))))
+
+(defn invoke
+  "Invokes a descriptor operation and waits for its result. Takes the same
+   invocation map as `invoke-async` and throws its ex-info failures
+   directly: an undeclared status throws the service error from
+   cloazure.core.errors/response->ex-info, whose ex-data carries the
+   Cognitect anomaly category, :status, :error-code and :request-id."
+  [client invocation]
+  (future/deref-unwrapped (invoke-async client invocation)))

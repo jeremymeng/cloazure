@@ -309,33 +309,50 @@ The toolchain is the one cloazure-descriptors pins (6.1), never the specs repo's
 
 ## 7. cloazure.client — the generic ServiceClient
 
+The client has two layers ([ADR 0021](adr/0021-generic-client.md)). A descriptor is optional.
+
+**Base layer (no descriptor).** A REST/HTTP client with the standard Azure pipeline (section 4.3: telemetry, request id, retry, optional redirects, bearer auth, logging, custom policies, any transport). `request` / `request-async` send raw requests, like JS `@azure-rest/core-client`, Python `PipelineClient.send_request` or .NET/Java protocol methods:
 ```clojure
 (require '[cloazure.client :as az] '[cloazure.identity :as id])
 
+(def arm (az/client {:endpoint    "https://management.azure.com"
+                     :credential  (id/default-credential)
+                     :scopes      ["https://management.azure.com/.default"]
+                     :api-version "2022-12-01"}))          ; added to requests that don't set it
+
+(az/request arm {:method :get :path "/subscriptions"})     ; => {"value" [...]}, string keys
+(az/request-async arm {:method :put :path "/subscriptions/.../resourcegroups/demo"
+                       :body {:location "westus"}})        ; CompletableFuture; maps/vectors sent as JSON
+```
+A request is `{:method :path|:url :query :headers :body :opts}`. `:path` (sent as given) is joined to `:endpoint`; `:url` is absolute. Map and vector bodies are JSON-encoded with string keys and `content-type: application/json`; bytes, String, InputStream and stream-function bodies are sent as-is. A status below 400 is success. JSON responses decode with string keys (no kebab mapping, since there is no schema), text and XML to a String, anything else to bytes; map and vector results carry `:cloazure/response` metadata. A status of 400 or more throws the section 4.4 ex-info.
+
+**Descriptor layer.** With `:descriptor` (or `az/with-descriptor` on a base client) the client also gets operations, encoded and decoded by the codec and sent through the same pipeline and request path:
+```clojure
 (def kv (az/client {:descriptor  (az/descriptor {:service "keyvault.secrets" :api-version "7.5"})
-                    :endpoint    {:vault-base-url "https://myvault.vault.azure.net"}
-                    :credential  (id/default-credential)
+                    :endpoint    {:vault-base-url "https://myvault.vault.azure.net"}  ; or a string for a one-parameter template
+                    :credential  (id/default-credential)                              ; scopes come from the descriptor's auth
                     :pipeline    {:retry {:max-retries 5}}}))
 
-(az/ops kv)                                   ; => (:get-secret :set-secret ...)
-(az/doc kv :get-secret)                        ; docs + param/result types (Malli schemas if cloazure.malli is on the classpath)
+(az/ops kv)                                   ; => [:get-secret :set-secret ...]
+(az/doc kv :get-secret)                        ; docs + param/result types as data (Malli schemas once cloazure.malli adds them)
 (az/invoke kv {:op :get-secret :request {:secret-name "foo"}})       ; sync, throws on error
 (az/invoke-async kv {:op :get-secret :request {...}})              ; CompletableFuture
-(az/items kv {:op :get-secrets})                                     ; lazy seq via paging
-(-> (az/begin kv {:op :delete-secret ...}) az/wait deref)            ; LRO
+(az/items kv {:op :get-secrets})                                     ; lazy seq via paging (W4.1)
+(-> (az/begin kv {:op :delete-secret ...}) az/wait deref)            ; LRO (W4.2)
 (az/invoke kv {:op :get-secret :request {...} :opts {:return :response}})
 ```
+An operation succeeds only on a status its descriptor declares; any other status, including an undeclared 2xx, throws. Client parameters come from the request map, then `:params`/`:endpoint` (or `:api-version`), then the descriptor default. There is no implicit credential: an oauth2-only descriptor needs `:credential`, and the base layer needs `:scopes` with a credential. Pipeline defaults are retry and logging on, redirects off, and a shared JDK transport.
 
-Invocation map: `{:op kw, :request map, :opts map}`. `:opts` is the only place for per-call options, and client-level defaults use the same keys under `(az/client {... :opts {...}})`.
+Invocation map: `{:op kw, :request map, :opts map}`. `:opts` is the only place for per-call options, and client-level defaults use the same keys under `(az/client {... :opts {...}})`. Raw requests take the same `:opts`, except `:keys` and `:validate`.
 
 | Opt | Values (default first) | Meaning |
 |---|---|---|
 | `:return` | `:body`, `:response`, `:raw` | `:body`: decoded result, with response info in metadata (descriptor spec §10). `:response`: `{:status :headers :body <decoded>}`. `:raw`: the undecoded wire response, with the body as an `InputStream`. |
-| `:throw?` | `true`, `false` | `false` returns the response for non-success statuses instead of throwing. Implies `:return :response`. |
+| `:throw?` | `true`, `false` | `false` returns `{:status :headers :body :cloazure/error}` for error statuses instead of throwing: `:body` is decoded by the operation's error type (string-keyed JSON for raw requests) and `:cloazure/error` is the ex-data that would have been thrown. Implies `:return :response`. |
 | `:keys` | `:kebab`, `:wire` | Key style for request and result maps. |
-| `:validate` | `nil`, `:request`, `:response`, `:both` | Requires `cloazure.malli`. |
-| `:timeout-ms`, `:try-timeout-ms`, `:cancel` | | Copied into `:cloazure/ctx`. |
-| `:headers` | map | Extra wire headers, e.g. `if-match`. |
+| `:validate` | `nil`, `:request`, `:response`, `:both` | Requires `cloazure.malli` (`cloazure.malli/validate!`, W3.7); otherwise `unsupported`. |
+| `:timeout-ms`, `:try-timeout-ms`, `:cancel` | | Copied into `:cloazure/ctx`. Cancelling the future from `invoke-async`/`request-async` also cancels the call. |
+| `:headers` | map | Extra wire headers, e.g. `if-match`. They replace encoded headers of the same name. |
 
 ### Optional function namespaces
 ```clojure
