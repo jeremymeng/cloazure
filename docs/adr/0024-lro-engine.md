@@ -1,6 +1,6 @@
 # ADR 0024: LRO engine, client begin/wait and resume tokens
 
-- Status: proposed (awaiting user review)
+- Status: accepted (reviewed by the user on 2026-12-12; see "Review outcome")
 - Date: 2026-12-12
 - Work item: [W4.2](https://github.com/jeremymeng/cloazure/issues/36)
 - Contracts: [descriptor spec §7](../descriptor-spec.md),
@@ -149,8 +149,7 @@ pager. Go's op poller extracts a `ResultPath` from the status body ([G2]).
     pollers. **Deviation:** .NET, Python and JS also treat 403 as done (no
     `get` permission on deleted secrets) and skip polling when the deletion
     has no `recoveryId`; the generic rule makes 403 a service error and
-    always polls. Callers can add 403 to `:pending-statuses`' complement
-    later if needed (see the review questions).
+    always polls (kept after review; see "Review outcome").
 11. **`lro-paging`.** `az/wait` returns the decoded final result (the first
     page model). `az/pages`, `az/items`, `az/page-async` and `az/page-fn` on
     an `lro-paging` operation begin the LRO, wait for it, take the first page
@@ -185,6 +184,21 @@ pager. Go's op poller extracts a `ResultPath` from the status body ([G2]).
    undeclared statuses as errors; Key Vault's 403-is-done and
    no-`recoveryId` shortcuts are not built in (decision 10).
 5. Per-call `:headers` are not sent with polls (decision 9).
+
+## Review outcome (2026-12-12)
+
+The user accepted all five review questions as proposed:
+
+1. Failed and canceled operations both use the **`fault`** category,
+   distinguished by `:cloazure.lro/status` (decision 5).
+2. A 202 to POST/DELETE without a polling link **fails**, as in Go and
+   Rust (decision 2).
+3. Retry-After **overrides** `:interval-ms` (decision 6).
+4. **No** Key Vault 403-is-done or no-`recoveryId` shortcuts in client-side
+   `:poll` (decision 10).
+5. Per-call `:headers` are **not** sent with polls (decision 9).
+
+All other decisions were accepted as written.
 
 [N1]: https://github.com/Azure/azure-sdk-for-net/blob/e4526217a579687eec756dd651844792da7e1b2d/sdk/core/Azure.Core/src/Shared/NextLinkOperationImplementation.cs#L595-L631
 [N2]: https://github.com/Azure/azure-sdk-for-net/blob/e4526217a579687eec756dd651844792da7e1b2d/sdk/core/Azure.Core/src/Shared/NextLinkOperationImplementation.cs#L379-L423
