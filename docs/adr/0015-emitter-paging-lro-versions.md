@@ -1,6 +1,6 @@
 # ADR 0015: Emitter paging, LRO, multi-version output, provenance and goldens
 
-- Status: proposed (review items are marked **(review)**)
+- Status: accepted (reviewed by the user on 2026-12-12; see "Review outcome")
 - Date: 2026-12-11
 - Work item: [W3.2](https://github.com/jeremymeng/cloazure/issues/27)
 - Sources: [descriptor spec](../descriptor-spec.md) sections 2, 5-7,
@@ -45,13 +45,13 @@ TCGC 0.74 by the vitest cases in `emitter/test/paging-lro.test.ts`.
    method with both a next link and a continuation token are reported as
    `unsupported`. `nextLinkOperation` maps to `next-link-op` by operation
    name; TCGC never sets it at these revisions ([TCGC][tcgc-paging]).
-3. **Paging with neither a next link nor a token fails (review).** The
+3. **Paging with neither a next link nor a token fails.** The
    schema's paging `oneOf` needs one of the two. Go and Rust emit a one-page
    pager ([Go][go-paging]); C#, TS and Python degrade to "stop after the first
    page". Guessing `nextLink` would invent metadata, so the emitter reports
    `unsupported`. If a pilot needs it, the contract can allow a null
    `next-link-path` with a null `continuation` later.
-4. **`next-link-reinject` lists only what TCGC reports (review).** TCGC fills
+4. **`next-link-reinject` lists only what TCGC reports.** TCGC fills
    `nextLinkReInjectedParametersSegments` only for
    `Azure.Core.Legacy.parameterizedNextLink<[...]>` ([TCGC][tcgc-reinject]);
    a plain `@nextLink` has none. Each segment maps to the descriptor name of
@@ -75,7 +75,7 @@ TCGC 0.74 by the vitest cases in `emitter/test/paging-lro.test.ts`.
    result, [TCGC][tcgc-final]) gives null for both. TS and Go also use the
    logical result plus its path ([TS][ts-lro], [Go][go-lro]); C# keeps the
    envelope. This matches the WC.2 `lro-operation-location.json` fixture.
-7. **`polling.default-interval-ms` is always 1000 (review).** TypeSpec and
+7. **`polling.default-interval-ms` is always 1000.** TypeSpec and
    TCGC carry no interval, and no emitter sets one: TS passes a caller option
    to core-lro and Go relies on azcore's default. The WC.2 fixtures use 1000;
    `Retry-After` takes precedence at runtime.
@@ -83,13 +83,13 @@ TCGC 0.74 by the vitest cases in `emitter/test/paging-lro.test.ts`.
    metadata objects, and `paging` describes the final result
    ([TCGC][tcgc-lropaging]), as in TS, Go, C#, Python and Java
    ([TS][ts-lropaging]); Rust skips such methods ([Rust][ru-lropaging]).
-9. **Non-2xx normal responses are dropped with a warning (review).** ARM
+9. **Non-2xx normal responses are dropped with a warning.** ARM
    `checkExistence` declares 404 as a normal response, but descriptor
    `responses` are 2xx only. The emitter drops it and warns
    `non-success-response`, so the runtime raises a 404 service error that
    callers can catch. The alternative, a contract change allowing non-2xx
    statuses in `responses`, is left for when a runtime needs boolean results.
-10. **One descriptor per api-version (review).** `api-version: all` emits
+10. **One descriptor per api-version.** `api-version: all` emits
     every version declared with `@versioned`, each from its own TCGC context so
     TCGC projects the program to that version. Every run, including a single
     version, writes `<service-id>/<api-version>.json`, matching
@@ -145,6 +145,24 @@ TCGC 0.74 by the vitest cases in `emitter/test/paging-lro.test.ts`.
   cloazure-descriptors overlay needs when W3b.1 onboards App Configuration.
 - **Key Vault Secrets** compiles through a one-line overlay: 10 api-versions,
   next-link paging over `value`/`nextLink`, no LROs.
+
+## Review outcome (2026-12-12)
+
+The user accepted all five review items as written:
+
+1. Decision 3, paging with neither a next link nor a continuation token fails
+   emission: accepted.
+2. Decision 4, no implicit `api-version` in `next-link-reinject`: accepted.
+3. Decision 7, a 1000 ms polling fallback with `Retry-After` precedence:
+   accepted.
+4. Decision 9, non-2xx normal responses dropped with a warning: accepted.
+5. Decision 10, always-versioned output paths
+   (`<service-id>/<api-version>.json`): accepted.
+
+The pinned ARM finding stands: resource-group create/update is synchronous,
+`delete` covers LRO and `list` covers paging. The App Configuration
+`"clojure"`-scoped overlay customizations carry forward to W3b.1
+([#33](https://github.com/jeremymeng/cloazure/issues/33)).
 
 ## Consequences
 
