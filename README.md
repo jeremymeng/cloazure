@@ -48,7 +48,9 @@ Other top-level directories:
 ## Development
 
 Requires JDK 17+ and the [Clojure CLI](https://clojure.org/guides/install_clojure).
-The emitter also needs Node.js 20+.
+Development in this repository (the emitter and the descriptor contract
+checks) uses Node.js 24+. At runtime, loading local `.tsp` through
+`cloazure.descriptor.typespec` needs Node.js 22+ on the user's machine.
 
 ```sh
 clojure -M:test                          # unit + recorded tests (kaocha)

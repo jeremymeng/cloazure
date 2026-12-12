@@ -57,7 +57,7 @@ disagree, the architecture doc wins; fix both in one PR.
 
 PR CI (`.github/workflows/ci.yml`) runs lint on JDK 21, unit + recorded tests
 and jar builds on JDK 17 and 21, the descriptor contract checks (Ajv on
-Node 22 and networknt on each JDK), and the emitter's lint, build and tests.
+Node 24 and networknt on each JDK), and the emitter's lint, build and tests.
 It runs no live tests and uses no secrets; the nightly live workflow is work
 item W5.5.
 
