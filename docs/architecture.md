@@ -245,18 +245,18 @@ cloazure-descriptors/
  :source :typespec
  :spec {:repo "Azure/azure-rest-api-specs"
         :commit "4d1c0f5e..."                        ; full SHA
-        :directory "specification/keyvault/Security.KeyVault.Secrets"}
+        :directory "specification/keyvault/data-plane/Secrets"}
  :api-versions ["7.5" "7.6"]}                       ; TypeSpec @versioned: one descriptor per version
 ```
 
 **Client customizations** live here, never in `azure-rest-api-specs` ([ADR 0014](adr/0014-client-customization-overlays.md)). Every service has an overlay `<id>/client.tsp`, even if it is only one import line. The overlay imports the spec's `client.tsp` (or `main.tsp` if the spec has none) and adds TCGC augment decorators scoped to `"clojure"`, such as `@@clientName(KeyVault.getSecrets, "list-secrets", "clojure")` or `@@access(..., "clojure")`. The overlay is always the compile entrypoint. Unscoped customizations in the spec still apply; ones scoped to other languages don't. The compiler checks overlays, so stale ones fail. The manifest stays the service index, and the overlay holds only TypeSpec.
 
 Generation (GitHub Actions):
-- Check out the spec at the SHA into `.specs/` (gitignored) and install the **specs repo's own lockfile at that SHA** (its pinned `@typespec/compiler`, `typespec-azure-core` and TCGC). Link `node_modules` to `.specs/node_modules`, so the overlay's library imports resolve to the same packages. Build our emitter from `jeremymeng/cloazure` at the commit pinned in `toolchain/emitter.edn` and install it into `.specs/node_modules` as a packed tarball. Then run `tsp compile <id>/client.tsp --config tspconfig.yaml --emit @cloazure/typespec-emitter --option api-version=<v>`, with the other emitter options taken from the manifest. The spec's `tspconfig.yaml` is not used. See ADR 0014 for import resolution.
-- CI fails when a manifest entry and an overlay don't match. It warns when an overlay imports `main.tsp` but the spec now has a `client.tsp`.
+- Check out the spec at the SHA into `.specs/` (gitignored) and install the **specs repo's own lockfile at that SHA** with `pnpm install --frozen-lockfile` (the specs repo uses pnpm; the lockfile pins `@typespec/compiler`, `typespec-azure-core` and TCGC). Link `node_modules` to `.specs/node_modules`, so the overlay's library imports resolve to the same packages. Build our emitter from `jeremymeng/cloazure` at the commit pinned in `toolchain/emitter.edn` and install it into `.specs/node_modules` as a packed tarball. Then run `tsp compile <id>/client.tsp --config tspconfig.yaml --emit @cloazure/typespec-emitter --option api-version=<v>`, with the other emitter options taken from the manifest. The spec's `tspconfig.yaml` is not used. This layout is the initial approach: W3b.1 validates it in CI before it becomes a requirement. See ADR 0014 for import resolution.
+- CI fails when a manifest entry and an overlay don't match. It only warns (never fails) when an overlay imports `main.tsp` but the spec now has a `client.tsp`.
   - Why not one globally pinned TCGC: a `.tsp` at a given commit is written against that commit's library versions, and a newer/older TCGC can fail on decorators. Our emitter declares TCGC as a **peer dependency with a supported range**; CI fails clearly if a spec commit falls outside it.
 - Output is deterministic (sorted keys, no timestamps), so a PR diff *is* the API diff.
-- Each descriptor embeds `provenance` (spec repo/commit/directory, compiler/TCGC/emitter versions) and `descriptor-version`; content hashes live in `index.json`. Recording the overlay's identity (path and git blob SHA) is a proposed follow-up for W3.2/W3b.1 (ADR 0014 decision 7).
+- Each descriptor embeds `provenance` (spec repo/commit/directory, compiler/TCGC/emitter versions) and `descriptor-version`; content hashes live in `index.json`. Each descriptor will also record its overlay's path and git blob SHA (ADR 0014 decision 7; a W3.2 schema change that W3b.1 fills). The descriptors commit is not written into descriptors; it comes from the tag or SHA the runtime resolves (6.2), so unchanged descriptors stay byte-identical across commits.
 - Triggers: manifest or overlay PRs regenerate the affected services; bumping `toolchain/emitter.edn` regenerates everything in one PR; a scheduled job looks for new api-versions or newer spec commits and opens bump PRs.
 - Releases are git tags (e.g. `2026.12.0`). Publishing each service as a small Clojars jar (`cloazure-descriptors/keyvault.secrets`) is a later option.
 
@@ -278,11 +278,11 @@ First hit wins:
 ### 6.3 Direct `.tsp` loading (dev / unreleased specs)
 For specs not in the descriptor repo yet (a spec PR branch, a private spec, local edits), load TypeSpec directly. The same emitter and pipeline run locally; this path needs Node:
 ```clojure
-(az/descriptor {:source :typespec :path "../azure-rest-api-specs/specification/keyvault/Security.KeyVault.Secrets"
+(az/descriptor {:source :typespec :path "../azure-rest-api-specs/specification/keyvault/data-plane/Secrets"
                 :api-version "7.6-preview"})
 (az/descriptor {:source :typespec :spec {:commit "..." :directory "specification/..."} :api-version "..."})
 ```
-Results are cached by (spec content hash or SHA, emitter version, api-version). Production code should use 6.2. The given entrypoint is compiled as-is. A bare spec directory gets no cloazure-descriptors overlay, so names can differ from released descriptors; point `:path` at an overlay in a cloazure-descriptors checkout to reproduce them (ADR 0014).
+Results are cached by (spec content hash or SHA, emitter version, api-version). Production code should use 6.2. The given entrypoint is compiled as-is; no overlay is looked up automatically. A bare spec directory gets no cloazure-descriptors overlay, so names can differ from released descriptors; point `:path` at an overlay in a cloazure-descriptors checkout to reproduce them (ADR 0014).
 
 ## 7. cloazure.client — the generic ServiceClient
 

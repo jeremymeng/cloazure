@@ -1,6 +1,6 @@
 # ADR 0014: Client customization overlays in cloazure-descriptors
 
-- Status: proposed
+- Status: accepted (reviewed by the user on 2026-12-11; see "Review outcome")
 - Date: 2026-12-11
 - Work items: [W3.2](https://github.com/jeremymeng/cloazure/issues/27),
   [W3b.1](https://github.com/jeremymeng/cloazure/issues/33),
@@ -95,7 +95,11 @@ checks against the spec.
    [`resolveTypeSpecLibrary`][tsp-resolve-lib],
    [`resolveModule` realpath][tsp-realpath]). So the spec's own imports resolve
    from the specs checkout, and the overlay's imports resolve from
-   cloazure-descriptors. The generator (W3b.1) fixes the layout:
+   cloazure-descriptors. The layout below is the **initial approach**. W3b.1
+   validates it in CI before it becomes a requirement and may change details
+   (where the checkout lives, how the emitter is installed) by amending this
+   ADR. Only the `../.specs/` import prefix in decisions 1 and 6 follows from
+   it. The generator (W3b.1) sets up:
 
    ```
    cloazure-descriptors/
@@ -110,14 +114,19 @@ checks against the spec.
      generator checks out each service's pinned commit into `.specs/`, so
      services are generated one at a time.
    - `.specs/` is installed from the specs repo's own lockfile (architecture
-     section 6.1). The `node_modules` link makes the overlay's library imports
-     resolve to the same packages. The resolver uses real paths, so both sides
-     load the same files.
+     section 6.1). The specs repo uses pnpm ([`packageManager`][specs-pkg],
+     [`pnpm-lock.yaml`][specs-lock]), so this is `pnpm install
+     --frozen-lockfile`. The `node_modules` link makes the overlay's library
+     imports resolve to the same packages. pnpm's top-level entries are
+     symlinks into `node_modules/.pnpm`, and the resolver uses real paths, so
+     both sides load the same files.
    - The compiler also resolves `@typespec/compiler` and the emitter from the
      entrypoint's directory, which is the overlay ([`compile`][tsp-basedir],
      [version check][tsp-version]). The emitter must therefore be installed
      into `.specs/node_modules` (as a packed tarball, so its TCGC peer
      resolves to the specs' copy), not just linked from a cloazure checkout.
+     W3b.1 works out how to add it under pnpm without changing the specs'
+     lockfile.
    - If two different versions of one library are loaded anyway, the compiler
      reports `incompatible-library` ([`validateLoadedLibraries`][tsp-libs]).
      Decorator state uses global `Symbol.for` keys
@@ -156,10 +165,14 @@ checks against the spec.
    `provenance` has `additionalProperties: false`. A descriptor can't contain
    the commit that adds it, and recording the generating commit would change
    every descriptor on every unrelated commit. That breaks W3b.1's "no-op
-   regeneration produces no diff". The proposal is to record the overlay's
-   content identity instead: its path and its git blob SHA
-   (`git hash-object`), which `git log --find-object` maps back to commits.
-   The release tag and `index.json` already identify the descriptors commit.
+   regeneration produces no diff". So:
+   - Each descriptor records its overlay's content identity: the path and
+     the git blob SHA (`git hash-object`), which `git log --find-object` maps
+     back to commits.
+   - The descriptors commit is not written into descriptors. It comes from
+     the release tag (or SHA) at which the runtime resolves `index.json` and
+     the descriptor (architecture section 6.2). Descriptors whose spec,
+     overlay and emitter didn't change stay byte-identical across commits.
    - Follow-up for [W3.2](https://github.com/jeremymeng/cloazure/issues/27):
      an optional provenance field (for example `"overlay": {"path": …,
      "git-blob": …}`) and the emitter options to fill it. This is a contract
@@ -173,7 +186,7 @@ checks against the spec.
    Secrets][kv-main]), but not all of them do. On every generation and in the
    scheduled bump check, W3b.1 warns when an overlay imports `main.tsp` and
    `<spec-directory>/client.tsp` exists at the pinned commit. The fix is to
-   switch the import line.
+   switch the import line. This stays a warning, not an error.
 
 9. **User runtime overrides are a separate layer.** Per-application aliases,
    hidden operations and default parameters are Clojure data applied at
@@ -198,14 +211,38 @@ checks against the spec.
   emitter installation. Compiling a spec directly, without that layout, gives
   a descriptor without overlay customizations.
 - Direct `.tsp` loading (architecture section 6.3, W3.6) compiles the entrypoint
-  it is given as-is. Pointing it at an overlay inside a cloazure-descriptors
-  checkout reproduces released naming. A spec directory alone doesn't.
+  it is given as-is and never looks up an overlay itself. Users who want
+  released naming point it at an overlay inside a cloazure-descriptors
+  checkout. A spec directory alone doesn't get it.
+
+## Review outcome (2026-12-11)
+
+The user reviewed the proposed decisions and marked this ADR accepted:
+
+- Accepted decisions 1-3, 5, 6, 9 and 10 as written.
+- Decision 4: the `.specs/` checkout, the `node_modules` link and the
+  tarball-installed emitter are the initial approach. W3b.1 validates them in
+  CI before they become a requirement.
+- Decision 7: record the overlay's path and git blob SHA per descriptor. The
+  descriptors commit stays with the release tag and index, so unchanged
+  descriptors remain byte-identical. No schema change in this ADR; the field
+  is a W3.2 contract change and W3b.1 fills it.
+- Decision 8: entrypoint drift stays warning-only.
+- Direct `.tsp` loading stays explicit: no automatic overlay lookup.
+- Fixed stale examples in the docs: the specs repo uses pnpm, and Key Vault
+  Secrets lives in `specification/keyvault/data-plane/Secrets`.
+- Status at review: H1 ([#5](https://github.com/jeremymeng/cloazure/issues/5))
+  is done and `jeremymeng/cloazure-descriptors` is public. W3b.1
+  ([#33](https://github.com/jeremymeng/cloazure/issues/33)) still depends on
+  W3.2 ([#27](https://github.com/jeremymeng/cloazure/issues/27)).
 
 [tcgc-setup]: https://github.com/Azure/typespec-azure/blob/8f4fc2f3b13f1e534ec76a42011e9f43025ec752/website/src/content/docs/docs/howtos/Generate%20client%20libraries/01setup.mdx#L25-L52
 [tcgc-rename]: https://github.com/Azure/typespec-azure/blob/8f4fc2f3b13f1e534ec76a42011e9f43025ec752/website/src/content/docs/docs/howtos/Generate%20client%20libraries/09renaming.mdx#L114-L120
 [tcgc-scope]: https://github.com/Azure/typespec-azure/blob/8f4fc2f3b13f1e534ec76a42011e9f43025ec752/packages/typespec-client-generator-core/src/internal-utils.ts#L143-L166
 [tcgc-decs]: https://github.com/Azure/typespec-azure/blob/8f4fc2f3b13f1e534ec76a42011e9f43025ec752/packages/typespec-client-generator-core/lib/decorators.tsp
 [kv-client]: https://github.com/Azure/azure-rest-api-specs/blob/99aa1b09f5ef59e56dedd40d56a1c76c756afcb5/specification/keyvault/data-plane/Secrets/client.tsp#L1-L25
+[specs-pkg]: https://github.com/Azure/azure-rest-api-specs/blob/99aa1b09f5ef59e56dedd40d56a1c76c756afcb5/package.json
+[specs-lock]: https://github.com/Azure/azure-rest-api-specs/blob/99aa1b09f5ef59e56dedd40d56a1c76c756afcb5/pnpm-lock.yaml
 [kv-main]: https://github.com/Azure/azure-rest-api-specs/blob/99aa1b09f5ef59e56dedd40d56a1c76c756afcb5/specification/keyvault/data-plane/Secrets/main.tsp#L1-L6
 [tsp-imports]: https://github.com/microsoft/typespec/blob/e06f6b34fdad9d7f49bfc084a598b03c60684e9a/packages/compiler/src/core/source-loader.ts#L196-L236
 [tsp-resolve-lib]: https://github.com/microsoft/typespec/blob/e06f6b34fdad9d7f49bfc084a598b03c60684e9a/packages/compiler/src/core/source-loader.ts#L303-L330

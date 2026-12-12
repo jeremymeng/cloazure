@@ -27,7 +27,7 @@ This is the contract between the TypeScript emitter and the Clojure runtime. Bot
   "provenance": {
     "spec-repo": "Azure/azure-rest-api-specs",
     "spec-commit": "<40-hex sha>",
-    "spec-directory": "specification/keyvault/Security.KeyVault.Secrets",
+    "spec-directory": "specification/keyvault/data-plane/Secrets",
     "typespec-compiler": "0.x.y", "tcgc": "0.x.y", "emitter": "<version or git sha>"
   },
   "service": {

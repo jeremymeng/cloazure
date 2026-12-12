@@ -17,7 +17,7 @@ tsp compile . --emit @cloazure/typespec-emitter \
   --option "@cloazure/typespec-emitter.api-version=7.5" \
   --option "@cloazure/typespec-emitter.spec-repo=Azure/azure-rest-api-specs" \
   --option "@cloazure/typespec-emitter.spec-commit=<40-hex sha>" \
-  --option "@cloazure/typespec-emitter.spec-directory=specification/keyvault/Security.KeyVault.Secrets"
+  --option "@cloazure/typespec-emitter.spec-directory=specification/keyvault/data-plane/Secrets"
 ```
 
 | Option | Required | Meaning |
