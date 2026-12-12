@@ -10,7 +10,8 @@
   Kaocha ignores focus-meta keys that no test carries, which would run every
   test while a tier is still empty. This plugin takes tier keys out of
   kaocha's own filter and applies them itself, so an empty tier runs nothing."
-  (:require [kaocha.plugin :as plugin]))
+  (:require [clojure.java.io :as io]
+            [kaocha.plugin :as plugin]))
 
 (set! *warn-on-reflection* true)
 
@@ -27,14 +28,30 @@
   [m]
   (or (some #(when (get m %) %) (butlast tiers)) :unit))
 
+(defn- add-service-tests [suite]
+  (if-let [root (::service-test-root suite)]
+    (let [services (or (.listFiles (io/file root))
+                       (throw (ex-info "Cannot read the service test root" {:root root})))]
+      (update suite :kaocha/test-paths into
+              (->> services
+                   (map #(io/file % "test"))
+                   (filter #(.isDirectory ^java.io.File %))
+                   (map str)
+                   sort)))
+    suite))
+
 (defn configure
   "Kaocha config hook: moves tier keys out of --focus-meta and the
-  :kaocha.filter/focus-meta config into ::selected."
+  :kaocha.filter/focus-meta config into ::selected and adds opted-in suite
+  paths for service pilots."
   [config]
   (let [cli-focus (get-in config [:kaocha/cli-options :focus-meta])
         focus (concat (:kaocha.filter/focus-meta config) cli-focus)
         chosen (seq (filter tier? focus))]
     (cond-> (assoc config ::selected (set (or chosen (::default config) fallback-tiers)))
+      (:kaocha/tests config)
+      (update :kaocha/tests #(mapv add-service-tests %))
+
       (contains? config :kaocha.filter/focus-meta)
       (update :kaocha.filter/focus-meta #(vec (remove tier? %)))
 

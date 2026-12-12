@@ -51,6 +51,8 @@
                         (let [^HttpExchange exchange exchange
                               body (json/decode (.getRequestBody exchange))
                               response (json/encode {"value" response-secret
+                                                     "id" "https://private-test-vault.vault.azure.net/secrets/pilot-sample"
+                                                     "nested" {"id" "unrelated-sensitive-id"}
                                                      "uri" (str "https://" vault ".vault.azure.net/" subscription)
                                                      "vaultName" "bare-vault-name-private"
                                                      "access_token" "response-token-private"
@@ -72,6 +74,15 @@
          (reset! proxy-process (:process proxy))
          (let [opts {:recording-file "roundtrip.json" :secrets [opaque]}]
            (sut/call-with-recording
+            proxy (assoc opts :mode :record :recording-file "key-vault.json"
+                         :sanitizer-profile :key-vault-secrets)
+            #(send! % request))
+           (let [body (get-in (json/decode (slurp (io/file directory "key-vault.json")))
+                              ["Entries" 0 "ResponseBody"])]
+             (is (= "https://sanitized-vault.vault.azure.net/secrets/pilot-sample" (get body "id")))
+             (is (= "Sanitized" (get-in body ["nested" "id"])))
+             (is (= "Sanitized" (get body "value"))))
+           (sut/call-with-recording
             proxy (assoc opts :mode :record)
             (fn [session]
               (let [response (send! session request)]
@@ -85,6 +96,8 @@
            (.stop server 0)
            (let [recording (slurp (io/file directory "roundtrip.json"))]
              (is (= 1 (count (get (json/decode recording) "Entries"))))
+             (is (= "Sanitized" (get-in (json/decode recording) ["Entries" 0 "ResponseBody" "id"]))
+                 "Ordinary sessions still apply the central ID sanitizer")
              (doseq [sensitive [subscription vault opaque
                                 (URLEncoder/encode opaque "UTF-8")
                                 request-secret response-secret
@@ -112,7 +125,7 @@
                 (is (= (str "https://sanitized-vault.vault.azure.net/"
                             "00000000-0000-0000-0000-000000000000")
                        (get-in response [:body "uri"]))))))
-           (is (= 1 (count @requests)) "Playback must not contact the stopped upstream")
+           (is (= 2 (count @requests)) "Playback must not contact the stopped upstream")
            (let [failed-opts {:mode :record :recording-file "discarded.json"}]
              (is (thrown-with-msg?
                   Exception #"test failure"
