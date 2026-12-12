@@ -3,7 +3,21 @@
 export type JsonValue = string | number | boolean | null | JsonValue[] | { [key: string]: JsonValue };
 
 export type TypeRef =
-  | { kind: "boolean" | "int32" | "int64" | "safeint" | "float32" | "float64" | "decimal" | "date" | "time" | "unknown" }
+  | {
+      kind:
+        | "boolean"
+        | "int32"
+        | "int64"
+        | "uint64"
+        | "integer"
+        | "safeint"
+        | "float32"
+        | "float64"
+        | "decimal"
+        | "date"
+        | "time"
+        | "unknown";
+    }
   | { kind: "string"; format?: "uri" | "uuid" | "url" | "eTag" | "armId" }
   | { kind: "bytes"; encoding: "base64" | "base64url" | "binary" }
   | { kind: "datetime"; encoding: "rfc3339" | "rfc7231" }

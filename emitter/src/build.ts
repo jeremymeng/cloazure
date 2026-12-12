@@ -56,10 +56,10 @@ const SPEC_COMMIT = /^[0-9a-f]{40}$/;
 const AZURE_ERROR_RESPONSE = "Azure.Core.Foundations.ErrorResponse";
 
 const INT32_KINDS = new Set(["int8", "int16", "int32", "uint8", "uint16"]);
-const INT64_KINDS = new Set(["int64", "uint32", "uint64", "integer"]);
+const INT64_KINDS = new Set(["int64", "uint32"]);
 const FLOAT64_KINDS = new Set(["float", "float64", "numeric"]);
 const DECIMAL_KINDS = new Set(["decimal", "decimal128"]);
-const INTEGER_WIRE_KINDS = new Set([...INT32_KINDS, ...INT64_KINDS, "safeint"]);
+const INTEGER_WIRE_KINDS = new Set([...INT32_KINDS, ...INT64_KINDS, "uint64", "integer", "safeint"]);
 const FLOAT_WIRE_KINDS = new Set(["float32", ...FLOAT64_KINDS, ...DECIMAL_KINDS]);
 
 const STRING_FORMATS: Record<string, "uuid" | "eTag" | "armId"> = {
@@ -620,6 +620,8 @@ class Builder {
     switch (kind) {
       case "boolean":
       case "safeint":
+      case "uint64":
+      case "integer":
       case "float32":
       case "unknown":
         return { kind };

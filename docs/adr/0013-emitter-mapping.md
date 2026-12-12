@@ -1,6 +1,6 @@
 # ADR 0013: Emitter mapping of clients, operations, parameters and types
 
-- Status: proposed (awaiting the user's review)
+- Status: accepted
 - Date: 2026-12-11
 - Sources: [W3.1](https://github.com/jeremymeng/cloazure/issues/26),
   [descriptor spec](../descriptor-spec.md) sections 1-5 and 8-9,
@@ -26,8 +26,9 @@ and goldens are W3.2.
 
 ## Decisions
 
-Items marked **(review)** are open for the user's review. Unmarked items
-follow the descriptor spec or an unambiguous majority of the emitters.
+Items marked **(review)** were put to the user for review; see
+[Review outcome](#review-outcome). Unmarked items follow the descriptor spec or
+an unambiguous majority of the emitters.
 
 1. **Operation names (review).** `operations` is a single flat map for the
    whole service, but TCGC nests methods in sub-clients (operation groups). No
@@ -59,18 +60,41 @@ follow the descriptor spec or an unambiguous majority of the emitters.
    value collisions ([Go][go-enum], [Rust][ru-enum]). Java appends counters
    ([Java][java-dedupe]). Silent renaming would change request-map keys, so we
    fail with a message naming both sources and the shared name.
-4. **Numeric kinds (review).** The descriptor has `int32`, `int64`, `safeint`,
-   `float32`, `float64` and `decimal`. We collapse TCGC's kinds the way the
-   .NET generator does ([C# TypeFactory][cs-types]): `int8`, `int16`, `int32`,
-   `uint8` and `uint16` become `int32`. `uint32`, `int64`, `uint64` and
-   `integer` become `int64`; `uint64` values above `Long/MAX_VALUE` overflow.
-   `safeint` stays `safeint`. `float32` stays `float32`. `float`, `float64` and
-   `numeric` become `float64`. `decimal` and `decimal128` become `decimal`.
-   Python collapses further ([Python types][py-types]). Go fails on `integer`
-   and `numeric` ([Go types][go-types]). Java treats `integer` and `uint32` as
-   32-bit ([Java][java-int]). Per ADR 0008, numeric durations take
-   `wire-type: integer` from int\*/uint\*/safeint/integer and `float` from
-   float\*/decimal\*/numeric; unix timestamps are always `integer`.
+4. **Numeric kinds (review; changed in review).** The descriptor has
+   `int32`, `int64`, `uint64`, `integer`, `safeint`, `float32`, `float64` and
+   `decimal`. `int8`, `int16`, `int32`, `uint8` and `uint16` become `int32`.
+   `int64` and `uint32` become `int64`; every `uint32` fits a signed 64-bit
+   value. `uint64` stays `uint64` and the unbounded TypeSpec `integer` stays
+   `integer`. TypeSpec documents `integer` as "commonly represented as
+   `BigInteger`" and `uint64` as 0..18,446,744,073,709,551,615
+   ([intrinsics][tsp-ints]), and TCGC keeps both as distinct kinds
+   ([TCGC kinds][tcgc-int-kinds]). A JVM `long` is signed, so collapsing
+   either one into `int64` would overflow. Instead, the runtime keeps values
+   within `Long` range as Long and uses `clojure.lang.BigInt` beyond it (descriptor
+   spec section 8 states what the codec, W3.4, and malli schemas, W3.7, must
+   do). `safeint` stays `safeint`. `float32` stays `float32`. `float`,
+   `float64` and `numeric` become `float64`. `decimal` and `decimal128` become
+   `decimal`. Per ADR 0008, numeric durations take `wire-type: integer` from
+   int\*/uint\*/safeint/integer and `float` from float\*/decimal\*/numeric;
+   unix timestamps are always `integer`.
+
+   How the other emitters map these kinds:
+
+   | Emitter | `uint64` | `uint32` | `integer` | `int64` |
+   |---|---|---|---|---|
+   | C# ([TypeFactory][cs-ints], [ulong JSON][cs-ulong]) | `ulong` | `uint` | `long` (overflows) | `long` |
+   | Java ([precision][java-int-precision], [PrimitiveMapper][java-prim]) | `long` (overflows above 2^63-1) | `int` (overflows above 2^31-1) | `int` (32-bit) | `long` |
+   | Python ([types][py-int-kinds]) | `int` (arbitrary precision) | `int` | `int` | `int` |
+   | JS/TS ([modular][ts-number], [RLC][ts-rlc-number]) | `number` (loses precision above 2^53) | `number` | `number` | `number` |
+   | Go ([scalars][go-uint64], [unsupported][go-integer]) | `uint64` | `uint32` | emitter error | `int64` |
+   | Rust ([scalars][ru-uint64], [unsupported][ru-integer]) | `u64` | `u32` | emitter error | `i64` |
+
+   Only Python represents both `uint64` and `integer` without loss. C#, Go and
+   Rust have a native unsigned 64-bit type, which the JVM lacks, so cloazure
+   follows Python's approach: Long while values fit and BigInt beyond, which
+   is what Clojure's numeric tower does anyway. None of the emitters found
+   uses BigInteger for `integer`. Go and Rust reject it, but cloazure can
+   represent it exactly, so it does.
 5. **String formats.** TCGC has only the `string` and `url` kinds. Azure
    scalars arrive as `string` with a cross-language id
    ([TCGC interfaces][tcgc-kinds]). The emitter walks the scalar's base chain
@@ -174,6 +198,21 @@ follow the descriptor spec or an unambiguous majority of the emitters.
     `spec/descriptor/v1.schema.json`, plus the reference and uniqueness checks
     the schema cannot express.
 
+## Review outcome
+
+Reviewed by the user on 2026-12-11:
+
+- Accepted as written: operation names (item 1), merged responses (item 10),
+  the `"*"` error type (item 11), failing on unsupported constructs (item 14),
+  `service.api-versions` listing every declared version (item 15), and the
+  required spec source options for provenance (item 15).
+- Changed: numeric kinds (item 4). The proposal collapsed `uint64` and
+  `integer` into `int64`, following C#. The user asked "can we support
+  uint64/Long?", so descriptor v1 gained distinct `uint64` and `integer`
+  kinds. They are Long within range and `clojure.lang.BigInt` beyond it.
+  `uint32` stays `int64`. The schema, descriptor spec and fixtures changed in
+  the same PR, as section 1 of the descriptor spec requires before release.
+
 ## Consequences
 
 The emitter can produce schema-valid descriptors for basic operations from
@@ -197,10 +236,6 @@ That fixture documents shapes, not emitter names.
 [go-enum]: https://github.com/Azure/autorest.go/blob/8a04f7b22e8f1b8d77aa2869c4cebc8b0a453334/packages/typespec-go/src/tcgcadapter/types.ts#L759-L770
 [ru-enum]: https://github.com/Azure/typespec-rust/blob/fdafd98114a2886ac7efe4427c3bdb4cd55b0481/packages/typespec-rust/src/tcgcadapter/adapter.ts#L386-L409
 [java-dedupe]: https://github.com/microsoft/typespec/blob/64ff7c6b9ac1463bbf0e6c1667fa4ae928b206ab/packages/http-client-java/emitter/src/code-model-builder.ts#L711-L728
-[cs-types]: https://github.com/microsoft/typespec/blob/64ff7c6b9ac1463bbf0e6c1667fa4ae928b206ab/packages/http-client-csharp/generator/Microsoft.TypeSpec.Generator/src/TypeFactory.cs#L351-L375
-[py-types]: https://github.com/microsoft/typespec/blob/64ff7c6b9ac1463bbf0e6c1667fa4ae928b206ab/packages/http-client-python/emitter/src/types.ts#L456-L483
-[go-types]: https://github.com/Azure/autorest.go/blob/8a04f7b22e8f1b8d77aa2869c4cebc8b0a453334/packages/typespec-go/src/tcgcadapter/types.ts#L362-L439
-[java-int]: https://github.com/microsoft/typespec/blob/64ff7c6b9ac1463bbf0e6c1667fa4ae928b206ab/packages/http-client-java/emitter/src/code-model-builder.ts#L3162-L3190
 [tcgc-kinds]: https://github.com/Azure/typespec-azure/blob/8f4fc2f3b13f1e534ec76a42011e9f43025ec752/packages/typespec-client-generator-core/src/interfaces.ts#L338-L374
 [go-etag]: https://github.com/Azure/autorest.go/blob/8a04f7b22e8f1b8d77aa2869c4cebc8b0a453334/packages/typespec-go/src/tcgcadapter/types.ts#L421-L427
 [ru-etag]: https://github.com/Azure/typespec-rust/blob/fdafd98114a2886ac7efe4427c3bdb4cd55b0481/packages/typespec-rust/src/tcgcadapter/adapter.ts#L1171-L1179
@@ -232,3 +267,16 @@ That fixture documents shapes, not emitter names.
 [java-diags]: https://github.com/microsoft/typespec/blob/64ff7c6b9ac1463bbf0e6c1667fa4ae928b206ab/packages/http-client-java/emitter/src/lib.ts#L29-L125
 [go-errors]: https://github.com/Azure/autorest.go/blob/8a04f7b22e8f1b8d77aa2869c4cebc8b0a453334/packages/typespec-go/src/emitter.ts#L63-L92
 [ru-unsupported]: https://github.com/Azure/typespec-rust/blob/fdafd98114a2886ac7efe4427c3bdb4cd55b0481/packages/typespec-rust/src/tcgcadapter/adapter.ts#L2034
+[tsp-ints]: https://github.com/microsoft/typespec/blob/64ff7c6b9ac1463bbf0e6c1667fa4ae928b206ab/packages/compiler/lib/intrinsics.tsp#L17-L71
+[tcgc-int-kinds]: https://github.com/Azure/typespec-azure/blob/8f4fc2f3b13f1e534ec76a42011e9f43025ec752/packages/typespec-client-generator-core/src/interfaces.ts#L338-L350
+[cs-ints]: https://github.com/microsoft/typespec/blob/64ff7c6b9ac1463bbf0e6c1667fa4ae928b206ab/packages/http-client-csharp/generator/Microsoft.TypeSpec.Generator/src/TypeFactory.cs#L364-L368
+[cs-ulong]: https://github.com/microsoft/typespec/blob/64ff7c6b9ac1463bbf0e6c1667fa4ae928b206ab/packages/http-client-csharp/generator/Microsoft.TypeSpec.Generator.ClientModel/src/Providers/MrwSerializationTypeDefinition.cs#L1669-L1675
+[java-int-precision]: https://github.com/microsoft/typespec/blob/64ff7c6b9ac1463bbf0e6c1667fa4ae928b206ab/packages/http-client-java/emitter/src/code-model-builder.ts#L3164-L3166
+[java-prim]: https://github.com/microsoft/typespec/blob/64ff7c6b9ac1463bbf0e6c1667fa4ae928b206ab/packages/http-client-java/generator/http-client-generator-core/src/main/java/com/microsoft/typespec/http/client/generator/core/mapper/PrimitiveMapper.java#L95-L103
+[py-int-kinds]: https://github.com/microsoft/typespec/blob/64ff7c6b9ac1463bbf0e6c1667fa4ae928b206ab/packages/http-client-python/emitter/src/types.ts#L456-L467
+[ts-number]: https://github.com/Azure/autorest.typescript/blob/6b62dc060ba7add7e1a780e2d20c387ea7d99db2/packages/typespec-ts/src/modular/type-expressions/get-type-expression.ts#L53-L67
+[ts-rlc-number]: https://github.com/Azure/autorest.typescript/blob/6b62dc060ba7add7e1a780e2d20c387ea7d99db2/packages/typespec-ts/src/utils/modelUtils.ts#L1297-L1349
+[go-uint64]: https://github.com/Azure/autorest.go/blob/8a04f7b22e8f1b8d77aa2869c4cebc8b0a453334/packages/typespec-go/src/tcgcadapter/types.ts#L394-L410
+[go-integer]: https://github.com/Azure/autorest.go/blob/8a04f7b22e8f1b8d77aa2869c4cebc8b0a453334/packages/typespec-go/src/tcgcadapter/types.ts#L438-L439
+[ru-uint64]: https://github.com/Azure/typespec-rust/blob/fdafd98114a2886ac7efe4427c3bdb4cd55b0481/packages/typespec-rust/src/tcgcadapter/adapter.ts#L1315-L1360
+[ru-integer]: https://github.com/Azure/typespec-rust/blob/fdafd98114a2886ac7efe4427c3bdb4cd55b0481/packages/typespec-rust/src/tcgcadapter/adapter.ts#L1227-L1228

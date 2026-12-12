@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { EnumType, ModelType, TypeRef } from "../src/descriptor.js";
+import type { EnumType, ModelType, Param, TypeRef } from "../src/descriptor.js";
 import { emitValid } from "./helpers.js";
 
 const program = `
@@ -53,8 +53,8 @@ describe("types (descriptor spec sections 8 and 9)", () => {
       u16: { kind: "int32" },
       i64: { kind: "int64" },
       u32: { kind: "int64" },
-      u64: { kind: "int64" },
-      itg: { kind: "int64" },
+      u64: { kind: "uint64" },
+      itg: { kind: "integer" },
       si: { kind: "safeint" },
       f: { kind: "float64" },
       f32: { kind: "float32" },
@@ -97,6 +97,30 @@ describe("types (descriptor spec sections 8 and 9)", () => {
     expect(types).toEqual(expected);
     expect(scalars.properties.find((p) => p.wire === "decSecs")?.name).toBe("dec-secs");
     expect(scalars.properties.find((p) => p.wire === "self")?.required).toBe(false);
+  });
+
+  it("keeps uint64 and unbounded integer distinct from int64, including derived scalars and params", async () => {
+    const { descriptor: d } = await emitValid(
+      `
+@service namespace T;
+scalar Count extends uint64;
+scalar BigCount extends integer;
+model Big { c: Count; bc: BigCount; sizes: uint64[]; widths: Record<integer>; u32: uint32; }
+@route("/big/{id}") op big(@path id: uint64, @query limit?: integer): Big;
+`,
+      { "api-version": "1" },
+    );
+    const big = d.types.Big as ModelType;
+    expect(Object.fromEntries(big.properties.map((p) => [p.wire, p.type]))).toEqual({
+      c: { kind: "uint64" },
+      bc: { kind: "integer" },
+      sizes: { kind: "array", items: { kind: "uint64" } },
+      widths: { kind: "dict", values: { kind: "integer" } },
+      u32: { kind: "int64" },
+    });
+    const params = d.operations.big.params as Param[];
+    expect(params.find((p) => p.wire === "id")?.type).toEqual({ kind: "uint64" });
+    expect(params.find((p) => p.wire === "limit")?.type).toEqual({ kind: "integer" });
   });
 
   it("emits fixed, extensible and numeric enums", async () => {
