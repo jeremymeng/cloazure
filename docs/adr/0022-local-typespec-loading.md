@@ -50,7 +50,7 @@ The links below are pinned snapshots.
 ### 1. Ref resolution: tags and branches resolve to a commit
 
 - `:ref` selects the cloazure-descriptors tag, branch or commit whose toolchain
-  is used. It defaults to `default-ref`, currently `"2026.12.1"`.
+  is used. It defaults to `default-ref`, currently `"2026.12.2"`.
 - `:ref` must match `[A-Za-z0-9][A-Za-z0-9._/-]*` with no `.` or `..`
   segments. `sha?` accepts lower-case SHAs of exactly 40 or 64 hex digits.
 - A full SHA is used as is. Any other ref is resolved on every `load` with
@@ -184,7 +184,7 @@ Before any network or disk work, `compile-file` runs `node --version` and
   `:node-missing`, `:npm-missing` or `:git-missing`. The message names the tool
   and the required version.
 - Node older than 22 gives `:node-version`. 22 is the `engines.node` minimum
-  (`>=22.0.0`) of `@typespec/compiler` 1.18.0, which `2026.12.1` pins.
+  (`>=22.0.0`) of `@typespec/compiler` 1.18.0, which `2026.12.2` pins.
 - `tsp compile` errors give `incorrect` with `:compile-failed` and the
   compiler output.
 
@@ -211,17 +211,17 @@ Before any network or disk work, `compile-file` runs `node --version` and
 
 - Compiles are reproducible for a given resolved commit.
   - The `^:integration` test compiles the KV Secrets 7.5 descriptor from
-    `:spec` at Azure/azure-rest-api-specs `99aa1b09…`, with the `2026.12.1`
+    `:spec` at Azure/azure-rest-api-specs `99aa1b09…`, with the `2026.12.2`
     toolchain and the release's emitter tarball, verified against the
     `emitter.edn` pin (`:verified-against :emitter-edn`) with no release-notes
-    fallback. The result equals the descriptor published at `2026.12.1` apart
+    fallback. The result equals the descriptor published at `2026.12.2` apart
     from overlay provenance.
 - Installs are only `npm ci` plus a verified download.
 - The first `load` needs network access to GitHub and the npm registry. After
   that, a warm cache serves it offline.
 - Each `load` with a tag or branch ref runs one `git ls-remote`.
 - Unauthenticated GitHub REST API calls are limited to 60 an hour per IP. Tag
-  refs, including `2026.12.1`, make no REST API calls; only SHA and branch refs
+  refs, including `2026.12.2`, make no REST API calls; only SHA and branch refs
   do. Setting `GITHUB_TOKEN` lifts the limit.
 
 ## Review outcome (2026-12-12)
@@ -237,7 +237,7 @@ The user accepted the coordinator's recommendation on each review item.
    tarball's `:sha256`, and packing is reproducible
    (jeremymeng/cloazure-descriptors#2). The release-notes hash remains a
    fallback, with a warning, for releases without the pin; `2026.12.1` is
-   the first release with it and is the default. Option (c),
+   the first release with it and was the initial default. Option (c),
    publishing the emitter to npm, is deferred to H4 (decision 3).
 4. **GitHub API dependency:** tag refs download directly from
    `releases/download/<tag>/<asset>` and read any release-notes fallback from
@@ -256,3 +256,31 @@ The user accepted the coordinator's recommendation on each review item.
 9. **Build fallback:** opt-in with `:build-emitter? true`. By default, a
    missing release fails with "No release of <repo> attaches the emitter for
    commit X" (decision 3).
+
+## Amendment: default toolchain drift (2026-12-12)
+
+The default is now
+[`2026.12.2`](https://github.com/jeremymeng/cloazure-descriptors/releases/tag/2026.12.2),
+whose emitter pin is `4dc86919ad1c19d3de864b6afa452664ae2cd112`. This brings
+local compilation the `service.resource-provider-namespace` field from
+[ADR 0028](0028-descriptor-resource-provider-namespace.md). The default ref
+selects a toolchain, not which local spec to load; it needs updating when
+emitter changes should reach local-loading users.
+
+`.github/workflows/emitter-drift.yml` runs `clojure -M:emitter-drift`. It reads
+`toolchain/emitter.edn` at the default ref using authenticated `gh`, then compares
+the checked-out commit's `emitter/` git tree SHA with the tree at the pinned
+emitter commit. Different commits with identical trees pass. No timestamps or
+release ordering are involved.
+
+Drift emits a non-blocking warning on PRs, including PRs that change `emitter/`.
+It fails on pushes to `main`, daily scheduled runs, and manual dispatches.
+API/command errors are explicit failures (non-blocking on PRs), not matches.
+This avoids a release cycle deadlock: an emitter change must merge before a
+descriptors release can pin it. A red main run during that interval is expected.
+
+To resolve drift, release cloazure-descriptors with the new emitter commit and
+its verified tarball, then bump `default-ref` in
+`modules/descriptor/src/cloazure/descriptor/typespec.clj` to that release.
+Update current-default tests/docs and run the local-loading integration tests
+against the release. The check becomes green when the trees match again.

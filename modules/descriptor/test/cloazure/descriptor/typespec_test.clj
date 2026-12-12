@@ -32,8 +32,8 @@
 (def ^:private sha1 "99aa1b09f5ef59e56dedd40d56a1c76c756afcb5")
 ;; cloazure-descriptors' 2026.12.0 commit; that repo uses SHA-256 object ids.
 (def ^:private sha256 "553f205dd9325faf68dfc48bbbb308412517c2380942f5d87b1e713ccb155cd3")
-;; cloazure-descriptors' 2026.12.1 commit, which default-ref resolves to.
-(def ^:private released-commit "9ce1a1806c31c72a1300727cbf14f38009e3fa681281611beb4e13794089545b")
+;; cloazure-descriptors' 2026.12.2 commit, which default-ref resolves to.
+(def ^:private released-commit "0cd0fad2b16e46df628aaa8b62ef4882d7dab33e9ef5a337144ae7e55d205019")
 
 (deftest validates-options
   (let [spec {:commit sha1 :directory "specification/keyvault/data-plane/Secrets"}]
@@ -377,6 +377,7 @@
                      :commit sha1
                      :directory "specification/keyvault/data-plane/Secrets"}
               :service-id "keyvault.secrets"
+              :resource-provider-namespace "Microsoft.KeyVault"
               :api-version "7.5"}
         file (typespec/compile-file opts)
         descriptor (typespec/load opts)
@@ -388,12 +389,12 @@
     (is (= sha1 (get-in descriptor [:provenance :spec-commit])))
     (is (contains? (:operations descriptor) :get-secret))
     (testing "reports the toolchain the ref resolved to"
-      (is (= {:descriptors-repo "jeremymeng/cloazure-descriptors" :ref "2026.12.1" :descriptors-commit released-commit}
+      (is (= {:descriptors-repo "jeremymeng/cloazure-descriptors" :ref "2026.12.2" :descriptors-commit released-commit}
              (select-keys (:cloazure.descriptor/typespec descriptor) [:descriptors-repo :ref :descriptors-commit])))
       (is (= {:source :release
-              :tag "2026.12.1"
+              :tag "2026.12.2"
               :verified-against :emitter-edn
-              :sha256 "c8be86c52c7523f2e3c2552556c0d18d86c16cd8aca1209c07e086c9f313ce19"}
+              :sha256 "e689fb127559c2858f83582123e06ce6f950a763d4616a40ec7ef10b0e5af920"}
              (-> (io/file (System/getProperty "user.home") ".cloazure" "cache" "toolchain" "emitters"
                           (str "cloazure-typespec-emitter-"
                                (get-in descriptor [:cloazure.descriptor/typespec :emitter :commit]) ".edn"))
@@ -417,7 +418,8 @@
                  "@route(\"/widgets/{name}\") op getWidget(@path name: string): Widget;\n"))
     ;; A node_modules in the user's directory must not be used.
     (write! dir "node_modules/@typespec/compiler/package.json" "{\"name\":\"broken\"}")
-    (let [descriptor (typespec/load {:source :typespec :path (str dir) :service-id "demo" :api-version "2026-01-01"})]
+    (let [descriptor (typespec/load {:source :typespec :path (str dir) :service-id "demo"
+                                     :resource-provider-namespace "Microsoft.Demo" :api-version "2026-01-01"})]
       (is (= "demo" (get-in descriptor [:service :id])))
       (is (= "local" (get-in descriptor [:provenance :spec-repo])))
       (is (= (apply str (repeat 40 "0")) (get-in descriptor [:provenance :spec-commit])))
