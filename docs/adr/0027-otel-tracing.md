@@ -145,9 +145,9 @@ unchanged.
   current major version ([guide-major]). That rule protects existing users,
   so it doesn't apply to a new library.
 - The guide also says libraries SHOULD NOT use the `azure.*` names before
-  they are stable ([guide-note]). cloazure knowingly departs from that
-  SHOULD, so the names may still change in OpenTelemetry before they are
-  stable.
+  they are stable ([guide-note]). This is a deliberate deviation: the user
+  was shown this caveat and reaffirmed emitting only the new names. The
+  names may still change in OpenTelemetry before they are stable.
 - JS has open PRs that emit the new names alongside the old ones:
   `azure.resource_provider.namespace` in
   [Azure/azure-sdk-for-js#41105][js-41105] and current HTTP attributes in
