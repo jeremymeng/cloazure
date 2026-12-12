@@ -1,0 +1,4446 @@
+{
+  "auth": [
+    {
+      "in": "header",
+      "name": "Connection String",
+      "type": "api-key"
+    },
+    {
+      "scopes": [
+        "https://azconfig.io/.default"
+      ],
+      "type": "oauth2"
+    }
+  ],
+  "clients": {
+    "azure-app-configuration-client": {
+      "docs": "Azure App Configuration REST API",
+      "endpoint": {
+        "params": [
+          {
+            "client-param": true,
+            "in": "endpoint",
+            "name": "endpoint",
+            "required": true,
+            "style": null,
+            "type": {
+              "format": "url",
+              "kind": "string"
+            },
+            "wire": "endpoint"
+          }
+        ],
+        "template": "{endpoint}"
+      },
+      "name": "azure-app-configuration-client",
+      "operations": [
+        "get-keys",
+        "check-keys",
+        "get-key-values",
+        "check-key-values",
+        "get-key-value",
+        "put-key-value",
+        "delete-key-value",
+        "check-key-value",
+        "get-snapshots",
+        "check-snapshots",
+        "get-snapshot",
+        "get-operation-details",
+        "create-snapshot",
+        "update-snapshot",
+        "check-snapshot",
+        "get-labels",
+        "check-labels",
+        "put-lock",
+        "delete-lock",
+        "get-revisions",
+        "check-revisions"
+      ],
+      "params": [
+        {
+          "client-param": true,
+          "default": "2026-04-01",
+          "docs": "The API version to use for this operation.",
+          "in": "query",
+          "name": "api-version",
+          "required": true,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "api-version"
+        }
+      ],
+      "parent": null
+    }
+  },
+  "descriptor-version": 1,
+  "operations": {
+    "check-key-value": {
+      "body": null,
+      "client": "azure-app-configuration-client",
+      "deprecated": false,
+      "docs": "Requests the headers and status of the given resource.",
+      "error": {
+        "type": {
+          "kind": "ref",
+          "name": "Error"
+        }
+      },
+      "http": {
+        "method": "head",
+        "path": "/kv/{key}"
+      },
+      "kind": "basic",
+      "lro": null,
+      "name": "check-key-value",
+      "paging": null,
+      "params": [
+        {
+          "client-param": true,
+          "name": "api-version"
+        },
+        {
+          "client-param": false,
+          "docs": "The key of the key-value to retrieve.",
+          "in": "path",
+          "name": "key",
+          "required": true,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "key"
+        },
+        {
+          "client-param": false,
+          "docs": "The label of the key-value to retrieve.",
+          "in": "query",
+          "name": "label",
+          "required": false,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "label"
+        },
+        {
+          "client-param": false,
+          "docs": "Used to guarantee real-time consistency between requests.",
+          "in": "header",
+          "name": "sync-token",
+          "required": false,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "Sync-Token"
+        },
+        {
+          "client-param": false,
+          "docs": "Requests the server to respond with the state of the resource at the specified\ntime.",
+          "in": "header",
+          "name": "accept-datetime",
+          "required": false,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "Accept-Datetime"
+        },
+        {
+          "client-param": false,
+          "docs": "Used to perform an operation only if the targeted resource's etag matches the\nvalue provided.",
+          "in": "header",
+          "name": "if-match",
+          "required": false,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "If-Match"
+        },
+        {
+          "client-param": false,
+          "docs": "Used to perform an operation only if the targeted resource's etag does not\nmatch the value provided.",
+          "in": "header",
+          "name": "if-none-match",
+          "required": false,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "If-None-Match"
+        },
+        {
+          "client-param": false,
+          "docs": "Used to select what fields are present in the returned resource(s).",
+          "in": "query",
+          "name": "select",
+          "required": false,
+          "style": {
+            "collection": "csv"
+          },
+          "type": {
+            "items": {
+              "kind": "ref",
+              "name": "KeyValueFields"
+            },
+            "kind": "array"
+          },
+          "wire": "$Select"
+        },
+        {
+          "client-param": false,
+          "docs": "A filter used to query by tags. Syntax reference:\nhttps://aka.ms/azconfig/docs/keyvaluefiltering",
+          "in": "query",
+          "name": "tags",
+          "required": false,
+          "style": {
+            "collection": "multi"
+          },
+          "type": {
+            "items": {
+              "kind": "string"
+            },
+            "kind": "array"
+          },
+          "wire": "tags"
+        },
+        {
+          "client-param": false,
+          "docs": "An opaque, globally-unique, client-generated string identifier for the request.",
+          "in": "header",
+          "name": "client-request-id",
+          "required": false,
+          "style": null,
+          "type": {
+            "format": "uuid",
+            "kind": "string"
+          },
+          "wire": "x-ms-client-request-id"
+        }
+      ],
+      "responses": [
+        {
+          "content-types": [],
+          "headers": [
+            {
+              "name": "sync-token",
+              "type": {
+                "kind": "string"
+              },
+              "wire": "Sync-Token"
+            },
+            {
+              "name": "etag-header",
+              "type": {
+                "kind": "string"
+              },
+              "wire": "ETag"
+            }
+          ],
+          "status": [
+            200
+          ],
+          "type": null
+        }
+      ],
+      "wire": "checkKeyValue"
+    },
+    "check-key-values": {
+      "body": null,
+      "client": "azure-app-configuration-client",
+      "deprecated": false,
+      "docs": "Requests the headers and status of the given resource.",
+      "error": {
+        "type": {
+          "kind": "ref",
+          "name": "Error"
+        }
+      },
+      "http": {
+        "method": "head",
+        "path": "/kv"
+      },
+      "kind": "basic",
+      "lro": null,
+      "name": "check-key-values",
+      "paging": null,
+      "params": [
+        {
+          "client-param": true,
+          "name": "api-version"
+        },
+        {
+          "client-param": false,
+          "docs": "A filter used to match keys. Syntax reference:\nhttps://aka.ms/azconfig/docs/keyvaluefiltering",
+          "in": "query",
+          "name": "key",
+          "required": false,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "key"
+        },
+        {
+          "client-param": false,
+          "docs": "A filter used to match labels. Syntax reference:\nhttps://aka.ms/azconfig/docs/keyvaluefiltering",
+          "in": "query",
+          "name": "label",
+          "required": false,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "label"
+        },
+        {
+          "client-param": false,
+          "docs": "Used to guarantee real-time consistency between requests.",
+          "in": "header",
+          "name": "sync-token",
+          "required": false,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "Sync-Token"
+        },
+        {
+          "client-param": false,
+          "docs": "Instructs the server to return elements that appear after the element referred\nto by the specified token.",
+          "in": "query",
+          "name": "after",
+          "required": false,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "After"
+        },
+        {
+          "client-param": false,
+          "docs": "Requests the server to respond with the state of the resource at the specified\ntime.",
+          "in": "header",
+          "name": "accept-datetime",
+          "required": false,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "Accept-Datetime"
+        },
+        {
+          "client-param": false,
+          "docs": "Used to select what fields are present in the returned resource(s).",
+          "in": "query",
+          "name": "select",
+          "required": false,
+          "style": {
+            "collection": "csv"
+          },
+          "type": {
+            "items": {
+              "kind": "ref",
+              "name": "KeyValueFields"
+            },
+            "kind": "array"
+          },
+          "wire": "$Select"
+        },
+        {
+          "client-param": false,
+          "docs": "A filter used get key-values for a snapshot. The value should be the name of\nthe snapshot. Not valid when used with 'key' and 'label' filters.",
+          "in": "query",
+          "name": "snapshot",
+          "required": false,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "snapshot"
+        },
+        {
+          "client-param": false,
+          "docs": "Used to perform an operation only if the targeted resource's etag matches the\nvalue provided.",
+          "in": "header",
+          "name": "if-match",
+          "required": false,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "If-Match"
+        },
+        {
+          "client-param": false,
+          "docs": "Used to perform an operation only if the targeted resource's etag does not\nmatch the value provided.",
+          "in": "header",
+          "name": "if-none-match",
+          "required": false,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "If-None-Match"
+        },
+        {
+          "client-param": false,
+          "docs": "A filter used to query by tags. Syntax reference:\nhttps://aka.ms/azconfig/docs/keyvaluefiltering",
+          "in": "query",
+          "name": "tags",
+          "required": false,
+          "style": {
+            "collection": "multi"
+          },
+          "type": {
+            "items": {
+              "kind": "string"
+            },
+            "kind": "array"
+          },
+          "wire": "tags"
+        },
+        {
+          "client-param": false,
+          "docs": "An opaque, globally-unique, client-generated string identifier for the request.",
+          "in": "header",
+          "name": "client-request-id",
+          "required": false,
+          "style": null,
+          "type": {
+            "format": "uuid",
+            "kind": "string"
+          },
+          "wire": "x-ms-client-request-id"
+        }
+      ],
+      "responses": [
+        {
+          "content-types": [],
+          "headers": [
+            {
+              "name": "sync-token",
+              "type": {
+                "kind": "string"
+              },
+              "wire": "Sync-Token"
+            },
+            {
+              "name": "etag-header",
+              "type": {
+                "kind": "string"
+              },
+              "wire": "ETag"
+            }
+          ],
+          "status": [
+            200
+          ],
+          "type": null
+        }
+      ],
+      "wire": "checkKeyValues"
+    },
+    "check-keys": {
+      "body": null,
+      "client": "azure-app-configuration-client",
+      "deprecated": false,
+      "docs": "Requests the headers and status of the given resource.",
+      "error": {
+        "type": {
+          "kind": "ref",
+          "name": "Error"
+        }
+      },
+      "http": {
+        "method": "head",
+        "path": "/keys"
+      },
+      "kind": "basic",
+      "lro": null,
+      "name": "check-keys",
+      "paging": null,
+      "params": [
+        {
+          "client-param": true,
+          "name": "api-version"
+        },
+        {
+          "client-param": false,
+          "docs": "A filter for the name of the returned keys.",
+          "in": "query",
+          "name": "name",
+          "required": false,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "name"
+        },
+        {
+          "client-param": false,
+          "docs": "Instructs the server to return elements that appear after the element referred\nto by the specified token.",
+          "in": "query",
+          "name": "after",
+          "required": false,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "After"
+        },
+        {
+          "client-param": false,
+          "docs": "Used to guarantee real-time consistency between requests.",
+          "in": "header",
+          "name": "sync-token",
+          "required": false,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "Sync-Token"
+        },
+        {
+          "client-param": false,
+          "docs": "Requests the server to respond with the state of the resource at the specified\ntime.",
+          "in": "header",
+          "name": "accept-datetime",
+          "required": false,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "Accept-Datetime"
+        },
+        {
+          "client-param": false,
+          "docs": "An opaque, globally-unique, client-generated string identifier for the request.",
+          "in": "header",
+          "name": "client-request-id",
+          "required": false,
+          "style": null,
+          "type": {
+            "format": "uuid",
+            "kind": "string"
+          },
+          "wire": "x-ms-client-request-id"
+        }
+      ],
+      "responses": [
+        {
+          "content-types": [],
+          "headers": [
+            {
+              "name": "sync-token",
+              "type": {
+                "kind": "string"
+              },
+              "wire": "Sync-Token"
+            }
+          ],
+          "status": [
+            200
+          ],
+          "type": null
+        }
+      ],
+      "wire": "checkKeys"
+    },
+    "check-labels": {
+      "body": null,
+      "client": "azure-app-configuration-client",
+      "deprecated": false,
+      "docs": "Requests the headers and status of the given resource.",
+      "error": {
+        "type": {
+          "kind": "ref",
+          "name": "Error"
+        }
+      },
+      "http": {
+        "method": "head",
+        "path": "/labels"
+      },
+      "kind": "basic",
+      "lro": null,
+      "name": "check-labels",
+      "paging": null,
+      "params": [
+        {
+          "client-param": true,
+          "name": "api-version"
+        },
+        {
+          "client-param": false,
+          "docs": "A filter for the name of the returned labels.",
+          "in": "query",
+          "name": "name",
+          "required": false,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "name"
+        },
+        {
+          "client-param": false,
+          "docs": "Used to guarantee real-time consistency between requests.",
+          "in": "header",
+          "name": "sync-token",
+          "required": false,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "Sync-Token"
+        },
+        {
+          "client-param": false,
+          "docs": "Instructs the server to return elements that appear after the element referred\nto by the specified token.",
+          "in": "query",
+          "name": "after",
+          "required": false,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "After"
+        },
+        {
+          "client-param": false,
+          "docs": "Requests the server to respond with the state of the resource at the specified\ntime.",
+          "in": "header",
+          "name": "accept-datetime",
+          "required": false,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "Accept-Datetime"
+        },
+        {
+          "client-param": false,
+          "docs": "Used to select what fields are present in the returned resource(s).",
+          "in": "query",
+          "name": "select",
+          "required": false,
+          "style": {
+            "collection": "csv"
+          },
+          "type": {
+            "items": {
+              "kind": "ref",
+              "name": "LabelFields"
+            },
+            "kind": "array"
+          },
+          "wire": "$Select"
+        },
+        {
+          "client-param": false,
+          "docs": "An opaque, globally-unique, client-generated string identifier for the request.",
+          "in": "header",
+          "name": "client-request-id",
+          "required": false,
+          "style": null,
+          "type": {
+            "format": "uuid",
+            "kind": "string"
+          },
+          "wire": "x-ms-client-request-id"
+        }
+      ],
+      "responses": [
+        {
+          "content-types": [],
+          "headers": [
+            {
+              "name": "sync-token",
+              "type": {
+                "kind": "string"
+              },
+              "wire": "Sync-Token"
+            }
+          ],
+          "status": [
+            200
+          ],
+          "type": null
+        }
+      ],
+      "wire": "checkLabels"
+    },
+    "check-revisions": {
+      "body": null,
+      "client": "azure-app-configuration-client",
+      "deprecated": false,
+      "docs": "Requests the headers and status of the given resource.",
+      "error": {
+        "type": {
+          "kind": "ref",
+          "name": "Error"
+        }
+      },
+      "http": {
+        "method": "head",
+        "path": "/revisions"
+      },
+      "kind": "basic",
+      "lro": null,
+      "name": "check-revisions",
+      "paging": null,
+      "params": [
+        {
+          "client-param": true,
+          "name": "api-version"
+        },
+        {
+          "client-param": false,
+          "docs": "A filter used to match keys. Syntax reference:\nhttps://aka.ms/azconfig/docs/restapirevisions",
+          "in": "query",
+          "name": "key",
+          "required": false,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "key"
+        },
+        {
+          "client-param": false,
+          "docs": "A filter used to match labels. Syntax reference:\nhttps://aka.ms/azconfig/docs/restapirevisions",
+          "in": "query",
+          "name": "label",
+          "required": false,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "label"
+        },
+        {
+          "client-param": false,
+          "docs": "Used to guarantee real-time consistency between requests.",
+          "in": "header",
+          "name": "sync-token",
+          "required": false,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "Sync-Token"
+        },
+        {
+          "client-param": false,
+          "docs": "Instructs the server to return elements that appear after the element referred\nto by the specified token.",
+          "in": "query",
+          "name": "after",
+          "required": false,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "After"
+        },
+        {
+          "client-param": false,
+          "docs": "Requests the server to respond with the state of the resource at the specified\ntime.",
+          "in": "header",
+          "name": "accept-datetime",
+          "required": false,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "Accept-Datetime"
+        },
+        {
+          "client-param": false,
+          "docs": "Used to select what fields are present in the returned resource(s).",
+          "in": "query",
+          "name": "select",
+          "required": false,
+          "style": {
+            "collection": "csv"
+          },
+          "type": {
+            "items": {
+              "kind": "ref",
+              "name": "KeyValueFields"
+            },
+            "kind": "array"
+          },
+          "wire": "$Select"
+        },
+        {
+          "client-param": false,
+          "docs": "A filter used to query by tags. Syntax reference:\nhttps://aka.ms/azconfig/docs/restapirevisions",
+          "in": "query",
+          "name": "tags",
+          "required": false,
+          "style": {
+            "collection": "multi"
+          },
+          "type": {
+            "items": {
+              "kind": "string"
+            },
+            "kind": "array"
+          },
+          "wire": "tags"
+        },
+        {
+          "client-param": false,
+          "docs": "An opaque, globally-unique, client-generated string identifier for the request.",
+          "in": "header",
+          "name": "client-request-id",
+          "required": false,
+          "style": null,
+          "type": {
+            "format": "uuid",
+            "kind": "string"
+          },
+          "wire": "x-ms-client-request-id"
+        }
+      ],
+      "responses": [
+        {
+          "content-types": [],
+          "headers": [
+            {
+              "name": "sync-token",
+              "type": {
+                "kind": "string"
+              },
+              "wire": "Sync-Token"
+            },
+            {
+              "name": "etag-header",
+              "type": {
+                "kind": "string"
+              },
+              "wire": "ETag"
+            }
+          ],
+          "status": [
+            200
+          ],
+          "type": null
+        }
+      ],
+      "wire": "checkRevisions"
+    },
+    "check-snapshot": {
+      "body": null,
+      "client": "azure-app-configuration-client",
+      "deprecated": false,
+      "docs": "Requests the headers and status of the given resource.",
+      "error": {
+        "type": {
+          "kind": "ref",
+          "name": "Error"
+        }
+      },
+      "http": {
+        "method": "head",
+        "path": "/snapshots/{name}"
+      },
+      "kind": "basic",
+      "lro": null,
+      "name": "check-snapshot",
+      "paging": null,
+      "params": [
+        {
+          "client-param": true,
+          "name": "api-version"
+        },
+        {
+          "client-param": false,
+          "docs": "The name of the key-value snapshot to check.",
+          "in": "path",
+          "name": "name",
+          "required": true,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "name"
+        },
+        {
+          "client-param": false,
+          "docs": "Used to guarantee real-time consistency between requests.",
+          "in": "header",
+          "name": "sync-token",
+          "required": false,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "Sync-Token"
+        },
+        {
+          "client-param": false,
+          "docs": "Used to perform an operation only if the targeted resource's etag matches the\nvalue provided.",
+          "in": "header",
+          "name": "if-match",
+          "required": false,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "If-Match"
+        },
+        {
+          "client-param": false,
+          "docs": "Used to perform an operation only if the targeted resource's etag does not\nmatch the value provided.",
+          "in": "header",
+          "name": "if-none-match",
+          "required": false,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "If-None-Match"
+        },
+        {
+          "client-param": false,
+          "docs": "An opaque, globally-unique, client-generated string identifier for the request.",
+          "in": "header",
+          "name": "client-request-id",
+          "required": false,
+          "style": null,
+          "type": {
+            "format": "uuid",
+            "kind": "string"
+          },
+          "wire": "x-ms-client-request-id"
+        }
+      ],
+      "responses": [
+        {
+          "content-types": [],
+          "headers": [
+            {
+              "name": "sync-token",
+              "type": {
+                "kind": "string"
+              },
+              "wire": "Sync-Token"
+            },
+            {
+              "name": "etag-header",
+              "type": {
+                "kind": "string"
+              },
+              "wire": "ETag"
+            },
+            {
+              "name": "link",
+              "type": {
+                "kind": "string"
+              },
+              "wire": "Link"
+            }
+          ],
+          "status": [
+            200
+          ],
+          "type": null
+        }
+      ],
+      "wire": "checkSnapshot"
+    },
+    "check-snapshots": {
+      "body": null,
+      "client": "azure-app-configuration-client",
+      "deprecated": false,
+      "docs": "Requests the headers and status of the given resource.",
+      "error": {
+        "type": {
+          "kind": "ref",
+          "name": "Error"
+        }
+      },
+      "http": {
+        "method": "head",
+        "path": "/snapshots"
+      },
+      "kind": "basic",
+      "lro": null,
+      "name": "check-snapshots",
+      "paging": null,
+      "params": [
+        {
+          "client-param": true,
+          "name": "api-version"
+        },
+        {
+          "client-param": false,
+          "docs": "Used to guarantee real-time consistency between requests.",
+          "in": "header",
+          "name": "sync-token",
+          "required": false,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "Sync-Token"
+        },
+        {
+          "client-param": false,
+          "docs": "Instructs the server to return elements that appear after the element referred\nto by the specified token.",
+          "in": "query",
+          "name": "after",
+          "required": false,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "After"
+        },
+        {
+          "client-param": false,
+          "docs": "An opaque, globally-unique, client-generated string identifier for the request.",
+          "in": "header",
+          "name": "client-request-id",
+          "required": false,
+          "style": null,
+          "type": {
+            "format": "uuid",
+            "kind": "string"
+          },
+          "wire": "x-ms-client-request-id"
+        }
+      ],
+      "responses": [
+        {
+          "content-types": [],
+          "headers": [
+            {
+              "name": "sync-token",
+              "type": {
+                "kind": "string"
+              },
+              "wire": "Sync-Token"
+            }
+          ],
+          "status": [
+            200
+          ],
+          "type": null
+        }
+      ],
+      "wire": "checkSnapshots"
+    },
+    "create-snapshot": {
+      "body": {
+        "content-types": [
+          "application/vnd.microsoft.appconfig.snapshot+json",
+          "application/json"
+        ],
+        "mode": "param",
+        "param": {
+          "name": "entity",
+          "required": true,
+          "type": {
+            "kind": "ref",
+            "name": "Snapshot"
+          }
+        }
+      },
+      "client": "azure-app-configuration-client",
+      "deprecated": false,
+      "docs": "Creates a key-value snapshot.",
+      "error": {
+        "type": {
+          "kind": "ref",
+          "name": "Error"
+        }
+      },
+      "http": {
+        "method": "put",
+        "path": "/snapshots/{name}"
+      },
+      "kind": "lro",
+      "lro": {
+        "final-state-via": "original-uri",
+        "final-type": {
+          "kind": "ref",
+          "name": "Snapshot"
+        },
+        "polling": {
+          "default-interval-ms": 1000
+        },
+        "result-path": null
+      },
+      "name": "create-snapshot",
+      "paging": null,
+      "params": [
+        {
+          "client-param": true,
+          "name": "api-version"
+        },
+        {
+          "client-param": false,
+          "docs": "Content-Type header",
+          "in": "header",
+          "name": "content-type",
+          "required": true,
+          "style": null,
+          "type": {
+            "kind": "ref",
+            "name": "CreateSnapshotRequestContentType"
+          },
+          "wire": "Content-Type"
+        },
+        {
+          "client-param": false,
+          "docs": "The name of the key-value snapshot to create.",
+          "in": "path",
+          "name": "name",
+          "required": true,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "name"
+        },
+        {
+          "client-param": false,
+          "docs": "Used to guarantee real-time consistency between requests.",
+          "in": "header",
+          "name": "sync-token",
+          "required": false,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "Sync-Token"
+        },
+        {
+          "client-param": false,
+          "constant": "application/vnd.microsoft.appconfig.snapshot+json, application/problem+json",
+          "in": "header",
+          "name": "accept",
+          "required": true,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "Accept"
+        }
+      ],
+      "responses": [
+        {
+          "content-types": [
+            "application/vnd.microsoft.appconfig.snapshot+json",
+            "application/problem+json"
+          ],
+          "headers": [
+            {
+              "name": "sync-token",
+              "type": {
+                "kind": "string"
+              },
+              "wire": "Sync-Token"
+            },
+            {
+              "name": "etag-header",
+              "type": {
+                "kind": "string"
+              },
+              "wire": "ETag"
+            },
+            {
+              "name": "link",
+              "type": {
+                "kind": "string"
+              },
+              "wire": "Link"
+            },
+            {
+              "name": "operation-location",
+              "type": {
+                "format": "url",
+                "kind": "string"
+              },
+              "wire": "Operation-Location"
+            },
+            {
+              "name": "content-type",
+              "type": {
+                "kind": "ref",
+                "name": "GetSnapshotResponseContentType"
+              },
+              "wire": "Content-Type"
+            }
+          ],
+          "status": [
+            201
+          ],
+          "type": {
+            "kind": "ref",
+            "name": "Snapshot"
+          }
+        }
+      ],
+      "wire": "createSnapshot"
+    },
+    "delete-key-value": {
+      "body": null,
+      "client": "azure-app-configuration-client",
+      "deprecated": false,
+      "docs": "Deletes a key-value.",
+      "error": {
+        "type": {
+          "kind": "ref",
+          "name": "Error"
+        }
+      },
+      "http": {
+        "method": "delete",
+        "path": "/kv/{key}"
+      },
+      "kind": "basic",
+      "lro": null,
+      "name": "delete-key-value",
+      "paging": null,
+      "params": [
+        {
+          "client-param": true,
+          "name": "api-version"
+        },
+        {
+          "client-param": false,
+          "docs": "The key of the key-value to delete.",
+          "in": "path",
+          "name": "key",
+          "required": true,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "key"
+        },
+        {
+          "client-param": false,
+          "docs": "The label of the key-value to delete.",
+          "in": "query",
+          "name": "label",
+          "required": false,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "label"
+        },
+        {
+          "client-param": false,
+          "docs": "Used to guarantee real-time consistency between requests.",
+          "in": "header",
+          "name": "sync-token",
+          "required": false,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "Sync-Token"
+        },
+        {
+          "client-param": false,
+          "docs": "Used to perform an operation only if the targeted resource's etag matches the\nvalue provided.",
+          "in": "header",
+          "name": "if-match",
+          "required": false,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "If-Match"
+        },
+        {
+          "client-param": false,
+          "docs": "An opaque, globally-unique, client-generated string identifier for the request.",
+          "in": "header",
+          "name": "client-request-id",
+          "required": false,
+          "style": null,
+          "type": {
+            "format": "uuid",
+            "kind": "string"
+          },
+          "wire": "x-ms-client-request-id"
+        },
+        {
+          "client-param": false,
+          "constant": "application/vnd.microsoft.appconfig.kv+json, application/problem+json",
+          "in": "header",
+          "name": "accept",
+          "required": true,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "Accept"
+        }
+      ],
+      "responses": [
+        {
+          "content-types": [
+            "application/vnd.microsoft.appconfig.kv+json",
+            "application/problem+json"
+          ],
+          "headers": [
+            {
+              "name": "sync-token",
+              "type": {
+                "kind": "string"
+              },
+              "wire": "Sync-Token"
+            },
+            {
+              "name": "etag-header",
+              "type": {
+                "kind": "string"
+              },
+              "wire": "ETag"
+            },
+            {
+              "name": "content-type",
+              "type": {
+                "kind": "ref",
+                "name": "GetKeyValueResponseContentType"
+              },
+              "wire": "Content-Type"
+            }
+          ],
+          "status": [
+            200
+          ],
+          "type": {
+            "kind": "ref",
+            "name": "KeyValue"
+          }
+        },
+        {
+          "content-types": [],
+          "headers": [
+            {
+              "name": "sync-token",
+              "type": {
+                "kind": "string"
+              },
+              "wire": "Sync-Token"
+            }
+          ],
+          "status": [
+            204
+          ],
+          "type": null
+        }
+      ],
+      "wire": "deleteKeyValue"
+    },
+    "delete-lock": {
+      "body": null,
+      "client": "azure-app-configuration-client",
+      "deprecated": false,
+      "docs": "Unlocks a key-value.",
+      "error": {
+        "type": {
+          "kind": "ref",
+          "name": "Error"
+        }
+      },
+      "http": {
+        "method": "delete",
+        "path": "/locks/{key}"
+      },
+      "kind": "basic",
+      "lro": null,
+      "name": "delete-lock",
+      "paging": null,
+      "params": [
+        {
+          "client-param": true,
+          "name": "api-version"
+        },
+        {
+          "client-param": false,
+          "docs": "The key of the key-value to unlock.",
+          "in": "path",
+          "name": "key",
+          "required": true,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "key"
+        },
+        {
+          "client-param": false,
+          "docs": "The label, if any, of the key-value to unlock.",
+          "in": "query",
+          "name": "label",
+          "required": false,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "label"
+        },
+        {
+          "client-param": false,
+          "docs": "Used to guarantee real-time consistency between requests.",
+          "in": "header",
+          "name": "sync-token",
+          "required": false,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "Sync-Token"
+        },
+        {
+          "client-param": false,
+          "docs": "Used to perform an operation only if the targeted resource's etag matches the\nvalue provided.",
+          "in": "header",
+          "name": "if-match",
+          "required": false,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "If-Match"
+        },
+        {
+          "client-param": false,
+          "docs": "Used to perform an operation only if the targeted resource's etag does not\nmatch the value provided.",
+          "in": "header",
+          "name": "if-none-match",
+          "required": false,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "If-None-Match"
+        },
+        {
+          "client-param": false,
+          "docs": "An opaque, globally-unique, client-generated string identifier for the request.",
+          "in": "header",
+          "name": "client-request-id",
+          "required": false,
+          "style": null,
+          "type": {
+            "format": "uuid",
+            "kind": "string"
+          },
+          "wire": "x-ms-client-request-id"
+        },
+        {
+          "client-param": false,
+          "constant": "application/vnd.microsoft.appconfig.kv+json, application/problem+json",
+          "in": "header",
+          "name": "accept",
+          "required": true,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "Accept"
+        }
+      ],
+      "responses": [
+        {
+          "content-types": [
+            "application/vnd.microsoft.appconfig.kv+json",
+            "application/problem+json"
+          ],
+          "headers": [
+            {
+              "name": "sync-token",
+              "type": {
+                "kind": "string"
+              },
+              "wire": "Sync-Token"
+            },
+            {
+              "name": "etag-header",
+              "type": {
+                "kind": "string"
+              },
+              "wire": "ETag"
+            },
+            {
+              "name": "content-type",
+              "type": {
+                "kind": "ref",
+                "name": "GetKeyValueResponseContentType"
+              },
+              "wire": "Content-Type"
+            }
+          ],
+          "status": [
+            200
+          ],
+          "type": {
+            "kind": "ref",
+            "name": "KeyValue"
+          }
+        }
+      ],
+      "wire": "deleteLock"
+    },
+    "get-key-value": {
+      "body": null,
+      "client": "azure-app-configuration-client",
+      "deprecated": false,
+      "docs": "Gets a single key-value.",
+      "error": {
+        "type": {
+          "kind": "ref",
+          "name": "Error"
+        }
+      },
+      "http": {
+        "method": "get",
+        "path": "/kv/{key}"
+      },
+      "kind": "basic",
+      "lro": null,
+      "name": "get-key-value",
+      "paging": null,
+      "params": [
+        {
+          "client-param": true,
+          "name": "api-version"
+        },
+        {
+          "client-param": false,
+          "docs": "The key of the key-value.",
+          "in": "path",
+          "name": "key",
+          "required": true,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "key"
+        },
+        {
+          "client-param": false,
+          "docs": "The label of the key-value to retrieve.",
+          "in": "query",
+          "name": "label",
+          "required": false,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "label"
+        },
+        {
+          "client-param": false,
+          "docs": "Used to select what fields are present in the returned resource(s).",
+          "in": "query",
+          "name": "select",
+          "required": false,
+          "style": {
+            "collection": "csv"
+          },
+          "type": {
+            "items": {
+              "kind": "ref",
+              "name": "KeyValueFields"
+            },
+            "kind": "array"
+          },
+          "wire": "$Select"
+        },
+        {
+          "client-param": false,
+          "docs": "Used to guarantee real-time consistency between requests.",
+          "in": "header",
+          "name": "sync-token",
+          "required": false,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "Sync-Token"
+        },
+        {
+          "client-param": false,
+          "docs": "Requests the server to respond with the state of the resource at the specified\ntime.",
+          "in": "header",
+          "name": "accept-datetime",
+          "required": false,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "Accept-Datetime"
+        },
+        {
+          "client-param": false,
+          "docs": "Used to perform an operation only if the targeted resource's etag matches the\nvalue provided.",
+          "in": "header",
+          "name": "if-match",
+          "required": false,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "If-Match"
+        },
+        {
+          "client-param": false,
+          "docs": "Used to perform an operation only if the targeted resource's etag does not\nmatch the value provided.",
+          "in": "header",
+          "name": "if-none-match",
+          "required": false,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "If-None-Match"
+        },
+        {
+          "client-param": false,
+          "docs": "An opaque, globally-unique, client-generated string identifier for the request.",
+          "in": "header",
+          "name": "client-request-id",
+          "required": false,
+          "style": null,
+          "type": {
+            "format": "uuid",
+            "kind": "string"
+          },
+          "wire": "x-ms-client-request-id"
+        },
+        {
+          "client-param": false,
+          "docs": "A filter used to query by tags. Syntax reference:\nhttps://aka.ms/azconfig/docs/keyvaluefiltering",
+          "in": "query",
+          "name": "tags",
+          "required": false,
+          "style": {
+            "collection": "multi"
+          },
+          "type": {
+            "items": {
+              "kind": "string"
+            },
+            "kind": "array"
+          },
+          "wire": "tags"
+        },
+        {
+          "client-param": false,
+          "constant": "application/vnd.microsoft.appconfig.kv+json, application/problem+json",
+          "in": "header",
+          "name": "accept",
+          "required": true,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "Accept"
+        }
+      ],
+      "responses": [
+        {
+          "content-types": [
+            "application/vnd.microsoft.appconfig.kv+json",
+            "application/problem+json"
+          ],
+          "headers": [
+            {
+              "name": "request-id",
+              "type": {
+                "format": "uuid",
+                "kind": "string"
+              },
+              "wire": "x-ms-request-id"
+            },
+            {
+              "name": "sync-token",
+              "type": {
+                "kind": "string"
+              },
+              "wire": "Sync-Token"
+            },
+            {
+              "name": "etag-header",
+              "type": {
+                "kind": "string"
+              },
+              "wire": "ETag"
+            },
+            {
+              "name": "content-type",
+              "type": {
+                "kind": "ref",
+                "name": "GetKeyValueResponseContentType"
+              },
+              "wire": "Content-Type"
+            }
+          ],
+          "status": [
+            200
+          ],
+          "type": {
+            "kind": "ref",
+            "name": "KeyValue"
+          }
+        }
+      ],
+      "wire": "getKeyValue"
+    },
+    "get-key-values": {
+      "body": null,
+      "client": "azure-app-configuration-client",
+      "deprecated": false,
+      "docs": "Gets a list of key-values.",
+      "error": {
+        "type": {
+          "kind": "ref",
+          "name": "Error"
+        }
+      },
+      "http": {
+        "method": "get",
+        "path": "/kv"
+      },
+      "kind": "paging",
+      "lro": null,
+      "name": "get-key-values",
+      "paging": {
+        "continuation": null,
+        "item-path": [
+          "items"
+        ],
+        "next-link-op": null,
+        "next-link-path": [
+          "@nextLink"
+        ],
+        "next-link-reinject": []
+      },
+      "params": [
+        {
+          "client-param": true,
+          "name": "api-version"
+        },
+        {
+          "client-param": false,
+          "docs": "A filter used to match keys. Syntax reference:\nhttps://aka.ms/azconfig/docs/keyvaluefiltering",
+          "in": "query",
+          "name": "key",
+          "required": false,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "key"
+        },
+        {
+          "client-param": false,
+          "docs": "A filter used to match labels. Syntax reference:\nhttps://aka.ms/azconfig/docs/keyvaluefiltering",
+          "in": "query",
+          "name": "label",
+          "required": false,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "label"
+        },
+        {
+          "client-param": false,
+          "docs": "Used to guarantee real-time consistency between requests.",
+          "in": "header",
+          "name": "sync-token",
+          "required": false,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "Sync-Token"
+        },
+        {
+          "client-param": false,
+          "docs": "Instructs the server to return elements that appear after the element referred\nto by the specified token.",
+          "in": "query",
+          "name": "after",
+          "required": false,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "After"
+        },
+        {
+          "client-param": false,
+          "docs": "Requests the server to respond with the state of the resource at the specified\ntime.",
+          "in": "header",
+          "name": "accept-datetime",
+          "required": false,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "Accept-Datetime"
+        },
+        {
+          "client-param": false,
+          "docs": "Used to select what fields are present in the returned resource(s).",
+          "in": "query",
+          "name": "select",
+          "required": false,
+          "style": {
+            "collection": "csv"
+          },
+          "type": {
+            "items": {
+              "kind": "ref",
+              "name": "KeyValueFields"
+            },
+            "kind": "array"
+          },
+          "wire": "$Select"
+        },
+        {
+          "client-param": false,
+          "docs": "A filter used get key-values for a snapshot. The value should be the name of\nthe snapshot. Not valid when used with 'key' and 'label' filters.",
+          "in": "query",
+          "name": "snapshot",
+          "required": false,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "snapshot"
+        },
+        {
+          "client-param": false,
+          "docs": "Used to perform an operation only if the targeted resource's etag matches the\nvalue provided.",
+          "in": "header",
+          "name": "if-match",
+          "required": false,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "If-Match"
+        },
+        {
+          "client-param": false,
+          "docs": "Used to perform an operation only if the targeted resource's etag does not\nmatch the value provided.",
+          "in": "header",
+          "name": "if-none-match",
+          "required": false,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "If-None-Match"
+        },
+        {
+          "client-param": false,
+          "docs": "A filter used to query by tags. Syntax reference:\nhttps://aka.ms/azconfig/docs/keyvaluefiltering",
+          "in": "query",
+          "name": "tags",
+          "required": false,
+          "style": {
+            "collection": "multi"
+          },
+          "type": {
+            "items": {
+              "kind": "string"
+            },
+            "kind": "array"
+          },
+          "wire": "tags"
+        },
+        {
+          "client-param": false,
+          "constant": "application/vnd.microsoft.appconfig.kvset+json, application/problem+json",
+          "in": "header",
+          "name": "accept",
+          "required": true,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "Accept"
+        }
+      ],
+      "responses": [
+        {
+          "content-types": [
+            "application/vnd.microsoft.appconfig.kvset+json",
+            "application/problem+json"
+          ],
+          "headers": [
+            {
+              "name": "sync-token",
+              "type": {
+                "kind": "string"
+              },
+              "wire": "Sync-Token"
+            },
+            {
+              "name": "etag-header",
+              "type": {
+                "kind": "string"
+              },
+              "wire": "ETag"
+            },
+            {
+              "name": "content-type",
+              "type": {
+                "kind": "ref",
+                "name": "GetKeyValuesResponseContentType"
+              },
+              "wire": "Content-Type"
+            }
+          ],
+          "status": [
+            200
+          ],
+          "type": {
+            "kind": "ref",
+            "name": "KeyValueListResult"
+          }
+        }
+      ],
+      "wire": "getKeyValues"
+    },
+    "get-keys": {
+      "body": null,
+      "client": "azure-app-configuration-client",
+      "deprecated": false,
+      "docs": "Gets a list of keys.",
+      "error": {
+        "type": {
+          "kind": "ref",
+          "name": "Error"
+        }
+      },
+      "http": {
+        "method": "get",
+        "path": "/keys"
+      },
+      "kind": "paging",
+      "lro": null,
+      "name": "get-keys",
+      "paging": {
+        "continuation": null,
+        "item-path": [
+          "items"
+        ],
+        "next-link-op": null,
+        "next-link-path": [
+          "@nextLink"
+        ],
+        "next-link-reinject": []
+      },
+      "params": [
+        {
+          "client-param": true,
+          "name": "api-version"
+        },
+        {
+          "client-param": false,
+          "docs": "A filter for the name of the returned keys.",
+          "in": "query",
+          "name": "name",
+          "required": false,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "name"
+        },
+        {
+          "client-param": false,
+          "docs": "Instructs the server to return elements that appear after the element referred\nto by the specified token.",
+          "in": "query",
+          "name": "after",
+          "required": false,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "After"
+        },
+        {
+          "client-param": false,
+          "docs": "Used to guarantee real-time consistency between requests.",
+          "in": "header",
+          "name": "sync-token",
+          "required": false,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "Sync-Token"
+        },
+        {
+          "client-param": false,
+          "docs": "Requests the server to respond with the state of the resource at the specified\ntime.",
+          "in": "header",
+          "name": "accept-datetime",
+          "required": false,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "Accept-Datetime"
+        },
+        {
+          "client-param": false,
+          "constant": "application/vnd.microsoft.appconfig.keyset+json, application/problem+json",
+          "in": "header",
+          "name": "accept",
+          "required": true,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "Accept"
+        }
+      ],
+      "responses": [
+        {
+          "content-types": [
+            "application/vnd.microsoft.appconfig.keyset+json",
+            "application/problem+json"
+          ],
+          "headers": [
+            {
+              "name": "sync-token",
+              "type": {
+                "kind": "string"
+              },
+              "wire": "Sync-Token"
+            },
+            {
+              "name": "content-type",
+              "type": {
+                "kind": "ref",
+                "name": "GetKeysResponseContentType"
+              },
+              "wire": "Content-Type"
+            }
+          ],
+          "status": [
+            200
+          ],
+          "type": {
+            "kind": "ref",
+            "name": "KeyListResult"
+          }
+        }
+      ],
+      "wire": "getKeys"
+    },
+    "get-labels": {
+      "body": null,
+      "client": "azure-app-configuration-client",
+      "deprecated": false,
+      "docs": "Gets a list of labels.",
+      "error": {
+        "type": {
+          "kind": "ref",
+          "name": "Error"
+        }
+      },
+      "http": {
+        "method": "get",
+        "path": "/labels"
+      },
+      "kind": "paging",
+      "lro": null,
+      "name": "get-labels",
+      "paging": {
+        "continuation": null,
+        "item-path": [
+          "items"
+        ],
+        "next-link-op": null,
+        "next-link-path": [
+          "@nextLink"
+        ],
+        "next-link-reinject": []
+      },
+      "params": [
+        {
+          "client-param": true,
+          "name": "api-version"
+        },
+        {
+          "client-param": false,
+          "docs": "A filter for the name of the returned labels.",
+          "in": "query",
+          "name": "name",
+          "required": false,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "name"
+        },
+        {
+          "client-param": false,
+          "docs": "Used to guarantee real-time consistency between requests.",
+          "in": "header",
+          "name": "sync-token",
+          "required": false,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "Sync-Token"
+        },
+        {
+          "client-param": false,
+          "docs": "Instructs the server to return elements that appear after the element referred\nto by the specified token.",
+          "in": "query",
+          "name": "after",
+          "required": false,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "After"
+        },
+        {
+          "client-param": false,
+          "docs": "Requests the server to respond with the state of the resource at the specified\ntime.",
+          "in": "header",
+          "name": "accept-datetime",
+          "required": false,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "Accept-Datetime"
+        },
+        {
+          "client-param": false,
+          "docs": "Used to select what fields are present in the returned resource(s).",
+          "in": "query",
+          "name": "select",
+          "required": false,
+          "style": {
+            "collection": "csv"
+          },
+          "type": {
+            "items": {
+              "kind": "ref",
+              "name": "LabelFields"
+            },
+            "kind": "array"
+          },
+          "wire": "$Select"
+        },
+        {
+          "client-param": false,
+          "docs": "An opaque, globally-unique, client-generated string identifier for the request.",
+          "in": "header",
+          "name": "client-request-id",
+          "required": false,
+          "style": null,
+          "type": {
+            "format": "uuid",
+            "kind": "string"
+          },
+          "wire": "x-ms-client-request-id"
+        },
+        {
+          "client-param": false,
+          "constant": "application/vnd.microsoft.appconfig.labelset+json, application/problem+json",
+          "in": "header",
+          "name": "accept",
+          "required": true,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "Accept"
+        }
+      ],
+      "responses": [
+        {
+          "content-types": [
+            "application/vnd.microsoft.appconfig.labelset+json",
+            "application/problem+json"
+          ],
+          "headers": [
+            {
+              "name": "sync-token",
+              "type": {
+                "kind": "string"
+              },
+              "wire": "Sync-Token"
+            },
+            {
+              "name": "content-type",
+              "type": {
+                "kind": "ref",
+                "name": "GetLabelsResponseContentType"
+              },
+              "wire": "Content-Type"
+            }
+          ],
+          "status": [
+            200
+          ],
+          "type": {
+            "kind": "ref",
+            "name": "LabelListResult"
+          }
+        }
+      ],
+      "wire": "getLabels"
+    },
+    "get-operation-details": {
+      "body": null,
+      "client": "azure-app-configuration-client",
+      "deprecated": false,
+      "docs": "Gets the state of a long running operation.",
+      "error": {
+        "type": {
+          "kind": "ref",
+          "name": "Error"
+        }
+      },
+      "http": {
+        "method": "get",
+        "path": "/operations"
+      },
+      "kind": "basic",
+      "lro": null,
+      "name": "get-operation-details",
+      "paging": null,
+      "params": [
+        {
+          "client-param": true,
+          "name": "api-version"
+        },
+        {
+          "client-param": false,
+          "docs": "Snapshot identifier for the long running operation.",
+          "in": "query",
+          "name": "snapshot",
+          "required": true,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "snapshot"
+        },
+        {
+          "client-param": false,
+          "docs": "An opaque, globally-unique, client-generated string identifier for the request.",
+          "in": "header",
+          "name": "client-request-id",
+          "required": false,
+          "style": null,
+          "type": {
+            "format": "uuid",
+            "kind": "string"
+          },
+          "wire": "x-ms-client-request-id"
+        },
+        {
+          "client-param": false,
+          "constant": "application/json",
+          "in": "header",
+          "name": "accept",
+          "required": true,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "Accept"
+        }
+      ],
+      "responses": [
+        {
+          "content-types": [
+            "application/json"
+          ],
+          "headers": [],
+          "status": [
+            200
+          ],
+          "type": {
+            "kind": "ref",
+            "name": "OperationDetails"
+          }
+        }
+      ],
+      "wire": "getOperationDetails"
+    },
+    "get-revisions": {
+      "body": null,
+      "client": "azure-app-configuration-client",
+      "deprecated": false,
+      "docs": "Gets a list of key-value revisions.",
+      "error": {
+        "type": {
+          "kind": "ref",
+          "name": "Error"
+        }
+      },
+      "http": {
+        "method": "get",
+        "path": "/revisions"
+      },
+      "kind": "paging",
+      "lro": null,
+      "name": "get-revisions",
+      "paging": {
+        "continuation": null,
+        "item-path": [
+          "items"
+        ],
+        "next-link-op": null,
+        "next-link-path": [
+          "@nextLink"
+        ],
+        "next-link-reinject": []
+      },
+      "params": [
+        {
+          "client-param": true,
+          "name": "api-version"
+        },
+        {
+          "client-param": false,
+          "docs": "A filter used to match keys. Syntax reference:\nhttps://aka.ms/azconfig/docs/restapirevisions",
+          "in": "query",
+          "name": "key",
+          "required": false,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "key"
+        },
+        {
+          "client-param": false,
+          "docs": "A filter used to match labels. Syntax reference:\nhttps://aka.ms/azconfig/docs/restapirevisions",
+          "in": "query",
+          "name": "label",
+          "required": false,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "label"
+        },
+        {
+          "client-param": false,
+          "docs": "Used to guarantee real-time consistency between requests.",
+          "in": "header",
+          "name": "sync-token",
+          "required": false,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "Sync-Token"
+        },
+        {
+          "client-param": false,
+          "docs": "Instructs the server to return elements that appear after the element referred\nto by the specified token.",
+          "in": "query",
+          "name": "after",
+          "required": false,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "After"
+        },
+        {
+          "client-param": false,
+          "docs": "Requests the server to respond with the state of the resource at the specified\ntime.",
+          "in": "header",
+          "name": "accept-datetime",
+          "required": false,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "Accept-Datetime"
+        },
+        {
+          "client-param": false,
+          "docs": "Used to select what fields are present in the returned resource(s).",
+          "in": "query",
+          "name": "select",
+          "required": false,
+          "style": {
+            "collection": "csv"
+          },
+          "type": {
+            "items": {
+              "kind": "ref",
+              "name": "KeyValueFields"
+            },
+            "kind": "array"
+          },
+          "wire": "$Select"
+        },
+        {
+          "client-param": false,
+          "docs": "A filter used to query by tags. Syntax reference:\nhttps://aka.ms/azconfig/docs/restapirevisions",
+          "in": "query",
+          "name": "tags",
+          "required": false,
+          "style": {
+            "collection": "multi"
+          },
+          "type": {
+            "items": {
+              "kind": "string"
+            },
+            "kind": "array"
+          },
+          "wire": "tags"
+        },
+        {
+          "client-param": false,
+          "docs": "An opaque, globally-unique, client-generated string identifier for the request.",
+          "in": "header",
+          "name": "client-request-id",
+          "required": false,
+          "style": null,
+          "type": {
+            "format": "uuid",
+            "kind": "string"
+          },
+          "wire": "x-ms-client-request-id"
+        },
+        {
+          "client-param": false,
+          "constant": "application/vnd.microsoft.appconfig.kvset+json, application/problem+json",
+          "in": "header",
+          "name": "accept",
+          "required": true,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "Accept"
+        }
+      ],
+      "responses": [
+        {
+          "content-types": [
+            "application/vnd.microsoft.appconfig.kvset+json",
+            "application/problem+json"
+          ],
+          "headers": [
+            {
+              "name": "sync-token",
+              "type": {
+                "kind": "string"
+              },
+              "wire": "Sync-Token"
+            },
+            {
+              "name": "etag-header",
+              "type": {
+                "kind": "string"
+              },
+              "wire": "ETag"
+            },
+            {
+              "name": "content-type",
+              "type": {
+                "kind": "ref",
+                "name": "GetKeyValuesResponseContentType"
+              },
+              "wire": "Content-Type"
+            }
+          ],
+          "status": [
+            200
+          ],
+          "type": {
+            "kind": "ref",
+            "name": "KeyValueListResult"
+          }
+        }
+      ],
+      "wire": "getRevisions"
+    },
+    "get-snapshot": {
+      "body": null,
+      "client": "azure-app-configuration-client",
+      "deprecated": false,
+      "docs": "Gets a single key-value snapshot.",
+      "error": {
+        "type": {
+          "kind": "ref",
+          "name": "Error"
+        }
+      },
+      "http": {
+        "method": "get",
+        "path": "/snapshots/{name}"
+      },
+      "kind": "basic",
+      "lro": null,
+      "name": "get-snapshot",
+      "paging": null,
+      "params": [
+        {
+          "client-param": true,
+          "name": "api-version"
+        },
+        {
+          "client-param": false,
+          "docs": "The name of the snapshot.",
+          "in": "path",
+          "name": "name",
+          "required": true,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "name"
+        },
+        {
+          "client-param": false,
+          "docs": "Used to select what fields are present in the returned resource(s).",
+          "in": "query",
+          "name": "select",
+          "required": false,
+          "style": {
+            "collection": "csv"
+          },
+          "type": {
+            "items": {
+              "kind": "ref",
+              "name": "SnapshotFields"
+            },
+            "kind": "array"
+          },
+          "wire": "$Select"
+        },
+        {
+          "client-param": false,
+          "docs": "Used to guarantee real-time consistency between requests.",
+          "in": "header",
+          "name": "sync-token",
+          "required": false,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "Sync-Token"
+        },
+        {
+          "client-param": false,
+          "docs": "Used to perform an operation only if the targeted resource's etag matches the\nvalue provided.",
+          "in": "header",
+          "name": "if-match",
+          "required": false,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "If-Match"
+        },
+        {
+          "client-param": false,
+          "docs": "Used to perform an operation only if the targeted resource's etag does not\nmatch the value provided.",
+          "in": "header",
+          "name": "if-none-match",
+          "required": false,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "If-None-Match"
+        },
+        {
+          "client-param": false,
+          "docs": "An opaque, globally-unique, client-generated string identifier for the request.",
+          "in": "header",
+          "name": "client-request-id",
+          "required": false,
+          "style": null,
+          "type": {
+            "format": "uuid",
+            "kind": "string"
+          },
+          "wire": "x-ms-client-request-id"
+        },
+        {
+          "client-param": false,
+          "constant": "application/vnd.microsoft.appconfig.snapshot+json, application/problem+json",
+          "in": "header",
+          "name": "accept",
+          "required": true,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "Accept"
+        }
+      ],
+      "responses": [
+        {
+          "content-types": [
+            "application/vnd.microsoft.appconfig.snapshot+json",
+            "application/problem+json"
+          ],
+          "headers": [
+            {
+              "name": "sync-token",
+              "type": {
+                "kind": "string"
+              },
+              "wire": "Sync-Token"
+            },
+            {
+              "name": "etag-header",
+              "type": {
+                "kind": "string"
+              },
+              "wire": "ETag"
+            },
+            {
+              "name": "link",
+              "type": {
+                "kind": "string"
+              },
+              "wire": "Link"
+            },
+            {
+              "name": "request-id",
+              "type": {
+                "format": "uuid",
+                "kind": "string"
+              },
+              "wire": "x-ms-request-id"
+            },
+            {
+              "name": "content-type",
+              "type": {
+                "kind": "ref",
+                "name": "GetSnapshotResponseContentType"
+              },
+              "wire": "Content-Type"
+            }
+          ],
+          "status": [
+            200
+          ],
+          "type": {
+            "kind": "ref",
+            "name": "Snapshot"
+          }
+        }
+      ],
+      "wire": "getSnapshot"
+    },
+    "get-snapshots": {
+      "body": null,
+      "client": "azure-app-configuration-client",
+      "deprecated": false,
+      "docs": "Gets a list of key-value snapshots.",
+      "error": {
+        "type": {
+          "kind": "ref",
+          "name": "Error"
+        }
+      },
+      "http": {
+        "method": "get",
+        "path": "/snapshots"
+      },
+      "kind": "paging",
+      "lro": null,
+      "name": "get-snapshots",
+      "paging": {
+        "continuation": null,
+        "item-path": [
+          "items"
+        ],
+        "next-link-op": null,
+        "next-link-path": [
+          "@nextLink"
+        ],
+        "next-link-reinject": []
+      },
+      "params": [
+        {
+          "client-param": true,
+          "name": "api-version"
+        },
+        {
+          "client-param": false,
+          "docs": "A filter for the name of the returned snapshots.",
+          "in": "query",
+          "name": "name",
+          "required": false,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "name"
+        },
+        {
+          "client-param": false,
+          "docs": "Instructs the server to return elements that appear after the element referred\nto by the specified token.",
+          "in": "query",
+          "name": "after",
+          "required": false,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "After"
+        },
+        {
+          "client-param": false,
+          "docs": "Used to select what fields are present in the returned resource(s).",
+          "in": "query",
+          "name": "select",
+          "required": false,
+          "style": {
+            "collection": "csv"
+          },
+          "type": {
+            "items": {
+              "kind": "ref",
+              "name": "SnapshotFields"
+            },
+            "kind": "array"
+          },
+          "wire": "$Select"
+        },
+        {
+          "client-param": false,
+          "docs": "Used to filter returned snapshots by their status property.",
+          "in": "query",
+          "name": "status",
+          "required": false,
+          "style": {
+            "collection": "csv"
+          },
+          "type": {
+            "items": {
+              "kind": "ref",
+              "name": "SnapshotStatus"
+            },
+            "kind": "array"
+          },
+          "wire": "status"
+        },
+        {
+          "client-param": false,
+          "docs": "Used to guarantee real-time consistency between requests.",
+          "in": "header",
+          "name": "sync-token",
+          "required": false,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "Sync-Token"
+        },
+        {
+          "client-param": false,
+          "constant": "application/vnd.microsoft.appconfig.snapshotset+json, application/problem+json",
+          "in": "header",
+          "name": "accept",
+          "required": true,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "Accept"
+        }
+      ],
+      "responses": [
+        {
+          "content-types": [
+            "application/vnd.microsoft.appconfig.snapshotset+json",
+            "application/problem+json"
+          ],
+          "headers": [
+            {
+              "name": "sync-token",
+              "type": {
+                "kind": "string"
+              },
+              "wire": "Sync-Token"
+            },
+            {
+              "name": "content-type",
+              "type": {
+                "kind": "ref",
+                "name": "GetSnapshotsResponseContentType"
+              },
+              "wire": "Content-Type"
+            }
+          ],
+          "status": [
+            200
+          ],
+          "type": {
+            "kind": "ref",
+            "name": "SnapshotListResult"
+          }
+        }
+      ],
+      "wire": "getSnapshots"
+    },
+    "put-key-value": {
+      "body": {
+        "content-types": [
+          "application/vnd.microsoft.appconfig.kv+json",
+          "application/vnd.microsoft.appconfig.kvset+json",
+          "application/json",
+          "text/json",
+          "application/*+json",
+          "application/json-patch+json"
+        ],
+        "mode": "param",
+        "param": {
+          "name": "entity",
+          "required": false,
+          "type": {
+            "kind": "ref",
+            "name": "KeyValue"
+          }
+        }
+      },
+      "client": "azure-app-configuration-client",
+      "deprecated": false,
+      "docs": "Creates a key-value.",
+      "error": {
+        "type": {
+          "kind": "ref",
+          "name": "Error"
+        }
+      },
+      "http": {
+        "method": "put",
+        "path": "/kv/{key}"
+      },
+      "kind": "basic",
+      "lro": null,
+      "name": "put-key-value",
+      "paging": null,
+      "params": [
+        {
+          "client-param": true,
+          "name": "api-version"
+        },
+        {
+          "client-param": false,
+          "docs": "Content-Type header",
+          "in": "header",
+          "name": "content-type",
+          "required": true,
+          "style": null,
+          "type": {
+            "kind": "ref",
+            "name": "PutKeyValueRequestContentType"
+          },
+          "wire": "Content-Type"
+        },
+        {
+          "client-param": false,
+          "docs": "The key of the key-value to create.",
+          "in": "path",
+          "name": "key",
+          "required": true,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "key"
+        },
+        {
+          "client-param": false,
+          "docs": "The label of the key-value to create.",
+          "in": "query",
+          "name": "label",
+          "required": false,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "label"
+        },
+        {
+          "client-param": false,
+          "docs": "Used to guarantee real-time consistency between requests.",
+          "in": "header",
+          "name": "sync-token",
+          "required": false,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "Sync-Token"
+        },
+        {
+          "client-param": false,
+          "docs": "Used to perform an operation only if the targeted resource's etag matches the\nvalue provided.",
+          "in": "header",
+          "name": "if-match",
+          "required": false,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "If-Match"
+        },
+        {
+          "client-param": false,
+          "docs": "Used to perform an operation only if the targeted resource's etag does not\nmatch the value provided.",
+          "in": "header",
+          "name": "if-none-match",
+          "required": false,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "If-None-Match"
+        },
+        {
+          "client-param": false,
+          "docs": "An opaque, globally-unique, client-generated string identifier for the request.",
+          "in": "header",
+          "name": "client-request-id",
+          "required": false,
+          "style": null,
+          "type": {
+            "format": "uuid",
+            "kind": "string"
+          },
+          "wire": "x-ms-client-request-id"
+        },
+        {
+          "client-param": false,
+          "constant": "application/vnd.microsoft.appconfig.kv+json, application/problem+json",
+          "in": "header",
+          "name": "accept",
+          "required": true,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "Accept"
+        }
+      ],
+      "responses": [
+        {
+          "content-types": [
+            "application/vnd.microsoft.appconfig.kv+json",
+            "application/problem+json"
+          ],
+          "headers": [
+            {
+              "name": "sync-token",
+              "type": {
+                "kind": "string"
+              },
+              "wire": "Sync-Token"
+            },
+            {
+              "name": "etag-header",
+              "type": {
+                "kind": "string"
+              },
+              "wire": "ETag"
+            },
+            {
+              "name": "content-type",
+              "type": {
+                "kind": "ref",
+                "name": "GetKeyValueResponseContentType"
+              },
+              "wire": "Content-Type"
+            }
+          ],
+          "status": [
+            200
+          ],
+          "type": {
+            "kind": "ref",
+            "name": "KeyValue"
+          }
+        }
+      ],
+      "wire": "putKeyValue"
+    },
+    "put-lock": {
+      "body": null,
+      "client": "azure-app-configuration-client",
+      "deprecated": false,
+      "docs": "Locks a key-value.",
+      "error": {
+        "type": {
+          "kind": "ref",
+          "name": "Error"
+        }
+      },
+      "http": {
+        "method": "put",
+        "path": "/locks/{key}"
+      },
+      "kind": "basic",
+      "lro": null,
+      "name": "put-lock",
+      "paging": null,
+      "params": [
+        {
+          "client-param": true,
+          "name": "api-version"
+        },
+        {
+          "client-param": false,
+          "docs": "The key of the key-value to lock.",
+          "in": "path",
+          "name": "key",
+          "required": true,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "key"
+        },
+        {
+          "client-param": false,
+          "docs": "The label, if any, of the key-value to lock.",
+          "in": "query",
+          "name": "label",
+          "required": false,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "label"
+        },
+        {
+          "client-param": false,
+          "docs": "Used to guarantee real-time consistency between requests.",
+          "in": "header",
+          "name": "sync-token",
+          "required": false,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "Sync-Token"
+        },
+        {
+          "client-param": false,
+          "docs": "Used to perform an operation only if the targeted resource's etag matches the\nvalue provided.",
+          "in": "header",
+          "name": "if-match",
+          "required": false,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "If-Match"
+        },
+        {
+          "client-param": false,
+          "docs": "Used to perform an operation only if the targeted resource's etag does not\nmatch the value provided.",
+          "in": "header",
+          "name": "if-none-match",
+          "required": false,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "If-None-Match"
+        },
+        {
+          "client-param": false,
+          "docs": "An opaque, globally-unique, client-generated string identifier for the request.",
+          "in": "header",
+          "name": "client-request-id",
+          "required": false,
+          "style": null,
+          "type": {
+            "format": "uuid",
+            "kind": "string"
+          },
+          "wire": "x-ms-client-request-id"
+        },
+        {
+          "client-param": false,
+          "constant": "application/vnd.microsoft.appconfig.kv+json, application/problem+json",
+          "in": "header",
+          "name": "accept",
+          "required": true,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "Accept"
+        }
+      ],
+      "responses": [
+        {
+          "content-types": [
+            "application/vnd.microsoft.appconfig.kv+json",
+            "application/problem+json"
+          ],
+          "headers": [
+            {
+              "name": "sync-token",
+              "type": {
+                "kind": "string"
+              },
+              "wire": "Sync-Token"
+            },
+            {
+              "name": "etag-header",
+              "type": {
+                "kind": "string"
+              },
+              "wire": "ETag"
+            },
+            {
+              "name": "content-type",
+              "type": {
+                "kind": "ref",
+                "name": "GetKeyValueResponseContentType"
+              },
+              "wire": "Content-Type"
+            }
+          ],
+          "status": [
+            200
+          ],
+          "type": {
+            "kind": "ref",
+            "name": "KeyValue"
+          }
+        }
+      ],
+      "wire": "putLock"
+    },
+    "update-snapshot": {
+      "body": {
+        "content-types": [
+          "application/merge-patch+json",
+          "application/json"
+        ],
+        "mode": "param",
+        "param": {
+          "name": "entity",
+          "required": true,
+          "type": {
+            "kind": "ref",
+            "name": "SnapshotUpdateParameters"
+          }
+        }
+      },
+      "client": "azure-app-configuration-client",
+      "deprecated": false,
+      "docs": "Updates the state of a key-value snapshot.",
+      "error": {
+        "type": {
+          "kind": "ref",
+          "name": "Error"
+        }
+      },
+      "http": {
+        "method": "patch",
+        "path": "/snapshots/{name}"
+      },
+      "kind": "basic",
+      "lro": null,
+      "name": "update-snapshot",
+      "paging": null,
+      "params": [
+        {
+          "client-param": true,
+          "name": "api-version"
+        },
+        {
+          "client-param": false,
+          "docs": "Content-Type header",
+          "in": "header",
+          "name": "content-type",
+          "required": true,
+          "style": null,
+          "type": {
+            "kind": "ref",
+            "name": "UpdateSnapshotRequestContentType"
+          },
+          "wire": "Content-Type"
+        },
+        {
+          "client-param": false,
+          "docs": "The name of the key-value snapshot to update.",
+          "in": "path",
+          "name": "name",
+          "required": true,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "name"
+        },
+        {
+          "client-param": false,
+          "docs": "Used to guarantee real-time consistency between requests.",
+          "in": "header",
+          "name": "sync-token",
+          "required": false,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "Sync-Token"
+        },
+        {
+          "client-param": false,
+          "docs": "Used to perform an operation only if the targeted resource's etag matches the\nvalue provided.",
+          "in": "header",
+          "name": "if-match",
+          "required": false,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "If-Match"
+        },
+        {
+          "client-param": false,
+          "docs": "Used to perform an operation only if the targeted resource's etag does not\nmatch the value provided.",
+          "in": "header",
+          "name": "if-none-match",
+          "required": false,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "If-None-Match"
+        },
+        {
+          "client-param": false,
+          "docs": "An opaque, globally-unique, client-generated string identifier for the request.",
+          "in": "header",
+          "name": "client-request-id",
+          "required": false,
+          "style": null,
+          "type": {
+            "format": "uuid",
+            "kind": "string"
+          },
+          "wire": "x-ms-client-request-id"
+        },
+        {
+          "client-param": false,
+          "constant": "application/vnd.microsoft.appconfig.snapshot+json, application/problem+json",
+          "in": "header",
+          "name": "accept",
+          "required": true,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "Accept"
+        }
+      ],
+      "responses": [
+        {
+          "content-types": [
+            "application/vnd.microsoft.appconfig.snapshot+json",
+            "application/problem+json"
+          ],
+          "headers": [
+            {
+              "name": "sync-token",
+              "type": {
+                "kind": "string"
+              },
+              "wire": "Sync-Token"
+            },
+            {
+              "name": "etag-header",
+              "type": {
+                "kind": "string"
+              },
+              "wire": "ETag"
+            },
+            {
+              "name": "link",
+              "type": {
+                "kind": "string"
+              },
+              "wire": "Link"
+            },
+            {
+              "name": "content-type",
+              "type": {
+                "kind": "ref",
+                "name": "GetSnapshotResponseContentType"
+              },
+              "wire": "Content-Type"
+            }
+          ],
+          "status": [
+            200
+          ],
+          "type": {
+            "kind": "ref",
+            "name": "Snapshot"
+          }
+        }
+      ],
+      "wire": "updateSnapshot"
+    }
+  },
+  "provenance": {
+    "emitter": "0.1.0",
+    "overlay": {
+      "git-blob": "efd20fc25ce3df62587dde909bbeeb5b391e45ac",
+      "path": "appconfig/client.tsp"
+    },
+    "spec-commit": "99aa1b09f5ef59e56dedd40d56a1c76c756afcb5",
+    "spec-directory": "specification/appconfiguration/data-plane/AppConfiguration",
+    "spec-repo": "Azure/azure-rest-api-specs",
+    "tcgc": "0.74.0",
+    "typespec-compiler": "1.18.0"
+  },
+  "service": {
+    "api-version": "2026-04-01",
+    "api-versions": [
+      "2023-11-01",
+      "2024-09-01",
+      "2026-04-01",
+      "2026-05-01-preview"
+    ],
+    "docs": "Azure App Configuration REST API",
+    "id": "appconfig",
+    "title": "Azure App Configuration"
+  },
+  "types": {
+    "CommonError": {
+      "additional-properties": null,
+      "base": null,
+      "discriminator": null,
+      "discriminator-value": null,
+      "docs": "The error object.",
+      "kind": "model",
+      "name": "CommonError",
+      "properties": [
+        {
+          "docs": "One of a server-defined set of error codes.",
+          "name": "code",
+          "read-only": false,
+          "required": true,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "code"
+        },
+        {
+          "docs": "A human-readable representation of the error.",
+          "name": "message",
+          "read-only": false,
+          "required": true,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "message"
+        },
+        {
+          "docs": "The target of the error.",
+          "name": "target",
+          "read-only": false,
+          "required": false,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "target"
+        },
+        {
+          "docs": "An array of details about specific errors that led to this reported error.",
+          "name": "details",
+          "read-only": false,
+          "required": false,
+          "type": {
+            "items": {
+              "kind": "ref",
+              "name": "CommonError"
+            },
+            "kind": "array"
+          },
+          "wire": "details"
+        },
+        {
+          "docs": "An object containing more specific information than the current object about the error.",
+          "name": "innererror",
+          "read-only": false,
+          "required": false,
+          "type": {
+            "kind": "ref",
+            "name": "InnerError"
+          },
+          "wire": "innererror"
+        }
+      ],
+      "subtypes": {}
+    },
+    "CompositionType": {
+      "docs": "Composition types.",
+      "extensible": true,
+      "kind": "enum",
+      "name": "CompositionType",
+      "value-type": "string",
+      "values": [
+        {
+          "docs": "The 'key' composition type.",
+          "name": "key",
+          "value": "key"
+        },
+        {
+          "docs": "The 'key_label' composition type.",
+          "name": "key-label",
+          "value": "key_label"
+        }
+      ]
+    },
+    "CreateSnapshotRequestContentType": {
+      "extensible": false,
+      "kind": "enum",
+      "name": "CreateSnapshotRequestContentType",
+      "value-type": "string",
+      "values": [
+        {
+          "name": "application-vnd-microsoft-appconfig-snapshot-json",
+          "value": "application/vnd.microsoft.appconfig.snapshot+json"
+        },
+        {
+          "name": "application-json",
+          "value": "application/json"
+        }
+      ]
+    },
+    "Error": {
+      "additional-properties": null,
+      "base": null,
+      "discriminator": null,
+      "discriminator-value": null,
+      "docs": "Azure App Configuration error object.",
+      "kind": "model",
+      "name": "Error",
+      "properties": [
+        {
+          "docs": "The type of the error.",
+          "name": "type",
+          "read-only": false,
+          "required": false,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "type"
+        },
+        {
+          "docs": "A brief summary of the error.",
+          "name": "title",
+          "read-only": false,
+          "required": false,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "title"
+        },
+        {
+          "docs": "The name of the parameter that resulted in the error.",
+          "name": "name",
+          "read-only": false,
+          "required": false,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "name"
+        },
+        {
+          "docs": "A detailed description of the error.",
+          "name": "detail",
+          "read-only": false,
+          "required": false,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "detail"
+        },
+        {
+          "docs": "The HTTP status code that the error maps to.",
+          "name": "status",
+          "read-only": false,
+          "required": false,
+          "type": {
+            "kind": "int32"
+          },
+          "wire": "status"
+        }
+      ],
+      "subtypes": {}
+    },
+    "GetKeyValueResponseContentType": {
+      "extensible": false,
+      "kind": "enum",
+      "name": "GetKeyValueResponseContentType",
+      "value-type": "string",
+      "values": [
+        {
+          "name": "application-vnd-microsoft-appconfig-kv-json",
+          "value": "application/vnd.microsoft.appconfig.kv+json"
+        },
+        {
+          "name": "application-problem-json",
+          "value": "application/problem+json"
+        }
+      ]
+    },
+    "GetKeyValuesResponseContentType": {
+      "extensible": false,
+      "kind": "enum",
+      "name": "GetKeyValuesResponseContentType",
+      "value-type": "string",
+      "values": [
+        {
+          "name": "application-vnd-microsoft-appconfig-kvset-json",
+          "value": "application/vnd.microsoft.appconfig.kvset+json"
+        },
+        {
+          "name": "application-problem-json",
+          "value": "application/problem+json"
+        }
+      ]
+    },
+    "GetKeysResponseContentType": {
+      "extensible": false,
+      "kind": "enum",
+      "name": "GetKeysResponseContentType",
+      "value-type": "string",
+      "values": [
+        {
+          "name": "application-vnd-microsoft-appconfig-keyset-json",
+          "value": "application/vnd.microsoft.appconfig.keyset+json"
+        },
+        {
+          "name": "application-problem-json",
+          "value": "application/problem+json"
+        }
+      ]
+    },
+    "GetLabelsResponseContentType": {
+      "extensible": false,
+      "kind": "enum",
+      "name": "GetLabelsResponseContentType",
+      "value-type": "string",
+      "values": [
+        {
+          "name": "application-vnd-microsoft-appconfig-labelset-json",
+          "value": "application/vnd.microsoft.appconfig.labelset+json"
+        },
+        {
+          "name": "application-problem-json",
+          "value": "application/problem+json"
+        }
+      ]
+    },
+    "GetSnapshotResponseContentType": {
+      "extensible": false,
+      "kind": "enum",
+      "name": "GetSnapshotResponseContentType",
+      "value-type": "string",
+      "values": [
+        {
+          "name": "application-vnd-microsoft-appconfig-snapshot-json",
+          "value": "application/vnd.microsoft.appconfig.snapshot+json"
+        },
+        {
+          "name": "application-problem-json",
+          "value": "application/problem+json"
+        }
+      ]
+    },
+    "GetSnapshotsResponseContentType": {
+      "extensible": false,
+      "kind": "enum",
+      "name": "GetSnapshotsResponseContentType",
+      "value-type": "string",
+      "values": [
+        {
+          "name": "application-vnd-microsoft-appconfig-snapshotset-json",
+          "value": "application/vnd.microsoft.appconfig.snapshotset+json"
+        },
+        {
+          "name": "application-problem-json",
+          "value": "application/problem+json"
+        }
+      ]
+    },
+    "InnerError": {
+      "additional-properties": null,
+      "base": null,
+      "discriminator": null,
+      "discriminator-value": null,
+      "docs": "An object containing more specific information about the error. As per Azure REST API guidelines - https://aka.ms/AzureRestApiGuidelines#handling-errors.",
+      "kind": "model",
+      "name": "InnerError",
+      "properties": [
+        {
+          "docs": "One of a server-defined set of error codes.",
+          "name": "code",
+          "read-only": false,
+          "required": false,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "code"
+        },
+        {
+          "docs": "Inner error.",
+          "name": "innererror",
+          "read-only": false,
+          "required": false,
+          "type": {
+            "kind": "ref",
+            "name": "InnerError"
+          },
+          "wire": "innererror"
+        }
+      ],
+      "subtypes": {}
+    },
+    "Key": {
+      "additional-properties": null,
+      "base": null,
+      "discriminator": null,
+      "discriminator-value": null,
+      "docs": "Keys serve as identifiers for key-values and are used to store and retrieve corresponding values.",
+      "kind": "model",
+      "name": "Key",
+      "properties": [
+        {
+          "docs": "The name of the key.",
+          "name": "name",
+          "read-only": true,
+          "required": true,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "name"
+        }
+      ],
+      "subtypes": {}
+    },
+    "KeyListResult": {
+      "additional-properties": null,
+      "base": null,
+      "discriminator": null,
+      "discriminator-value": null,
+      "docs": "The result of a list request.",
+      "kind": "model",
+      "name": "KeyListResult",
+      "properties": [
+        {
+          "docs": "The collection value.",
+          "name": "items",
+          "read-only": false,
+          "required": false,
+          "type": {
+            "items": {
+              "kind": "ref",
+              "name": "Key"
+            },
+            "kind": "array"
+          },
+          "wire": "items"
+        },
+        {
+          "docs": "The URI that can be used to request the next set of paged results.",
+          "name": "next-link",
+          "read-only": false,
+          "required": false,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "@nextLink"
+        }
+      ],
+      "subtypes": {}
+    },
+    "KeyValue": {
+      "additional-properties": null,
+      "base": null,
+      "discriminator": null,
+      "discriminator-value": null,
+      "docs": "A key-value pair representing application settings.",
+      "kind": "model",
+      "name": "KeyValue",
+      "properties": [
+        {
+          "docs": "The key of the key-value.",
+          "name": "key",
+          "read-only": true,
+          "required": true,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "key"
+        },
+        {
+          "docs": "The label the key-value belongs to.",
+          "name": "label",
+          "read-only": false,
+          "required": false,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "label"
+        },
+        {
+          "docs": "The content type of the value stored within the key-value.",
+          "name": "content-type",
+          "read-only": false,
+          "required": false,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "content_type"
+        },
+        {
+          "docs": "The value of the key-value.",
+          "name": "value",
+          "read-only": false,
+          "required": false,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "value"
+        },
+        {
+          "docs": "A date representing the last time the key-value was modified.",
+          "name": "last-modified",
+          "read-only": false,
+          "required": false,
+          "type": {
+            "encoding": "rfc3339",
+            "kind": "datetime"
+          },
+          "wire": "last_modified"
+        },
+        {
+          "docs": "The tags of the key-value",
+          "name": "tags",
+          "read-only": false,
+          "required": false,
+          "type": {
+            "kind": "dict",
+            "values": {
+              "kind": "string"
+            }
+          },
+          "wire": "tags"
+        },
+        {
+          "docs": "The description of the key-value.",
+          "name": "description",
+          "read-only": false,
+          "required": false,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "description"
+        },
+        {
+          "docs": "Indicates whether the key-value is locked.",
+          "name": "locked",
+          "read-only": false,
+          "required": false,
+          "type": {
+            "kind": "boolean"
+          },
+          "wire": "locked"
+        },
+        {
+          "docs": "A value representing the current state of the resource.",
+          "name": "etag",
+          "read-only": false,
+          "required": false,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "etag"
+        }
+      ],
+      "subtypes": {}
+    },
+    "KeyValueFields": {
+      "docs": "Key-value fields.",
+      "extensible": true,
+      "kind": "enum",
+      "name": "KeyValueFields",
+      "value-type": "string",
+      "values": [
+        {
+          "docs": "Key field.",
+          "name": "key",
+          "value": "key"
+        },
+        {
+          "docs": "Label field.",
+          "name": "label",
+          "value": "label"
+        },
+        {
+          "docs": "Content type field.",
+          "name": "content-type",
+          "value": "content_type"
+        },
+        {
+          "docs": "Value field.",
+          "name": "value",
+          "value": "value"
+        },
+        {
+          "docs": "Last modified field.",
+          "name": "last-modified",
+          "value": "last_modified"
+        },
+        {
+          "docs": "Tags field.",
+          "name": "tags",
+          "value": "tags"
+        },
+        {
+          "docs": "Description field.",
+          "name": "description",
+          "value": "description"
+        },
+        {
+          "docs": "Locked field.",
+          "name": "locked",
+          "value": "locked"
+        },
+        {
+          "docs": "Etag field.",
+          "name": "etag",
+          "value": "etag"
+        }
+      ]
+    },
+    "KeyValueFilter": {
+      "additional-properties": null,
+      "base": null,
+      "discriminator": null,
+      "discriminator-value": null,
+      "docs": "Enables filtering of key-values. Syntax reference:\nhttps://aka.ms/azconfig/docs/restapisnapshots",
+      "kind": "model",
+      "name": "KeyValueFilter",
+      "properties": [
+        {
+          "docs": "Filters key-values by their key field.",
+          "name": "key",
+          "read-only": false,
+          "required": true,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "key"
+        },
+        {
+          "docs": "Filters key-values by their label field.",
+          "name": "label",
+          "read-only": false,
+          "required": false,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "label"
+        },
+        {
+          "docs": "Filters key-values by their tags field.",
+          "name": "tags",
+          "read-only": false,
+          "required": false,
+          "type": {
+            "items": {
+              "kind": "string"
+            },
+            "kind": "array"
+          },
+          "wire": "tags"
+        }
+      ],
+      "subtypes": {}
+    },
+    "KeyValueListResult": {
+      "additional-properties": null,
+      "base": null,
+      "discriminator": null,
+      "discriminator-value": null,
+      "docs": "The result of a list request.",
+      "kind": "model",
+      "name": "KeyValueListResult",
+      "properties": [
+        {
+          "docs": "The collection value.",
+          "name": "items",
+          "read-only": false,
+          "required": false,
+          "type": {
+            "items": {
+              "kind": "ref",
+              "name": "KeyValue"
+            },
+            "kind": "array"
+          },
+          "wire": "items"
+        },
+        {
+          "docs": "An identifier representing the returned state of the resource.",
+          "name": "etag",
+          "read-only": false,
+          "required": false,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "etag"
+        },
+        {
+          "docs": "The URI that can be used to request the next set of paged results.",
+          "name": "next-link",
+          "read-only": false,
+          "required": false,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "@nextLink"
+        }
+      ],
+      "subtypes": {}
+    },
+    "Label": {
+      "additional-properties": null,
+      "base": null,
+      "discriminator": null,
+      "discriminator-value": null,
+      "docs": "Labels are used to group key-values.",
+      "kind": "model",
+      "name": "Label",
+      "properties": [
+        {
+          "docs": "The name of the label.",
+          "name": "name",
+          "read-only": false,
+          "required": false,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "name"
+        }
+      ],
+      "subtypes": {}
+    },
+    "LabelFields": {
+      "docs": "Label fields.",
+      "extensible": true,
+      "kind": "enum",
+      "name": "LabelFields",
+      "value-type": "string",
+      "values": [
+        {
+          "docs": "Name field.",
+          "name": "name",
+          "value": "name"
+        }
+      ]
+    },
+    "LabelListResult": {
+      "additional-properties": null,
+      "base": null,
+      "discriminator": null,
+      "discriminator-value": null,
+      "docs": "The result of a list request.",
+      "kind": "model",
+      "name": "LabelListResult",
+      "properties": [
+        {
+          "docs": "The collection value.",
+          "name": "items",
+          "read-only": false,
+          "required": false,
+          "type": {
+            "items": {
+              "kind": "ref",
+              "name": "Label"
+            },
+            "kind": "array"
+          },
+          "wire": "items"
+        },
+        {
+          "docs": "The URI that can be used to request the next set of paged results.",
+          "name": "next-link",
+          "read-only": false,
+          "required": false,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "@nextLink"
+        }
+      ],
+      "subtypes": {}
+    },
+    "OperationDetails": {
+      "additional-properties": null,
+      "base": null,
+      "discriminator": null,
+      "discriminator-value": null,
+      "docs": "Details of a long running operation.",
+      "kind": "model",
+      "name": "OperationDetails",
+      "properties": [
+        {
+          "docs": "The unique id of the operation.",
+          "name": "id",
+          "read-only": false,
+          "required": true,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "id"
+        },
+        {
+          "docs": "The current status of the operation",
+          "name": "status",
+          "read-only": false,
+          "required": true,
+          "type": {
+            "kind": "ref",
+            "name": "OperationState"
+          },
+          "wire": "status"
+        },
+        {
+          "docs": "An error, available when the status is `Failed`, describing why the operation\nfailed.",
+          "name": "error",
+          "read-only": false,
+          "required": false,
+          "type": {
+            "kind": "ref",
+            "name": "CommonError"
+          },
+          "wire": "error"
+        }
+      ],
+      "subtypes": {}
+    },
+    "OperationState": {
+      "docs": "Enum describing allowed operation states.",
+      "extensible": true,
+      "kind": "enum",
+      "name": "OperationState",
+      "value-type": "string",
+      "values": [
+        {
+          "docs": "The operation has not started.",
+          "name": "not-started",
+          "value": "NotStarted"
+        },
+        {
+          "docs": "The operation is in progress.",
+          "name": "running",
+          "value": "Running"
+        },
+        {
+          "docs": "The operation has completed successfully.",
+          "name": "succeeded",
+          "value": "Succeeded"
+        },
+        {
+          "docs": "The operation has failed.",
+          "name": "failed",
+          "value": "Failed"
+        },
+        {
+          "docs": "The operation has been canceled by the user.",
+          "name": "canceled",
+          "value": "Canceled"
+        }
+      ]
+    },
+    "PutKeyValueRequestContentType": {
+      "extensible": false,
+      "kind": "enum",
+      "name": "PutKeyValueRequestContentType",
+      "value-type": "string",
+      "values": [
+        {
+          "name": "application-vnd-microsoft-appconfig-kv-json",
+          "value": "application/vnd.microsoft.appconfig.kv+json"
+        },
+        {
+          "name": "application-vnd-microsoft-appconfig-kvset-json",
+          "value": "application/vnd.microsoft.appconfig.kvset+json"
+        },
+        {
+          "name": "application-json",
+          "value": "application/json"
+        },
+        {
+          "name": "text-json",
+          "value": "text/json"
+        },
+        {
+          "name": "application-any-json",
+          "value": "application/*+json"
+        },
+        {
+          "name": "application-json-patch-json",
+          "value": "application/json-patch+json"
+        }
+      ]
+    },
+    "Snapshot": {
+      "additional-properties": null,
+      "base": null,
+      "discriminator": null,
+      "discriminator-value": null,
+      "docs": "A snapshot is a named, immutable subset of an App Configuration store's key-values.",
+      "kind": "model",
+      "name": "Snapshot",
+      "properties": [
+        {
+          "docs": "The name of the snapshot.",
+          "name": "name",
+          "read-only": true,
+          "required": true,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "name"
+        },
+        {
+          "docs": "The current status of the snapshot.",
+          "name": "status",
+          "read-only": true,
+          "required": false,
+          "type": {
+            "kind": "ref",
+            "name": "SnapshotStatus"
+          },
+          "wire": "status"
+        },
+        {
+          "docs": "A list of filters used to filter the key-values included in the snapshot.",
+          "name": "filters",
+          "read-only": false,
+          "required": true,
+          "type": {
+            "items": {
+              "kind": "ref",
+              "name": "KeyValueFilter"
+            },
+            "kind": "array"
+          },
+          "wire": "filters"
+        },
+        {
+          "docs": "The composition type describes how the key-values within the snapshot are\ncomposed. The 'key' composition type ensures there are no two key-values\ncontaining the same key. The 'key_label' composition type ensures there are no\ntwo key-values containing the same key and label.",
+          "name": "composition-type",
+          "read-only": false,
+          "required": false,
+          "type": {
+            "kind": "ref",
+            "name": "CompositionType"
+          },
+          "wire": "composition_type"
+        },
+        {
+          "docs": "The time that the snapshot was created.",
+          "name": "created",
+          "read-only": true,
+          "required": false,
+          "type": {
+            "encoding": "rfc3339",
+            "kind": "datetime"
+          },
+          "wire": "created"
+        },
+        {
+          "docs": "The time that the snapshot will expire.",
+          "name": "expires",
+          "read-only": true,
+          "required": false,
+          "type": {
+            "encoding": "rfc3339",
+            "kind": "datetime"
+          },
+          "wire": "expires"
+        },
+        {
+          "docs": "The amount of time, in seconds, that a snapshot will remain in the archived\nstate before expiring. This property is only writable during the creation of a\nsnapshot. If not specified, the default lifetime of key-value revisions will be\nused.",
+          "name": "retention-period",
+          "read-only": false,
+          "required": false,
+          "type": {
+            "kind": "int64"
+          },
+          "wire": "retention_period"
+        },
+        {
+          "docs": "The size in bytes of the snapshot.",
+          "name": "size",
+          "read-only": true,
+          "required": false,
+          "type": {
+            "kind": "int64"
+          },
+          "wire": "size"
+        },
+        {
+          "docs": "The amount of key-values in the snapshot.",
+          "name": "items-count",
+          "read-only": true,
+          "required": false,
+          "type": {
+            "kind": "int64"
+          },
+          "wire": "items_count"
+        },
+        {
+          "docs": "The tags of the snapshot.",
+          "name": "tags",
+          "read-only": false,
+          "required": false,
+          "type": {
+            "kind": "dict",
+            "values": {
+              "kind": "string"
+            }
+          },
+          "wire": "tags"
+        },
+        {
+          "docs": "The description of the snapshot.",
+          "name": "description",
+          "read-only": false,
+          "required": false,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "description"
+        },
+        {
+          "docs": "A value representing the current state of the snapshot.",
+          "name": "etag",
+          "read-only": true,
+          "required": false,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "etag"
+        }
+      ],
+      "subtypes": {}
+    },
+    "SnapshotFields": {
+      "docs": "Snapshot fields.",
+      "extensible": true,
+      "kind": "enum",
+      "name": "SnapshotFields",
+      "value-type": "string",
+      "values": [
+        {
+          "docs": "Name field.",
+          "name": "name",
+          "value": "name"
+        },
+        {
+          "docs": "Status field.",
+          "name": "status",
+          "value": "status"
+        },
+        {
+          "docs": "Filters field.",
+          "name": "filters",
+          "value": "filters"
+        },
+        {
+          "docs": "Composition type field.",
+          "name": "composition-type",
+          "value": "composition_type"
+        },
+        {
+          "docs": "Created field.",
+          "name": "created",
+          "value": "created"
+        },
+        {
+          "docs": "Expires field.",
+          "name": "expires",
+          "value": "expires"
+        },
+        {
+          "docs": "Retention period field.",
+          "name": "retention-period",
+          "value": "retention_period"
+        },
+        {
+          "docs": "Size field.",
+          "name": "size",
+          "value": "size"
+        },
+        {
+          "docs": "Items count field.",
+          "name": "items-count",
+          "value": "items_count"
+        },
+        {
+          "docs": "Tags field.",
+          "name": "tags",
+          "value": "tags"
+        },
+        {
+          "docs": "Description field.",
+          "name": "description",
+          "value": "description"
+        },
+        {
+          "docs": "Etag field.",
+          "name": "etag",
+          "value": "etag"
+        }
+      ]
+    },
+    "SnapshotListResult": {
+      "additional-properties": null,
+      "base": null,
+      "discriminator": null,
+      "discriminator-value": null,
+      "docs": "The result of a snapshot list request.",
+      "kind": "model",
+      "name": "SnapshotListResult",
+      "properties": [
+        {
+          "docs": "The collection value.",
+          "name": "items",
+          "read-only": false,
+          "required": false,
+          "type": {
+            "items": {
+              "kind": "ref",
+              "name": "Snapshot"
+            },
+            "kind": "array"
+          },
+          "wire": "items"
+        },
+        {
+          "docs": "The URI that can be used to request the next set of paged results.",
+          "name": "next-link",
+          "read-only": false,
+          "required": false,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "@nextLink"
+        }
+      ],
+      "subtypes": {}
+    },
+    "SnapshotStatus": {
+      "docs": "Snapshot status.",
+      "extensible": true,
+      "kind": "enum",
+      "name": "SnapshotStatus",
+      "value-type": "string",
+      "values": [
+        {
+          "docs": "Provisioning",
+          "name": "provisioning",
+          "value": "provisioning"
+        },
+        {
+          "docs": "Ready",
+          "name": "ready",
+          "value": "ready"
+        },
+        {
+          "docs": "Archived",
+          "name": "archived",
+          "value": "archived"
+        },
+        {
+          "docs": "Failed",
+          "name": "failed",
+          "value": "failed"
+        }
+      ]
+    },
+    "SnapshotUpdateParameters": {
+      "additional-properties": null,
+      "base": null,
+      "discriminator": null,
+      "discriminator-value": null,
+      "docs": "Parameters used to update a snapshot.",
+      "kind": "model",
+      "name": "SnapshotUpdateParameters",
+      "properties": [
+        {
+          "docs": "The desired status of the snapshot.",
+          "name": "status",
+          "read-only": false,
+          "required": false,
+          "type": {
+            "kind": "ref",
+            "name": "SnapshotStatus"
+          },
+          "wire": "status"
+        }
+      ],
+      "subtypes": {}
+    },
+    "UpdateSnapshotRequestContentType": {
+      "extensible": false,
+      "kind": "enum",
+      "name": "UpdateSnapshotRequestContentType",
+      "value-type": "string",
+      "values": [
+        {
+          "name": "application-merge-patch-json",
+          "value": "application/merge-patch+json"
+        },
+        {
+          "name": "application-json",
+          "value": "application/json"
+        }
+      ]
+    }
+  }
+}

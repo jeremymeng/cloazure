@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import type { Param } from "../src/descriptor.js";
+import type { Descriptor, Param } from "../src/descriptor.js";
 import { canonicalJson } from "../src/json.js";
-import { codes, emit, emitValid, SPEC_OPTIONS } from "./helpers.js";
+import { assertValidDescriptor, codes, emit, emitValid, SPEC_OPTIONS } from "./helpers.js";
 
 const widgets = `
 /** Widget service. */
@@ -215,6 +215,31 @@ describe("clients, operations and parameters", () => {
     expect(d.service["api-version"]).toBe("2024-01-01");
     expect(d.service["api-versions"]).toEqual(["2024-01-01", "2024-02-01"]);
     expect(d.clients["w-client"].params[0].default).toBe("2024-01-01");
+  });
+
+  it("emits one descriptor per declared version for api-version all", async () => {
+    const { outputs, diagnostics } = await emit(
+      `${widgets}
+@added(Versions.v2) @route("/v2") op ping(@query("api-version") apiVersion: string): void;
+`,
+      { "service-id": "widgets.test", "api-version": "all" },
+    );
+    expect(diagnostics.filter((d) => d.severity === "error")).toEqual([]);
+    expect([...outputs.keys()]).toEqual(["widgets.test/2024-01-01.json", "widgets.test/2024-02-01.json"]);
+    const [v1, v2] = [...outputs.values()].map((t) => JSON.parse(t) as Descriptor);
+    for (const d of [v1, v2]) assertValidDescriptor(d);
+    expect([v1.service["api-version"], v2.service["api-version"]]).toEqual(["2024-01-01", "2024-02-01"]);
+    expect(v1.service["api-versions"]).toEqual(v2.service["api-versions"]);
+    expect(v1.operations.ping).toBeUndefined();
+    expect(v2.operations.ping).toBeDefined();
+  });
+
+  it("records the overlay path and git blob in provenance", async () => {
+    const blob = "07f532949e24950ce522a1b383f41913994783ff";
+    const { descriptor: d } = await emitValid(widgets, { "overlay-path": "widgets.test/client.tsp", "overlay-git-blob": blob });
+    expect(d.provenance.overlay).toEqual({ path: "widgets.test/client.tsp", "git-blob": blob });
+    const { descriptor: without } = await emitValid(widgets);
+    expect(without.provenance).not.toHaveProperty("overlay");
   });
 
   it("applies @clientName scoped to clojure", async () => {

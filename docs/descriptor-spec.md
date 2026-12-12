@@ -47,6 +47,7 @@ This is the contract between the TypeScript emitter and the Clojure runtime. Bot
 - `auth` entries: `{"type":"oauth2","scopes":[…]}`, `{"type":"api-key","in":"header","name":"…"}`, or `{"type":"none"}`. ARM uses the oauth2 scope `https://management.azure.com/.default`.
 - `types` keys are the TCGC (cross-language) type names, unchanged (PascalCase); they are identifiers, not data keys.
 - The file is the source content; `content-hash` lives in `index.json`, not in the file.
+- `provenance.overlay` is optional: `{"path": "keyvault.secrets/client.tsp", "git-blob": "<40-hex sha>"}`. It records the cloazure-descriptors overlay the descriptor was compiled from: its repository-relative path (`/`-separated, no `.` or `..` segments) and its git blob SHA (`git hash-object`), which `git log --find-object` maps back to commits. The descriptors commit itself is never recorded; it comes from the release tag or SHA the runtime resolves, so unchanged descriptors stay byte-identical across commits ([ADR 0014](adr/0014-client-customization-overlays.md) decision 7).
 
 ## 3. Client
 ```json
@@ -122,7 +123,7 @@ This is the contract between the TypeScript emitter and the Clojure runtime. Bot
   - **Binary bodies:** `content-types` like `application/octet-stream` with `type` `{"kind":"bytes","encoding":"binary"}`. The request value may be bytes, a String or an InputStream.
   - **Request-map rule:** for `mode: "param"`, the request key is the param `name`, e.g. `:parameters`.
   - The selected request content type supplies the `content-type` header when a body is present; fixtures use the first (and only) entry unless a constant header declares it.
-- **`responses`** is ordered and contains success responses only:
+- **`responses`** is ordered and contains success (2xx) responses only. A non-2xx status that the spec declares as a normal response (for example ARM `checkExistence`'s 404) is dropped with an emitter warning, so the runtime treats it as an error response:
   ```json
   {"status": [200, 201], "type": TypeRef | null, "content-types": ["application/json"],
    "headers": [ {"name": "e-tag", "wire": "ETag", "type": TypeRef} ]}
@@ -150,6 +151,7 @@ This is the contract between the TypeScript emitter and the Clojure runtime. Bot
    "response": {"in": "header", "header": "x-ms-continuation"}}
   ```
   Body continuation instead uses `{"in":"body","path":["@nextToken"]}`. Only the selected response shape's fields appear. Token paging has null `next-link-path` and `next-link-op`, and an empty `next-link-reinject`. Next-link paging has a non-null `next-link-path` and null `continuation`; the two mechanisms cannot be combined.
+- **Emitter mapping** ([ADR 0015](adr/0015-emitter-paging-lro-versions.md)): paths come from TCGC `pageItemsSegments`, `nextLinkSegments` and `continuationToken*Segments`, using JSON wire names. `next-link-reinject` lists only what TCGC reports (`Azure.Core.Legacy.parameterizedNextLink`); a plain `@nextLink` has none, so `api-version` is not added implicitly. A paging operation with neither a next link nor a continuation token, a next link in a response header, a `POST` next link, or both mechanisms at once fails emission.
 
 ## 7. LRO
 ```json
@@ -162,6 +164,8 @@ This is the contract between the TypeScript emitter and the Clojure runtime. Bot
 ```
 - `final-state-via`: `operation-location` | `azure-async-operation` | `location` | `original-uri`. Values follow TCGC/Azure LRO semantics.
 - `result-path`: wire path into the final body when the logical result is nested (TCGC `resultSegments`).
+- `final-type` is the logical result (TCGC `finalResponse.result`, after `result-path`), or null when the operation has no final result.
+- `polling.default-interval-ms`: TypeSpec and TCGC carry no polling interval, so the emitter always writes `1000`; a `Retry-After` response header takes precedence at runtime.
 - The runtime chooses the polling strategy from response headers, in this order: `Operation-Location`, then `Azure-AsyncOperation`, then `Location`, then status on the resource. `final-state-via` decides where the final result comes from. Terminal statuses (case-insensitive) are `succeeded`, `failed` and `canceled`/`cancelled`.
 - For `lro-paging` ops, `paging` describes the final result.
 - TypeSpec Azure core's `custom-link` and `custom-operation-reference` final-state values are not part of v1. The emitter maps `custom-operation-reference` to `operation-location` and emits a warning naming the operation. It fails emission with a clear diagnostic naming the operation on `custom-link`. Supporting `custom-link` (a final-result link in a response-body field) needs a future contract extension. See [ADR 0003](adr/0003-descriptor-v1.md).
@@ -274,7 +278,7 @@ Hand-written, schema-valid descriptors under `spec/descriptor/fixtures/`. Runtim
 
 | Fixture | Covers |
 |---|---|
-| `kv-secrets-mini.json` | endpoint template, path/query params, `mode: param` body, response headers, error type, `api-version` client param |
+| `kv-secrets-mini.json` | endpoint template, path/query params, `mode: param` body, response headers, error type, `api-version` client param, `provenance.overlay` |
 | `paging-next-link.json` | next-link paging with reinjected `api-version` |
 | `paging-continuation.json` | header continuation token |
 | `lro-operation-location.json` | LRO with `final-state-via: operation-location`, `result-path` |

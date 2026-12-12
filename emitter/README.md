@@ -6,10 +6,11 @@ built on `@azure-tools/typespec-client-generator-core` (TCGC) and is **not
 published to npm** in v0: `cloazure-descriptors` builds it from a pinned commit
 of this repository ([`docs/architecture.md`](../docs/architecture.md) §6.1).
 
-W3.1 emits descriptor sections 2-5 and 8-9: service, auth, clients, basic
-operations, parameters and types. Paging, LRO, multi-version output, deriving
-provenance from a specs checkout, and goldens are W3.2. Mapping decisions are
-recorded in [ADR 0013](../docs/adr/0013-emitter-mapping.md).
+It emits every descriptor section: service, auth, clients, operations
+(basic, paging, LRO and LRO paging), parameters and types, one descriptor per
+api-version. Mapping decisions are recorded in
+[ADR 0013](../docs/adr/0013-emitter-mapping.md) and
+[ADR 0015](../docs/adr/0015-emitter-paging-lro-versions.md).
 
 ```sh
 tsp compile . --emit @cloazure/typespec-emitter \
@@ -23,15 +24,17 @@ tsp compile . --emit @cloazure/typespec-emitter \
 | Option | Required | Meaning |
 |---|---|---|
 | `service-id` | yes | Dotted lower-case id from the descriptors manifest, e.g. `keyvault.secrets`. |
-| `api-version` | no | Version to emit. Defaults to the latest version; required for an unversioned service. |
+| `api-version` | no | Version to emit, or `all` for one descriptor per declared version. Defaults to the latest version; required for an unversioned service. |
 | `spec-repo` | yes | Recorded as `provenance.spec-repo`, e.g. `Azure/azure-rest-api-specs`. |
 | `spec-commit` | yes | Recorded as `provenance.spec-commit`; a 40-hex lower-case commit SHA. |
 | `spec-directory` | yes | Recorded as `provenance.spec-directory`; the spec's directory in that repository. |
+| `overlay-path` | with `overlay-git-blob` | Recorded as `provenance.overlay.path`; the overlay's path in cloazure-descriptors, e.g. `keyvault.secrets/client.tsp`. |
+| `overlay-git-blob` | with `overlay-path` | Recorded as `provenance.overlay.git-blob`; the overlay's 40-hex git blob SHA (`git hash-object`). |
 
 The emitter copies the spec source options into `provenance` verbatim and adds
 the compiler, TCGC and emitter versions; it never invents provenance values.
 
-The output is `<service-id>.json` in the emitter output directory, in canonical
+The output is `<service-id>/<api-version>.json` in the emitter output directory, in canonical
 form (sorted keys, 2-space indent, trailing newline). Names are kebab-cased by
 the descriptor spec section 1 algorithm; fix awkward names with
 `@clientName(target, "name", "clojure")` in the service's overlay
@@ -46,5 +49,17 @@ dependencies.
 npm ci          # or npm install
 npm run lint    # eslint + tsc --noEmit
 npm run build   # tsc -> dist/
-npm test        # vitest: inline .tsp programs, output validated against v1.schema.json
+npm test        # fetch pinned specs, then vitest: inline .tsp programs and goldens
 ```
+
+`npm test` first runs `test/goldens/specs.mjs`, which sparse-checks out the
+spec directories pinned in `test/goldens/specs.json` into the gitignored
+`test/goldens/.specs/` (a no-op once it is at that commit; needs `git` and
+network the first time). The goldens test then compiles each service through
+its overlay `test/goldens/<service-id>/client.tsp`, laid out like
+cloazure-descriptors (ADR 0014), for every declared api-version. It checks that
+two compilations give identical bytes, that the output is schema-valid and
+equal to `test/goldens/descriptors/<service-id>/<api-version>.json`, and that
+the installed TypeSpec libraries match the versions in the specs repo's
+`pnpm-lock.yaml` at the pinned commit. After an intended change, regenerate
+with `UPDATE_GOLDENS=1 npx vitest run test/goldens.test.ts` and review the diff.

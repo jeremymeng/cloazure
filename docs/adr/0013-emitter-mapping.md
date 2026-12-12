@@ -1,6 +1,7 @@
 # ADR 0013: Emitter mapping of clients, operations, parameters and types
 
-- Status: accepted
+- Status: accepted; paging, LRO, `api-version: all`, the output path and
+  provenance are extended by [ADR 0015](0015-emitter-paging-lro-versions.md)
 - Date: 2026-12-11
 - Sources: [W3.1](https://github.com/jeremymeng/cloazure/issues/26),
   [descriptor spec](../descriptor-spec.md) sections 1-5 and 8-9,

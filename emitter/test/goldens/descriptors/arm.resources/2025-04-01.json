@@ -1,0 +1,7172 @@
+{
+  "auth": [
+    {
+      "scopes": [
+        "https://management.azure.com/.default"
+      ],
+      "type": "oauth2"
+    }
+  ],
+  "clients": {
+    "operations": {
+      "endpoint": {
+        "params": [
+          {
+            "client-param": true,
+            "default": "https://management.azure.com",
+            "docs": "Service host",
+            "in": "endpoint",
+            "name": "endpoint",
+            "required": true,
+            "style": null,
+            "type": {
+              "format": "url",
+              "kind": "string"
+            },
+            "wire": "endpoint"
+          }
+        ],
+        "template": "{endpoint}"
+      },
+      "name": "operations",
+      "operations": [
+        "operations-list"
+      ],
+      "params": [],
+      "parent": "resources-client"
+    },
+    "provider-resource-types": {
+      "endpoint": {
+        "params": [
+          {
+            "client-param": true,
+            "default": "https://management.azure.com",
+            "docs": "Service host",
+            "in": "endpoint",
+            "name": "endpoint",
+            "required": true,
+            "style": null,
+            "type": {
+              "format": "url",
+              "kind": "string"
+            },
+            "wire": "endpoint"
+          }
+        ],
+        "template": "{endpoint}"
+      },
+      "name": "provider-resource-types",
+      "operations": [
+        "provider-resource-types-list"
+      ],
+      "params": [],
+      "parent": "resources-client"
+    },
+    "providers": {
+      "endpoint": {
+        "params": [
+          {
+            "client-param": true,
+            "default": "https://management.azure.com",
+            "docs": "Service host",
+            "in": "endpoint",
+            "name": "endpoint",
+            "required": true,
+            "style": null,
+            "type": {
+              "format": "url",
+              "kind": "string"
+            },
+            "wire": "endpoint"
+          }
+        ],
+        "template": "{endpoint}"
+      },
+      "name": "providers",
+      "operations": [
+        "providers-list-at-tenant-scope",
+        "providers-unregister",
+        "providers-register-at-management-group-scope",
+        "providers-provider-permissions",
+        "providers-register",
+        "providers-list",
+        "providers-get",
+        "providers-get-at-tenant-scope"
+      ],
+      "params": [],
+      "parent": "resources-client"
+    },
+    "resource-groups": {
+      "endpoint": {
+        "params": [
+          {
+            "client-param": true,
+            "default": "https://management.azure.com",
+            "docs": "Service host",
+            "in": "endpoint",
+            "name": "endpoint",
+            "required": true,
+            "style": null,
+            "type": {
+              "format": "url",
+              "kind": "string"
+            },
+            "wire": "endpoint"
+          }
+        ],
+        "template": "{endpoint}"
+      },
+      "name": "resource-groups",
+      "operations": [
+        "resource-groups-get",
+        "resource-groups-check-existence",
+        "resource-groups-create-or-update",
+        "resource-groups-update",
+        "resource-groups-delete",
+        "resource-groups-list",
+        "resource-groups-export-template"
+      ],
+      "params": [],
+      "parent": "resources-client"
+    },
+    "resources": {
+      "endpoint": {
+        "params": [
+          {
+            "client-param": true,
+            "default": "https://management.azure.com",
+            "docs": "Service host",
+            "in": "endpoint",
+            "name": "endpoint",
+            "required": true,
+            "style": null,
+            "type": {
+              "format": "url",
+              "kind": "string"
+            },
+            "wire": "endpoint"
+          }
+        ],
+        "template": "{endpoint}"
+      },
+      "name": "resources",
+      "operations": [
+        "resources-list-by-resource-group",
+        "resources-move-resources",
+        "resources-validate-move-resources",
+        "resources-check-existence-by-id",
+        "resources-get-by-id",
+        "resources-create-or-update-by-id",
+        "resources-update-by-id",
+        "resources-delete-by-id",
+        "resources-check-existence",
+        "resources-get",
+        "resources-create-or-update",
+        "resources-update",
+        "resources-delete",
+        "resources-list"
+      ],
+      "params": [],
+      "parent": "resources-client"
+    },
+    "resources-client": {
+      "docs": "Provides operations for working with resources and resource groups.",
+      "endpoint": {
+        "params": [
+          {
+            "client-param": true,
+            "default": "https://management.azure.com",
+            "docs": "Service host",
+            "in": "endpoint",
+            "name": "endpoint",
+            "required": true,
+            "style": null,
+            "type": {
+              "format": "url",
+              "kind": "string"
+            },
+            "wire": "endpoint"
+          }
+        ],
+        "template": "{endpoint}"
+      },
+      "name": "resources-client",
+      "operations": [],
+      "params": [
+        {
+          "client-param": true,
+          "default": "2025-04-01",
+          "docs": "The API version to use for this operation.",
+          "in": "query",
+          "name": "api-version",
+          "required": true,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "api-version"
+        },
+        {
+          "client-param": true,
+          "docs": "The ID of the target subscription. The value must be an UUID.",
+          "in": "path",
+          "name": "subscription-id",
+          "required": true,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "subscriptionId"
+        }
+      ],
+      "parent": null
+    },
+    "tags": {
+      "endpoint": {
+        "params": [
+          {
+            "client-param": true,
+            "default": "https://management.azure.com",
+            "docs": "Service host",
+            "in": "endpoint",
+            "name": "endpoint",
+            "required": true,
+            "style": null,
+            "type": {
+              "format": "url",
+              "kind": "string"
+            },
+            "wire": "endpoint"
+          }
+        ],
+        "template": "{endpoint}"
+      },
+      "name": "tags",
+      "operations": [
+        "tags-get-at-scope",
+        "tags-create-or-update-at-scope",
+        "tags-update-at-scope",
+        "tags-delete-at-scope",
+        "tags-delete-value",
+        "tags-create-or-update-value",
+        "tags-create-or-update",
+        "tags-delete",
+        "tags-list"
+      ],
+      "params": [],
+      "parent": "resources-client"
+    }
+  },
+  "descriptor-version": 1,
+  "operations": {
+    "operations-list": {
+      "body": null,
+      "client": "operations",
+      "deprecated": false,
+      "docs": "List the operations for the provider",
+      "error": {
+        "type": {
+          "kind": "ref",
+          "name": "CloudError"
+        }
+      },
+      "http": {
+        "method": "get",
+        "path": "/providers/Microsoft.Resources/operations"
+      },
+      "kind": "paging",
+      "lro": null,
+      "name": "operations-list",
+      "paging": {
+        "continuation": null,
+        "item-path": [
+          "value"
+        ],
+        "next-link-op": null,
+        "next-link-path": [
+          "nextLink"
+        ],
+        "next-link-reinject": []
+      },
+      "params": [
+        {
+          "client-param": true,
+          "name": "api-version"
+        },
+        {
+          "client-param": false,
+          "constant": "application/json",
+          "in": "header",
+          "name": "accept",
+          "required": true,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "Accept"
+        }
+      ],
+      "responses": [
+        {
+          "content-types": [
+            "application/json"
+          ],
+          "headers": [],
+          "status": [
+            200
+          ],
+          "type": {
+            "kind": "ref",
+            "name": "OperationListResult"
+          }
+        }
+      ],
+      "wire": "list"
+    },
+    "provider-resource-types-list": {
+      "body": null,
+      "client": "provider-resource-types",
+      "deprecated": false,
+      "docs": "List the resource types for a specified resource provider.",
+      "error": {
+        "type": {
+          "kind": "ref",
+          "name": "CloudError"
+        }
+      },
+      "http": {
+        "method": "get",
+        "path": "/subscriptions/{subscriptionId}/providers/{resourceProviderNamespace}/resourceTypes"
+      },
+      "kind": "basic",
+      "lro": null,
+      "name": "provider-resource-types-list",
+      "paging": null,
+      "params": [
+        {
+          "client-param": true,
+          "name": "api-version"
+        },
+        {
+          "client-param": true,
+          "name": "subscription-id"
+        },
+        {
+          "client-param": false,
+          "docs": "The $expand query parameter.",
+          "in": "query",
+          "name": "expand",
+          "required": false,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "$expand"
+        },
+        {
+          "client-param": false,
+          "docs": "The namespace of the resource provider.",
+          "in": "path",
+          "name": "resource-provider-namespace",
+          "required": true,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "resourceProviderNamespace"
+        },
+        {
+          "client-param": false,
+          "constant": "application/json",
+          "in": "header",
+          "name": "accept",
+          "required": true,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "Accept"
+        }
+      ],
+      "responses": [
+        {
+          "content-types": [
+            "application/json"
+          ],
+          "headers": [],
+          "status": [
+            200
+          ],
+          "type": {
+            "kind": "ref",
+            "name": "ProviderResourceTypeListResult"
+          }
+        }
+      ],
+      "wire": "list"
+    },
+    "providers-get": {
+      "body": null,
+      "client": "providers",
+      "deprecated": false,
+      "docs": "Gets the specified resource provider.",
+      "error": {
+        "type": {
+          "kind": "ref",
+          "name": "CloudError"
+        }
+      },
+      "http": {
+        "method": "get",
+        "path": "/subscriptions/{subscriptionId}/providers/{resourceProviderNamespace}"
+      },
+      "kind": "basic",
+      "lro": null,
+      "name": "providers-get",
+      "paging": null,
+      "params": [
+        {
+          "client-param": true,
+          "name": "api-version"
+        },
+        {
+          "client-param": false,
+          "docs": "The $expand query parameter. For example, to include property aliases in response, use $expand=resourceTypes/aliases.",
+          "in": "query",
+          "name": "expand",
+          "required": false,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "$expand"
+        },
+        {
+          "client-param": false,
+          "docs": "The namespace of the resource provider.",
+          "in": "path",
+          "name": "resource-provider-namespace",
+          "required": true,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "resourceProviderNamespace"
+        },
+        {
+          "client-param": true,
+          "name": "subscription-id"
+        },
+        {
+          "client-param": false,
+          "constant": "application/json",
+          "in": "header",
+          "name": "accept",
+          "required": true,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "Accept"
+        }
+      ],
+      "responses": [
+        {
+          "content-types": [
+            "application/json"
+          ],
+          "headers": [],
+          "status": [
+            200
+          ],
+          "type": {
+            "kind": "ref",
+            "name": "Provider"
+          }
+        }
+      ],
+      "wire": "get"
+    },
+    "providers-get-at-tenant-scope": {
+      "body": null,
+      "client": "providers",
+      "deprecated": false,
+      "docs": "Gets the specified resource provider at the tenant level.",
+      "error": {
+        "type": {
+          "kind": "ref",
+          "name": "CloudError"
+        }
+      },
+      "http": {
+        "method": "get",
+        "path": "/providers/{resourceProviderNamespace}"
+      },
+      "kind": "basic",
+      "lro": null,
+      "name": "providers-get-at-tenant-scope",
+      "paging": null,
+      "params": [
+        {
+          "client-param": true,
+          "name": "api-version"
+        },
+        {
+          "client-param": false,
+          "docs": "The $expand query parameter. For example, to include property aliases in response, use $expand=resourceTypes/aliases.",
+          "in": "query",
+          "name": "expand",
+          "required": false,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "$expand"
+        },
+        {
+          "client-param": false,
+          "docs": "The namespace of the resource provider.",
+          "in": "path",
+          "name": "resource-provider-namespace",
+          "required": true,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "resourceProviderNamespace"
+        },
+        {
+          "client-param": false,
+          "constant": "application/json",
+          "in": "header",
+          "name": "accept",
+          "required": true,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "Accept"
+        }
+      ],
+      "responses": [
+        {
+          "content-types": [
+            "application/json"
+          ],
+          "headers": [],
+          "status": [
+            200
+          ],
+          "type": {
+            "kind": "ref",
+            "name": "Provider"
+          }
+        }
+      ],
+      "wire": "getAtTenantScope"
+    },
+    "providers-list": {
+      "body": null,
+      "client": "providers",
+      "deprecated": false,
+      "docs": "Gets all resource providers for a subscription.",
+      "error": {
+        "type": {
+          "kind": "ref",
+          "name": "CloudError"
+        }
+      },
+      "http": {
+        "method": "get",
+        "path": "/subscriptions/{subscriptionId}/providers"
+      },
+      "kind": "paging",
+      "lro": null,
+      "name": "providers-list",
+      "paging": {
+        "continuation": null,
+        "item-path": [
+          "value"
+        ],
+        "next-link-op": null,
+        "next-link-path": [
+          "nextLink"
+        ],
+        "next-link-reinject": []
+      },
+      "params": [
+        {
+          "client-param": true,
+          "name": "api-version"
+        },
+        {
+          "client-param": false,
+          "docs": "The properties to include in the results. For example, use &$expand=metadata in the query string to retrieve resource provider metadata. To include property aliases in response, use $expand=resourceTypes/aliases.",
+          "in": "query",
+          "name": "expand",
+          "required": false,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "$expand"
+        },
+        {
+          "client-param": true,
+          "name": "subscription-id"
+        },
+        {
+          "client-param": false,
+          "constant": "application/json",
+          "in": "header",
+          "name": "accept",
+          "required": true,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "Accept"
+        }
+      ],
+      "responses": [
+        {
+          "content-types": [
+            "application/json"
+          ],
+          "headers": [],
+          "status": [
+            200
+          ],
+          "type": {
+            "kind": "ref",
+            "name": "ProviderListResult"
+          }
+        }
+      ],
+      "wire": "list"
+    },
+    "providers-list-at-tenant-scope": {
+      "body": null,
+      "client": "providers",
+      "deprecated": false,
+      "docs": "Gets all resource providers for the tenant.",
+      "error": {
+        "type": {
+          "kind": "ref",
+          "name": "CloudError"
+        }
+      },
+      "http": {
+        "method": "get",
+        "path": "/providers"
+      },
+      "kind": "paging",
+      "lro": null,
+      "name": "providers-list-at-tenant-scope",
+      "paging": {
+        "continuation": null,
+        "item-path": [
+          "value"
+        ],
+        "next-link-op": null,
+        "next-link-path": [
+          "nextLink"
+        ],
+        "next-link-reinject": []
+      },
+      "params": [
+        {
+          "client-param": true,
+          "name": "api-version"
+        },
+        {
+          "client-param": false,
+          "docs": "The properties to include in the results.",
+          "in": "query",
+          "name": "expand",
+          "required": false,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "$expand"
+        },
+        {
+          "client-param": false,
+          "constant": "application/json",
+          "in": "header",
+          "name": "accept",
+          "required": true,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "Accept"
+        }
+      ],
+      "responses": [
+        {
+          "content-types": [
+            "application/json"
+          ],
+          "headers": [],
+          "status": [
+            200
+          ],
+          "type": {
+            "kind": "ref",
+            "name": "ProviderListResult"
+          }
+        }
+      ],
+      "wire": "listAtTenantScope"
+    },
+    "providers-provider-permissions": {
+      "body": null,
+      "client": "providers",
+      "deprecated": false,
+      "docs": "Get the provider permissions.",
+      "error": {
+        "type": {
+          "kind": "ref",
+          "name": "CloudError"
+        }
+      },
+      "http": {
+        "method": "get",
+        "path": "/subscriptions/{subscriptionId}/providers/{resourceProviderNamespace}/providerPermissions"
+      },
+      "kind": "basic",
+      "lro": null,
+      "name": "providers-provider-permissions",
+      "paging": null,
+      "params": [
+        {
+          "client-param": true,
+          "name": "api-version"
+        },
+        {
+          "client-param": true,
+          "name": "subscription-id"
+        },
+        {
+          "client-param": false,
+          "docs": "The namespace of the resource provider.",
+          "in": "path",
+          "name": "resource-provider-namespace",
+          "required": true,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "resourceProviderNamespace"
+        },
+        {
+          "client-param": false,
+          "constant": "application/json",
+          "in": "header",
+          "name": "accept",
+          "required": true,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "Accept"
+        }
+      ],
+      "responses": [
+        {
+          "content-types": [
+            "application/json"
+          ],
+          "headers": [],
+          "status": [
+            200
+          ],
+          "type": {
+            "kind": "ref",
+            "name": "ProviderPermissionListResult"
+          }
+        }
+      ],
+      "wire": "providerPermissions"
+    },
+    "providers-register": {
+      "body": {
+        "content-types": [
+          "application/json"
+        ],
+        "mode": "param",
+        "param": {
+          "name": "properties",
+          "required": false,
+          "type": {
+            "kind": "ref",
+            "name": "ProviderRegistrationRequest"
+          }
+        }
+      },
+      "client": "providers",
+      "deprecated": false,
+      "docs": "Registers a subscription with a resource provider.",
+      "error": {
+        "type": {
+          "kind": "ref",
+          "name": "CloudError"
+        }
+      },
+      "http": {
+        "method": "post",
+        "path": "/subscriptions/{subscriptionId}/providers/{resourceProviderNamespace}/register"
+      },
+      "kind": "basic",
+      "lro": null,
+      "name": "providers-register",
+      "paging": null,
+      "params": [
+        {
+          "client-param": true,
+          "name": "api-version"
+        },
+        {
+          "client-param": true,
+          "name": "subscription-id"
+        },
+        {
+          "client-param": false,
+          "docs": "The namespace of the resource provider to register.",
+          "in": "path",
+          "name": "resource-provider-namespace",
+          "required": true,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "resourceProviderNamespace"
+        },
+        {
+          "client-param": false,
+          "constant": "application/json",
+          "docs": "Body parameter's content type. Known values are application/json",
+          "in": "header",
+          "name": "content-type",
+          "required": false,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "Content-Type"
+        },
+        {
+          "client-param": false,
+          "constant": "application/json",
+          "in": "header",
+          "name": "accept",
+          "required": true,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "Accept"
+        }
+      ],
+      "responses": [
+        {
+          "content-types": [
+            "application/json"
+          ],
+          "headers": [],
+          "status": [
+            200
+          ],
+          "type": {
+            "kind": "ref",
+            "name": "Provider"
+          }
+        }
+      ],
+      "wire": "register"
+    },
+    "providers-register-at-management-group-scope": {
+      "body": null,
+      "client": "providers",
+      "deprecated": false,
+      "docs": "Registers a management group with a resource provider. Use this operation to register a resource provider with resource types that can be deployed at the management group scope. It does not recursively register subscriptions within the management group. Instead, you must register subscriptions individually.",
+      "error": {
+        "type": {
+          "kind": "ref",
+          "name": "CloudError"
+        }
+      },
+      "http": {
+        "method": "post",
+        "path": "/providers/Microsoft.Management/managementGroups/{groupId}/providers/{resourceProviderNamespace}/register"
+      },
+      "kind": "basic",
+      "lro": null,
+      "name": "providers-register-at-management-group-scope",
+      "paging": null,
+      "params": [
+        {
+          "client-param": true,
+          "name": "api-version"
+        },
+        {
+          "client-param": false,
+          "docs": "The management group ID.The namespace of the resource provider to register.",
+          "in": "path",
+          "name": "resource-provider-namespace",
+          "required": true,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "resourceProviderNamespace"
+        },
+        {
+          "client-param": false,
+          "in": "path",
+          "name": "group-id",
+          "required": true,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "groupId"
+        }
+      ],
+      "responses": [
+        {
+          "content-types": [],
+          "headers": [],
+          "status": [
+            200
+          ],
+          "type": null
+        }
+      ],
+      "wire": "registerAtManagementGroupScope"
+    },
+    "providers-unregister": {
+      "body": null,
+      "client": "providers",
+      "deprecated": false,
+      "docs": "Unregisters a subscription from a resource provider.",
+      "error": {
+        "type": {
+          "kind": "ref",
+          "name": "CloudError"
+        }
+      },
+      "http": {
+        "method": "post",
+        "path": "/subscriptions/{subscriptionId}/providers/{resourceProviderNamespace}/unregister"
+      },
+      "kind": "basic",
+      "lro": null,
+      "name": "providers-unregister",
+      "paging": null,
+      "params": [
+        {
+          "client-param": true,
+          "name": "api-version"
+        },
+        {
+          "client-param": true,
+          "name": "subscription-id"
+        },
+        {
+          "client-param": false,
+          "docs": "The namespace of the resource provider to unregister.",
+          "in": "path",
+          "name": "resource-provider-namespace",
+          "required": true,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "resourceProviderNamespace"
+        },
+        {
+          "client-param": false,
+          "constant": "application/json",
+          "in": "header",
+          "name": "accept",
+          "required": true,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "Accept"
+        }
+      ],
+      "responses": [
+        {
+          "content-types": [
+            "application/json"
+          ],
+          "headers": [],
+          "status": [
+            200
+          ],
+          "type": {
+            "kind": "ref",
+            "name": "Provider"
+          }
+        }
+      ],
+      "wire": "unregister"
+    },
+    "resource-groups-check-existence": {
+      "body": null,
+      "client": "resource-groups",
+      "deprecated": false,
+      "docs": "Checks whether a resource group exists.",
+      "error": {
+        "type": {
+          "kind": "ref",
+          "name": "CloudError"
+        }
+      },
+      "http": {
+        "method": "head",
+        "path": "/subscriptions/{subscriptionId}/resourcegroups/{resourceGroupName}"
+      },
+      "kind": "basic",
+      "lro": null,
+      "name": "resource-groups-check-existence",
+      "paging": null,
+      "params": [
+        {
+          "client-param": true,
+          "name": "api-version"
+        },
+        {
+          "client-param": true,
+          "name": "subscription-id"
+        },
+        {
+          "client-param": false,
+          "docs": "The name of the resource group to get. The name is case insensitive.",
+          "in": "path",
+          "name": "resource-group-name",
+          "required": true,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "resourceGroupName"
+        }
+      ],
+      "responses": [
+        {
+          "content-types": [],
+          "headers": [],
+          "status": [
+            204
+          ],
+          "type": null
+        }
+      ],
+      "wire": "checkExistence"
+    },
+    "resource-groups-create-or-update": {
+      "body": {
+        "content-types": [
+          "application/json"
+        ],
+        "mode": "param",
+        "param": {
+          "name": "parameters",
+          "required": true,
+          "type": {
+            "kind": "ref",
+            "name": "ResourceGroup"
+          }
+        }
+      },
+      "client": "resource-groups",
+      "deprecated": false,
+      "docs": "Creates or updates a resource group.",
+      "error": {
+        "type": {
+          "kind": "ref",
+          "name": "CloudError"
+        }
+      },
+      "http": {
+        "method": "put",
+        "path": "/subscriptions/{subscriptionId}/resourcegroups/{resourceGroupName}"
+      },
+      "kind": "basic",
+      "lro": null,
+      "name": "resource-groups-create-or-update",
+      "paging": null,
+      "params": [
+        {
+          "client-param": true,
+          "name": "api-version"
+        },
+        {
+          "client-param": true,
+          "name": "subscription-id"
+        },
+        {
+          "client-param": false,
+          "docs": "The name of the resource group to get. The name is case insensitive.",
+          "in": "path",
+          "name": "resource-group-name",
+          "required": true,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "resourceGroupName"
+        },
+        {
+          "client-param": false,
+          "constant": "application/json",
+          "docs": "Body parameter's content type. Known values are application/json",
+          "in": "header",
+          "name": "content-type",
+          "required": true,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "Content-Type"
+        },
+        {
+          "client-param": false,
+          "constant": "application/json",
+          "in": "header",
+          "name": "accept",
+          "required": true,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "Accept"
+        }
+      ],
+      "responses": [
+        {
+          "content-types": [
+            "application/json"
+          ],
+          "headers": [],
+          "status": [
+            200,
+            201
+          ],
+          "type": {
+            "kind": "ref",
+            "name": "ResourceGroup"
+          }
+        }
+      ],
+      "wire": "createOrUpdate"
+    },
+    "resource-groups-delete": {
+      "body": null,
+      "client": "resource-groups",
+      "deprecated": false,
+      "docs": "When you delete a resource group, all of its resources are also deleted. Deleting a resource group deletes all of its template deployments and currently stored operations.",
+      "error": {
+        "type": {
+          "kind": "ref",
+          "name": "CloudError"
+        }
+      },
+      "http": {
+        "method": "delete",
+        "path": "/subscriptions/{subscriptionId}/resourcegroups/{resourceGroupName}"
+      },
+      "kind": "lro",
+      "lro": {
+        "final-state-via": "location",
+        "final-type": null,
+        "polling": {
+          "default-interval-ms": 1000
+        },
+        "result-path": null
+      },
+      "name": "resource-groups-delete",
+      "paging": null,
+      "params": [
+        {
+          "client-param": true,
+          "name": "api-version"
+        },
+        {
+          "client-param": true,
+          "name": "subscription-id"
+        },
+        {
+          "client-param": false,
+          "docs": "The name of the resource group to get. The name is case insensitive.",
+          "in": "path",
+          "name": "resource-group-name",
+          "required": true,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "resourceGroupName"
+        },
+        {
+          "client-param": false,
+          "docs": "The resource types you want to force delete. Currently, only the following is supported: forceDeletionTypes=Microsoft.Compute/virtualMachines,Microsoft.Compute/virtualMachineScaleSets",
+          "in": "query",
+          "name": "force-deletion-types",
+          "required": false,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "forceDeletionTypes"
+        }
+      ],
+      "responses": [
+        {
+          "content-types": [],
+          "headers": [],
+          "status": [
+            200
+          ],
+          "type": null
+        },
+        {
+          "content-types": [],
+          "headers": [
+            {
+              "name": "location",
+              "type": {
+                "kind": "string"
+              },
+              "wire": "Location"
+            },
+            {
+              "name": "retry-after",
+              "type": {
+                "kind": "int32"
+              },
+              "wire": "Retry-After"
+            }
+          ],
+          "status": [
+            202
+          ],
+          "type": null
+        }
+      ],
+      "wire": "delete"
+    },
+    "resource-groups-export-template": {
+      "body": {
+        "content-types": [
+          "application/json"
+        ],
+        "mode": "param",
+        "param": {
+          "name": "parameters",
+          "required": true,
+          "type": {
+            "kind": "ref",
+            "name": "ExportTemplateRequest"
+          }
+        }
+      },
+      "client": "resource-groups",
+      "deprecated": false,
+      "docs": "Captures the specified resource group as a template.",
+      "error": {
+        "type": {
+          "kind": "ref",
+          "name": "CloudError"
+        }
+      },
+      "http": {
+        "method": "post",
+        "path": "/subscriptions/{subscriptionId}/resourcegroups/{resourceGroupName}/exportTemplate"
+      },
+      "kind": "lro",
+      "lro": {
+        "final-state-via": "location",
+        "final-type": {
+          "kind": "ref",
+          "name": "ResourceGroupExportResult"
+        },
+        "polling": {
+          "default-interval-ms": 1000
+        },
+        "result-path": null
+      },
+      "name": "resource-groups-export-template",
+      "paging": null,
+      "params": [
+        {
+          "client-param": true,
+          "name": "api-version"
+        },
+        {
+          "client-param": true,
+          "name": "subscription-id"
+        },
+        {
+          "client-param": false,
+          "docs": "The name of the resource group to get. The name is case insensitive.",
+          "in": "path",
+          "name": "resource-group-name",
+          "required": true,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "resourceGroupName"
+        },
+        {
+          "client-param": false,
+          "constant": "application/json",
+          "docs": "Body parameter's content type. Known values are application/json",
+          "in": "header",
+          "name": "content-type",
+          "required": true,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "Content-Type"
+        },
+        {
+          "client-param": false,
+          "constant": "application/json",
+          "in": "header",
+          "name": "accept",
+          "required": true,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "Accept"
+        }
+      ],
+      "responses": [
+        {
+          "content-types": [
+            "application/json"
+          ],
+          "headers": [],
+          "status": [
+            200
+          ],
+          "type": {
+            "kind": "ref",
+            "name": "ResourceGroupExportResult"
+          }
+        },
+        {
+          "content-types": [],
+          "headers": [
+            {
+              "name": "location",
+              "type": {
+                "kind": "string"
+              },
+              "wire": "Location"
+            },
+            {
+              "name": "retry-after",
+              "type": {
+                "kind": "int32"
+              },
+              "wire": "Retry-After"
+            }
+          ],
+          "status": [
+            202
+          ],
+          "type": null
+        }
+      ],
+      "wire": "exportTemplate"
+    },
+    "resource-groups-get": {
+      "body": null,
+      "client": "resource-groups",
+      "deprecated": false,
+      "docs": "Gets a resource group.",
+      "error": {
+        "type": {
+          "kind": "ref",
+          "name": "CloudError"
+        }
+      },
+      "http": {
+        "method": "get",
+        "path": "/subscriptions/{subscriptionId}/resourcegroups/{resourceGroupName}"
+      },
+      "kind": "basic",
+      "lro": null,
+      "name": "resource-groups-get",
+      "paging": null,
+      "params": [
+        {
+          "client-param": true,
+          "name": "api-version"
+        },
+        {
+          "client-param": true,
+          "name": "subscription-id"
+        },
+        {
+          "client-param": false,
+          "docs": "The name of the resource group to get. The name is case insensitive.",
+          "in": "path",
+          "name": "resource-group-name",
+          "required": true,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "resourceGroupName"
+        },
+        {
+          "client-param": false,
+          "constant": "application/json",
+          "in": "header",
+          "name": "accept",
+          "required": true,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "Accept"
+        }
+      ],
+      "responses": [
+        {
+          "content-types": [
+            "application/json"
+          ],
+          "headers": [],
+          "status": [
+            200
+          ],
+          "type": {
+            "kind": "ref",
+            "name": "ResourceGroup"
+          }
+        }
+      ],
+      "wire": "get"
+    },
+    "resource-groups-list": {
+      "body": null,
+      "client": "resource-groups",
+      "deprecated": false,
+      "docs": "Gets all the resource groups for a subscription.",
+      "error": {
+        "type": {
+          "kind": "ref",
+          "name": "CloudError"
+        }
+      },
+      "http": {
+        "method": "get",
+        "path": "/subscriptions/{subscriptionId}/resourcegroups"
+      },
+      "kind": "paging",
+      "lro": null,
+      "name": "resource-groups-list",
+      "paging": {
+        "continuation": null,
+        "item-path": [
+          "value"
+        ],
+        "next-link-op": null,
+        "next-link-path": [
+          "nextLink"
+        ],
+        "next-link-reinject": []
+      },
+      "params": [
+        {
+          "client-param": true,
+          "name": "api-version"
+        },
+        {
+          "client-param": true,
+          "name": "subscription-id"
+        },
+        {
+          "client-param": false,
+          "docs": "The filter to apply on the operation.<br><br>You can filter by tag names and values. For example, to filter for a tag name and value, use $filter=tagName eq 'tag1' and tagValue eq 'Value1'",
+          "in": "query",
+          "name": "filter",
+          "required": false,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "$filter"
+        },
+        {
+          "client-param": false,
+          "docs": "The number of results to return. If null is passed, returns all resource groups.",
+          "in": "query",
+          "name": "top",
+          "required": false,
+          "style": null,
+          "type": {
+            "kind": "int32"
+          },
+          "wire": "$top"
+        },
+        {
+          "client-param": false,
+          "constant": "application/json",
+          "in": "header",
+          "name": "accept",
+          "required": true,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "Accept"
+        }
+      ],
+      "responses": [
+        {
+          "content-types": [
+            "application/json"
+          ],
+          "headers": [],
+          "status": [
+            200
+          ],
+          "type": {
+            "kind": "ref",
+            "name": "ResourceGroupListResult"
+          }
+        }
+      ],
+      "wire": "list"
+    },
+    "resource-groups-update": {
+      "body": {
+        "content-types": [
+          "application/json"
+        ],
+        "mode": "param",
+        "param": {
+          "name": "parameters",
+          "required": true,
+          "type": {
+            "kind": "ref",
+            "name": "ResourceGroupPatchable"
+          }
+        }
+      },
+      "client": "resource-groups",
+      "deprecated": false,
+      "docs": "Resource groups can be updated through a simple PATCH operation to a group address. The format of the request is the same as that for creating a resource group. If a field is unspecified, the current value is retained.",
+      "error": {
+        "type": {
+          "kind": "ref",
+          "name": "CloudError"
+        }
+      },
+      "http": {
+        "method": "patch",
+        "path": "/subscriptions/{subscriptionId}/resourcegroups/{resourceGroupName}"
+      },
+      "kind": "basic",
+      "lro": null,
+      "name": "resource-groups-update",
+      "paging": null,
+      "params": [
+        {
+          "client-param": true,
+          "name": "api-version"
+        },
+        {
+          "client-param": true,
+          "name": "subscription-id"
+        },
+        {
+          "client-param": false,
+          "docs": "The name of the resource group to get. The name is case insensitive.",
+          "in": "path",
+          "name": "resource-group-name",
+          "required": true,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "resourceGroupName"
+        },
+        {
+          "client-param": false,
+          "constant": "application/json",
+          "docs": "Body parameter's content type. Known values are application/json",
+          "in": "header",
+          "name": "content-type",
+          "required": true,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "Content-Type"
+        },
+        {
+          "client-param": false,
+          "constant": "application/json",
+          "in": "header",
+          "name": "accept",
+          "required": true,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "Accept"
+        }
+      ],
+      "responses": [
+        {
+          "content-types": [
+            "application/json"
+          ],
+          "headers": [],
+          "status": [
+            200
+          ],
+          "type": {
+            "kind": "ref",
+            "name": "ResourceGroup"
+          }
+        }
+      ],
+      "wire": "update"
+    },
+    "resources-check-existence": {
+      "body": null,
+      "client": "resources",
+      "deprecated": false,
+      "docs": "Checks whether a resource exists.",
+      "error": {
+        "type": {
+          "kind": "ref",
+          "name": "CloudError"
+        }
+      },
+      "http": {
+        "method": "head",
+        "path": "/subscriptions/{subscriptionId}/resourcegroups/{resourceGroupName}/providers/{resourceProviderNamespace}/{parentResourcePath}/{resourceType}/{resourceName}"
+      },
+      "kind": "basic",
+      "lro": null,
+      "name": "resources-check-existence",
+      "paging": null,
+      "params": [
+        {
+          "client-param": true,
+          "name": "subscription-id"
+        },
+        {
+          "client-param": false,
+          "docs": "The name of the resource group containing the resource to get. The name is case insensitive.",
+          "in": "path",
+          "name": "resource-group-name",
+          "required": true,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "resourceGroupName"
+        },
+        {
+          "client-param": false,
+          "docs": "The resource provider of the resource to check.",
+          "in": "path",
+          "name": "resource-provider-namespace",
+          "required": true,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "resourceProviderNamespace"
+        },
+        {
+          "client-param": false,
+          "docs": "The parent resource identity.",
+          "in": "path",
+          "name": "parent-resource-path",
+          "required": true,
+          "style": {
+            "allow-reserved": true
+          },
+          "type": {
+            "kind": "string"
+          },
+          "wire": "parentResourcePath"
+        },
+        {
+          "client-param": false,
+          "docs": "The resource type.",
+          "in": "path",
+          "name": "resource-type",
+          "required": true,
+          "style": {
+            "allow-reserved": true
+          },
+          "type": {
+            "kind": "string"
+          },
+          "wire": "resourceType"
+        },
+        {
+          "client-param": false,
+          "docs": "The name of the resource to check whether it exists.",
+          "in": "path",
+          "name": "resource-name",
+          "required": true,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "resourceName"
+        },
+        {
+          "client-param": false,
+          "docs": "The API version to use for this operation.",
+          "in": "query",
+          "name": "api-version",
+          "required": true,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "api-version"
+        }
+      ],
+      "responses": [
+        {
+          "content-types": [],
+          "headers": [],
+          "status": [
+            204
+          ],
+          "type": null
+        }
+      ],
+      "wire": "checkExistence"
+    },
+    "resources-check-existence-by-id": {
+      "body": null,
+      "client": "resources",
+      "deprecated": false,
+      "docs": "Checks by ID whether a resource exists. This API currently works only for a limited set of Resource providers. In the event that a Resource provider does not implement this API, ARM will respond with a 405. The alternative then is to use the GET API to check for the existence of the resource.",
+      "error": {
+        "type": {
+          "kind": "ref",
+          "name": "CloudError"
+        }
+      },
+      "http": {
+        "method": "head",
+        "path": "/{resourceId}"
+      },
+      "kind": "basic",
+      "lro": null,
+      "name": "resources-check-existence-by-id",
+      "paging": null,
+      "params": [
+        {
+          "client-param": false,
+          "in": "path",
+          "name": "resource-id",
+          "required": true,
+          "style": {
+            "allow-reserved": true
+          },
+          "type": {
+            "kind": "string"
+          },
+          "wire": "resourceId"
+        },
+        {
+          "client-param": false,
+          "docs": "The API version to use for this operation.",
+          "in": "query",
+          "name": "api-version",
+          "required": true,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "api-version"
+        }
+      ],
+      "responses": [
+        {
+          "content-types": [],
+          "headers": [],
+          "status": [
+            204
+          ],
+          "type": null
+        }
+      ],
+      "wire": "checkExistenceById"
+    },
+    "resources-create-or-update": {
+      "body": {
+        "content-types": [
+          "application/json"
+        ],
+        "mode": "param",
+        "param": {
+          "name": "parameters",
+          "required": true,
+          "type": {
+            "kind": "ref",
+            "name": "GenericResource"
+          }
+        }
+      },
+      "client": "resources",
+      "deprecated": false,
+      "docs": "Creates a resource.",
+      "error": {
+        "type": {
+          "kind": "ref",
+          "name": "CloudError"
+        }
+      },
+      "http": {
+        "method": "put",
+        "path": "/subscriptions/{subscriptionId}/resourcegroups/{resourceGroupName}/providers/{resourceProviderNamespace}/{parentResourcePath}/{resourceType}/{resourceName}"
+      },
+      "kind": "lro",
+      "lro": {
+        "final-state-via": "location",
+        "final-type": {
+          "kind": "ref",
+          "name": "GenericResource"
+        },
+        "polling": {
+          "default-interval-ms": 1000
+        },
+        "result-path": null
+      },
+      "name": "resources-create-or-update",
+      "paging": null,
+      "params": [
+        {
+          "client-param": true,
+          "name": "subscription-id"
+        },
+        {
+          "client-param": false,
+          "docs": "The name of the resource group containing the resource to get. The name is case insensitive.",
+          "in": "path",
+          "name": "resource-group-name",
+          "required": true,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "resourceGroupName"
+        },
+        {
+          "client-param": false,
+          "docs": "The resource provider of the resource to check.",
+          "in": "path",
+          "name": "resource-provider-namespace",
+          "required": true,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "resourceProviderNamespace"
+        },
+        {
+          "client-param": false,
+          "docs": "The parent resource identity.",
+          "in": "path",
+          "name": "parent-resource-path",
+          "required": true,
+          "style": {
+            "allow-reserved": true
+          },
+          "type": {
+            "kind": "string"
+          },
+          "wire": "parentResourcePath"
+        },
+        {
+          "client-param": false,
+          "docs": "The resource type.",
+          "in": "path",
+          "name": "resource-type",
+          "required": true,
+          "style": {
+            "allow-reserved": true
+          },
+          "type": {
+            "kind": "string"
+          },
+          "wire": "resourceType"
+        },
+        {
+          "client-param": false,
+          "docs": "The name of the resource to check whether it exists.",
+          "in": "path",
+          "name": "resource-name",
+          "required": true,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "resourceName"
+        },
+        {
+          "client-param": false,
+          "docs": "The API version to use for this operation.",
+          "in": "query",
+          "name": "api-version",
+          "required": true,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "api-version"
+        },
+        {
+          "client-param": false,
+          "constant": "application/json",
+          "docs": "Body parameter's content type. Known values are application/json",
+          "in": "header",
+          "name": "content-type",
+          "required": true,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "Content-Type"
+        },
+        {
+          "client-param": false,
+          "constant": "application/json",
+          "in": "header",
+          "name": "accept",
+          "required": true,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "Accept"
+        }
+      ],
+      "responses": [
+        {
+          "content-types": [
+            "application/json"
+          ],
+          "headers": [],
+          "status": [
+            200
+          ],
+          "type": {
+            "kind": "ref",
+            "name": "GenericResource"
+          }
+        },
+        {
+          "content-types": [
+            "application/json"
+          ],
+          "headers": [
+            {
+              "name": "location",
+              "type": {
+                "kind": "string"
+              },
+              "wire": "Location"
+            },
+            {
+              "name": "retry-after",
+              "type": {
+                "kind": "int32"
+              },
+              "wire": "Retry-After"
+            }
+          ],
+          "status": [
+            201
+          ],
+          "type": {
+            "kind": "ref",
+            "name": "GenericResource"
+          }
+        },
+        {
+          "content-types": [],
+          "headers": [
+            {
+              "name": "retry-after",
+              "type": {
+                "kind": "int32"
+              },
+              "wire": "Retry-After"
+            }
+          ],
+          "status": [
+            202
+          ],
+          "type": null
+        }
+      ],
+      "wire": "createOrUpdate"
+    },
+    "resources-create-or-update-by-id": {
+      "body": {
+        "content-types": [
+          "application/json"
+        ],
+        "mode": "param",
+        "param": {
+          "name": "parameters",
+          "required": true,
+          "type": {
+            "kind": "ref",
+            "name": "GenericResource"
+          }
+        }
+      },
+      "client": "resources",
+      "deprecated": false,
+      "docs": "Create a resource by ID.",
+      "error": {
+        "type": {
+          "kind": "ref",
+          "name": "CloudError"
+        }
+      },
+      "http": {
+        "method": "put",
+        "path": "/{resourceId}"
+      },
+      "kind": "lro",
+      "lro": {
+        "final-state-via": "location",
+        "final-type": {
+          "kind": "ref",
+          "name": "GenericResource"
+        },
+        "polling": {
+          "default-interval-ms": 1000
+        },
+        "result-path": null
+      },
+      "name": "resources-create-or-update-by-id",
+      "paging": null,
+      "params": [
+        {
+          "client-param": false,
+          "in": "path",
+          "name": "resource-id",
+          "required": true,
+          "style": {
+            "allow-reserved": true
+          },
+          "type": {
+            "kind": "string"
+          },
+          "wire": "resourceId"
+        },
+        {
+          "client-param": false,
+          "docs": "The API version to use for this operation.",
+          "in": "query",
+          "name": "api-version",
+          "required": true,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "api-version"
+        },
+        {
+          "client-param": false,
+          "constant": "application/json",
+          "docs": "Body parameter's content type. Known values are application/json",
+          "in": "header",
+          "name": "content-type",
+          "required": true,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "Content-Type"
+        },
+        {
+          "client-param": false,
+          "constant": "application/json",
+          "in": "header",
+          "name": "accept",
+          "required": true,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "Accept"
+        }
+      ],
+      "responses": [
+        {
+          "content-types": [
+            "application/json"
+          ],
+          "headers": [],
+          "status": [
+            200
+          ],
+          "type": {
+            "kind": "ref",
+            "name": "GenericResource"
+          }
+        },
+        {
+          "content-types": [
+            "application/json"
+          ],
+          "headers": [
+            {
+              "name": "location",
+              "type": {
+                "kind": "string"
+              },
+              "wire": "Location"
+            },
+            {
+              "name": "retry-after",
+              "type": {
+                "kind": "int32"
+              },
+              "wire": "Retry-After"
+            }
+          ],
+          "status": [
+            201
+          ],
+          "type": {
+            "kind": "ref",
+            "name": "GenericResource"
+          }
+        },
+        {
+          "content-types": [],
+          "headers": [
+            {
+              "name": "retry-after",
+              "type": {
+                "kind": "int32"
+              },
+              "wire": "Retry-After"
+            }
+          ],
+          "status": [
+            202
+          ],
+          "type": null
+        }
+      ],
+      "wire": "createOrUpdateById"
+    },
+    "resources-delete": {
+      "body": null,
+      "client": "resources",
+      "deprecated": false,
+      "docs": "Deletes a resource.",
+      "error": {
+        "type": {
+          "kind": "ref",
+          "name": "CloudError"
+        }
+      },
+      "http": {
+        "method": "delete",
+        "path": "/subscriptions/{subscriptionId}/resourcegroups/{resourceGroupName}/providers/{resourceProviderNamespace}/{parentResourcePath}/{resourceType}/{resourceName}"
+      },
+      "kind": "lro",
+      "lro": {
+        "final-state-via": "location",
+        "final-type": null,
+        "polling": {
+          "default-interval-ms": 1000
+        },
+        "result-path": null
+      },
+      "name": "resources-delete",
+      "paging": null,
+      "params": [
+        {
+          "client-param": true,
+          "name": "subscription-id"
+        },
+        {
+          "client-param": false,
+          "docs": "The name of the resource group containing the resource to get. The name is case insensitive.",
+          "in": "path",
+          "name": "resource-group-name",
+          "required": true,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "resourceGroupName"
+        },
+        {
+          "client-param": false,
+          "docs": "The resource provider of the resource to check.",
+          "in": "path",
+          "name": "resource-provider-namespace",
+          "required": true,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "resourceProviderNamespace"
+        },
+        {
+          "client-param": false,
+          "docs": "The parent resource identity.",
+          "in": "path",
+          "name": "parent-resource-path",
+          "required": true,
+          "style": {
+            "allow-reserved": true
+          },
+          "type": {
+            "kind": "string"
+          },
+          "wire": "parentResourcePath"
+        },
+        {
+          "client-param": false,
+          "docs": "The resource type.",
+          "in": "path",
+          "name": "resource-type",
+          "required": true,
+          "style": {
+            "allow-reserved": true
+          },
+          "type": {
+            "kind": "string"
+          },
+          "wire": "resourceType"
+        },
+        {
+          "client-param": false,
+          "docs": "The name of the resource to check whether it exists.",
+          "in": "path",
+          "name": "resource-name",
+          "required": true,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "resourceName"
+        },
+        {
+          "client-param": false,
+          "docs": "The API version to use for this operation.",
+          "in": "query",
+          "name": "api-version",
+          "required": true,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "api-version"
+        }
+      ],
+      "responses": [
+        {
+          "content-types": [],
+          "headers": [],
+          "status": [
+            200,
+            204
+          ],
+          "type": null
+        },
+        {
+          "content-types": [],
+          "headers": [
+            {
+              "name": "location",
+              "type": {
+                "kind": "string"
+              },
+              "wire": "Location"
+            },
+            {
+              "name": "retry-after",
+              "type": {
+                "kind": "int32"
+              },
+              "wire": "Retry-After"
+            }
+          ],
+          "status": [
+            202
+          ],
+          "type": null
+        }
+      ],
+      "wire": "delete"
+    },
+    "resources-delete-by-id": {
+      "body": null,
+      "client": "resources",
+      "deprecated": false,
+      "docs": "Deletes a resource by ID.",
+      "error": {
+        "type": {
+          "kind": "ref",
+          "name": "CloudError"
+        }
+      },
+      "http": {
+        "method": "delete",
+        "path": "/{resourceId}"
+      },
+      "kind": "lro",
+      "lro": {
+        "final-state-via": "location",
+        "final-type": null,
+        "polling": {
+          "default-interval-ms": 1000
+        },
+        "result-path": null
+      },
+      "name": "resources-delete-by-id",
+      "paging": null,
+      "params": [
+        {
+          "client-param": false,
+          "in": "path",
+          "name": "resource-id",
+          "required": true,
+          "style": {
+            "allow-reserved": true
+          },
+          "type": {
+            "kind": "string"
+          },
+          "wire": "resourceId"
+        },
+        {
+          "client-param": false,
+          "docs": "The API version to use for this operation.",
+          "in": "query",
+          "name": "api-version",
+          "required": true,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "api-version"
+        }
+      ],
+      "responses": [
+        {
+          "content-types": [],
+          "headers": [],
+          "status": [
+            200,
+            204
+          ],
+          "type": null
+        },
+        {
+          "content-types": [],
+          "headers": [
+            {
+              "name": "location",
+              "type": {
+                "kind": "string"
+              },
+              "wire": "Location"
+            },
+            {
+              "name": "retry-after",
+              "type": {
+                "kind": "int32"
+              },
+              "wire": "Retry-After"
+            }
+          ],
+          "status": [
+            202
+          ],
+          "type": null
+        }
+      ],
+      "wire": "deleteById"
+    },
+    "resources-get": {
+      "body": null,
+      "client": "resources",
+      "deprecated": false,
+      "docs": "Gets a resource.",
+      "error": {
+        "type": {
+          "kind": "ref",
+          "name": "CloudError"
+        }
+      },
+      "http": {
+        "method": "get",
+        "path": "/subscriptions/{subscriptionId}/resourcegroups/{resourceGroupName}/providers/{resourceProviderNamespace}/{parentResourcePath}/{resourceType}/{resourceName}"
+      },
+      "kind": "basic",
+      "lro": null,
+      "name": "resources-get",
+      "paging": null,
+      "params": [
+        {
+          "client-param": true,
+          "name": "subscription-id"
+        },
+        {
+          "client-param": false,
+          "docs": "The name of the resource group containing the resource to get. The name is case insensitive.",
+          "in": "path",
+          "name": "resource-group-name",
+          "required": true,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "resourceGroupName"
+        },
+        {
+          "client-param": false,
+          "docs": "The resource provider of the resource to check.",
+          "in": "path",
+          "name": "resource-provider-namespace",
+          "required": true,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "resourceProviderNamespace"
+        },
+        {
+          "client-param": false,
+          "docs": "The parent resource identity.",
+          "in": "path",
+          "name": "parent-resource-path",
+          "required": true,
+          "style": {
+            "allow-reserved": true
+          },
+          "type": {
+            "kind": "string"
+          },
+          "wire": "parentResourcePath"
+        },
+        {
+          "client-param": false,
+          "docs": "The resource type.",
+          "in": "path",
+          "name": "resource-type",
+          "required": true,
+          "style": {
+            "allow-reserved": true
+          },
+          "type": {
+            "kind": "string"
+          },
+          "wire": "resourceType"
+        },
+        {
+          "client-param": false,
+          "docs": "The name of the resource to check whether it exists.",
+          "in": "path",
+          "name": "resource-name",
+          "required": true,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "resourceName"
+        },
+        {
+          "client-param": false,
+          "docs": "The API version to use for this operation.",
+          "in": "query",
+          "name": "api-version",
+          "required": true,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "api-version"
+        },
+        {
+          "client-param": false,
+          "constant": "application/json",
+          "in": "header",
+          "name": "accept",
+          "required": true,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "Accept"
+        }
+      ],
+      "responses": [
+        {
+          "content-types": [
+            "application/json"
+          ],
+          "headers": [],
+          "status": [
+            200
+          ],
+          "type": {
+            "kind": "ref",
+            "name": "GenericResource"
+          }
+        }
+      ],
+      "wire": "get"
+    },
+    "resources-get-by-id": {
+      "body": null,
+      "client": "resources",
+      "deprecated": false,
+      "docs": "Gets a resource by ID.",
+      "error": {
+        "type": {
+          "kind": "ref",
+          "name": "CloudError"
+        }
+      },
+      "http": {
+        "method": "get",
+        "path": "/{resourceId}"
+      },
+      "kind": "basic",
+      "lro": null,
+      "name": "resources-get-by-id",
+      "paging": null,
+      "params": [
+        {
+          "client-param": false,
+          "in": "path",
+          "name": "resource-id",
+          "required": true,
+          "style": {
+            "allow-reserved": true
+          },
+          "type": {
+            "kind": "string"
+          },
+          "wire": "resourceId"
+        },
+        {
+          "client-param": false,
+          "docs": "The API version to use for this operation.",
+          "in": "query",
+          "name": "api-version",
+          "required": true,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "api-version"
+        },
+        {
+          "client-param": false,
+          "constant": "application/json",
+          "in": "header",
+          "name": "accept",
+          "required": true,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "Accept"
+        }
+      ],
+      "responses": [
+        {
+          "content-types": [
+            "application/json"
+          ],
+          "headers": [],
+          "status": [
+            200
+          ],
+          "type": {
+            "kind": "ref",
+            "name": "GenericResource"
+          }
+        }
+      ],
+      "wire": "getById"
+    },
+    "resources-list": {
+      "body": null,
+      "client": "resources",
+      "deprecated": false,
+      "docs": "Get all the resources in a subscription.",
+      "error": {
+        "type": {
+          "kind": "ref",
+          "name": "CloudError"
+        }
+      },
+      "http": {
+        "method": "get",
+        "path": "/subscriptions/{subscriptionId}/resources"
+      },
+      "kind": "paging",
+      "lro": null,
+      "name": "resources-list",
+      "paging": {
+        "continuation": null,
+        "item-path": [
+          "value"
+        ],
+        "next-link-op": null,
+        "next-link-path": [
+          "nextLink"
+        ],
+        "next-link-reinject": []
+      },
+      "params": [
+        {
+          "client-param": true,
+          "name": "api-version"
+        },
+        {
+          "client-param": true,
+          "name": "subscription-id"
+        },
+        {
+          "client-param": false,
+          "docs": "The filter to apply on the operation.<br><br>Filter comparison operators include `eq` (equals) and `ne` (not equals) and may be used with the following properties: `location`, `resourceType`, `name`, `resourceGroup`, `identity`, `identity/principalId`, `plan`, `plan/publisher`, `plan/product`, `plan/name`, `plan/version`, and `plan/promotionCode`.<br><br>For example, to filter by a resource type, use `$filter=resourceType eq 'Microsoft.Network/virtualNetworks'`<br><br><br>`substringof(value, property)` can  be used to filter for substrings of the following currently-supported properties: `name` and `resourceGroup`<br><br>For example, to get all resources with 'demo' anywhere in the resource name, use `$filter=substringof('demo', name)`<br><br>Multiple substring operations can also be combined using `and`/`or` operators.<br><br>Note that any truncated number of results queried via `$top` may also not be compatible when using a filter.<br><br><br>Resources can be filtered by tag names and values. For example, to filter for a tag name and value, use `$filter=tagName eq 'tag1' and tagValue eq 'Value1'`. Note that when resources are filtered by tag name and value, <b>the original tags for each resource will not be returned in the results.</b> Any list of additional properties queried via `$expand` may also not be compatible when filtering by tag names/values. <br><br>For tag names only, resources can be filtered by prefix using the following syntax: `$filter=startswith(tagName, 'depart')`. This query will return all resources with a tag name prefixed by the phrase `depart` (i.e.`department`, `departureDate`, `departureTime`, etc.)<br><br><br>Note that some properties can be combined when filtering resources, which include the following: `substringof() and/or resourceType`, `plan and plan/publisher and plan/name`, and `identity and identity/principalId`.",
+          "in": "query",
+          "name": "filter",
+          "required": false,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "$filter"
+        },
+        {
+          "client-param": false,
+          "docs": "Comma-separated list of additional properties to be included in the response. Valid values include `createdTime`, `changedTime` and `provisioningState`. For example, `$expand=createdTime,changedTime`.",
+          "in": "query",
+          "name": "expand",
+          "required": false,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "$expand"
+        },
+        {
+          "client-param": false,
+          "docs": "The number of recommendations per page if a paged version of this API is being used.",
+          "in": "query",
+          "name": "top",
+          "required": false,
+          "style": null,
+          "type": {
+            "kind": "int32"
+          },
+          "wire": "$top"
+        },
+        {
+          "client-param": false,
+          "constant": "application/json",
+          "in": "header",
+          "name": "accept",
+          "required": true,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "Accept"
+        }
+      ],
+      "responses": [
+        {
+          "content-types": [
+            "application/json"
+          ],
+          "headers": [],
+          "status": [
+            200
+          ],
+          "type": {
+            "kind": "ref",
+            "name": "ResourceListResult"
+          }
+        }
+      ],
+      "wire": "list"
+    },
+    "resources-list-by-resource-group": {
+      "body": null,
+      "client": "resources",
+      "deprecated": false,
+      "docs": "Get all the resources for a resource group.",
+      "error": {
+        "type": {
+          "kind": "ref",
+          "name": "CloudError"
+        }
+      },
+      "http": {
+        "method": "get",
+        "path": "/subscriptions/{subscriptionId}/resourcegroups/{resourceGroupName}/resources"
+      },
+      "kind": "paging",
+      "lro": null,
+      "name": "resources-list-by-resource-group",
+      "paging": {
+        "continuation": null,
+        "item-path": [
+          "value"
+        ],
+        "next-link-op": null,
+        "next-link-path": [
+          "nextLink"
+        ],
+        "next-link-reinject": []
+      },
+      "params": [
+        {
+          "client-param": true,
+          "name": "api-version"
+        },
+        {
+          "client-param": true,
+          "name": "subscription-id"
+        },
+        {
+          "client-param": false,
+          "docs": "The name of the resource group to get. The name is case insensitive.",
+          "in": "path",
+          "name": "resource-group-name",
+          "required": true,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "resourceGroupName"
+        },
+        {
+          "client-param": false,
+          "docs": "The filter to apply on the operation.<br><br>The properties you can use for eq (equals) or ne (not equals) are: location, resourceType, name, resourceGroup, identity, identity/principalId, plan, plan/publisher, plan/product, plan/name, plan/version, and plan/promotionCode.<br><br>For example, to filter by a resource type, use: $filter=resourceType eq 'Microsoft.Network/virtualNetworks'<br><br>You can use substringof(value, property) in the filter. The properties you can use for substring are: name and resourceGroup.<br><br>For example, to get all resources with 'demo' anywhere in the name, use: $filter=substringof('demo', name)<br><br>You can link more than one substringof together by adding and/or operators.<br><br>You can filter by tag names and values. For example, to filter for a tag name and value, use $filter=tagName eq 'tag1' and tagValue eq 'Value1'. When you filter by a tag name and value, the tags for each resource are not returned in the results.<br><br>You can use some properties together when filtering. The combinations you can use are: substringof and/or resourceType, plan and plan/publisher and plan/name, identity and identity/principalId.",
+          "in": "query",
+          "name": "filter",
+          "required": false,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "$filter"
+        },
+        {
+          "client-param": false,
+          "docs": "Comma-separated list of additional properties to be included in the response. Valid values include `createdTime`, `changedTime` and `provisioningState`. For example, `$expand=createdTime,changedTime`.",
+          "in": "query",
+          "name": "expand",
+          "required": false,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "$expand"
+        },
+        {
+          "client-param": false,
+          "docs": "The number of results to return. If null is passed, returns all resources.",
+          "in": "query",
+          "name": "top",
+          "required": false,
+          "style": null,
+          "type": {
+            "kind": "int32"
+          },
+          "wire": "$top"
+        },
+        {
+          "client-param": false,
+          "constant": "application/json",
+          "in": "header",
+          "name": "accept",
+          "required": true,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "Accept"
+        }
+      ],
+      "responses": [
+        {
+          "content-types": [
+            "application/json"
+          ],
+          "headers": [],
+          "status": [
+            200
+          ],
+          "type": {
+            "kind": "ref",
+            "name": "ResourceListResult"
+          }
+        }
+      ],
+      "wire": "listByResourceGroup"
+    },
+    "resources-move-resources": {
+      "body": {
+        "content-types": [
+          "application/json"
+        ],
+        "mode": "param",
+        "param": {
+          "name": "parameters",
+          "required": true,
+          "type": {
+            "kind": "ref",
+            "name": "ResourcesMoveInfo"
+          }
+        }
+      },
+      "client": "resources",
+      "deprecated": false,
+      "docs": "The resources to be moved must be in the same source resource group in the source subscription being used. The target resource group may be in a different subscription. When moving resources, both the source group and the target group are locked for the duration of the operation. Write and delete operations are blocked on the groups until the move completes.",
+      "error": {
+        "type": {
+          "kind": "ref",
+          "name": "CloudError"
+        }
+      },
+      "http": {
+        "method": "post",
+        "path": "/subscriptions/{subscriptionId}/resourcegroups/{sourceResourceGroupName}/moveResources"
+      },
+      "kind": "lro",
+      "lro": {
+        "final-state-via": "location",
+        "final-type": null,
+        "polling": {
+          "default-interval-ms": 1000
+        },
+        "result-path": null
+      },
+      "name": "resources-move-resources",
+      "paging": null,
+      "params": [
+        {
+          "client-param": true,
+          "name": "api-version"
+        },
+        {
+          "client-param": true,
+          "name": "subscription-id"
+        },
+        {
+          "client-param": false,
+          "docs": "The name of the resource group to get. The name is case insensitive.",
+          "in": "path",
+          "name": "source-resource-group-name",
+          "required": true,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "sourceResourceGroupName"
+        },
+        {
+          "client-param": false,
+          "constant": "application/json",
+          "docs": "Body parameter's content type. Known values are application/json",
+          "in": "header",
+          "name": "content-type",
+          "required": true,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "Content-Type"
+        }
+      ],
+      "responses": [
+        {
+          "content-types": [],
+          "headers": [
+            {
+              "name": "location",
+              "type": {
+                "kind": "string"
+              },
+              "wire": "Location"
+            }
+          ],
+          "status": [
+            202
+          ],
+          "type": null
+        },
+        {
+          "content-types": [],
+          "headers": [],
+          "status": [
+            204
+          ],
+          "type": null
+        }
+      ],
+      "wire": "moveResources"
+    },
+    "resources-update": {
+      "body": {
+        "content-types": [
+          "application/json"
+        ],
+        "mode": "param",
+        "param": {
+          "name": "parameters",
+          "required": true,
+          "type": {
+            "kind": "ref",
+            "name": "GenericResource"
+          }
+        }
+      },
+      "client": "resources",
+      "deprecated": false,
+      "docs": "Updates a resource.",
+      "error": {
+        "type": {
+          "kind": "ref",
+          "name": "CloudError"
+        }
+      },
+      "http": {
+        "method": "patch",
+        "path": "/subscriptions/{subscriptionId}/resourcegroups/{resourceGroupName}/providers/{resourceProviderNamespace}/{parentResourcePath}/{resourceType}/{resourceName}"
+      },
+      "kind": "lro",
+      "lro": {
+        "final-state-via": "location",
+        "final-type": {
+          "kind": "ref",
+          "name": "GenericResource"
+        },
+        "polling": {
+          "default-interval-ms": 1000
+        },
+        "result-path": null
+      },
+      "name": "resources-update",
+      "paging": null,
+      "params": [
+        {
+          "client-param": true,
+          "name": "subscription-id"
+        },
+        {
+          "client-param": false,
+          "docs": "The name of the resource group containing the resource to get. The name is case insensitive.",
+          "in": "path",
+          "name": "resource-group-name",
+          "required": true,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "resourceGroupName"
+        },
+        {
+          "client-param": false,
+          "docs": "The resource provider of the resource to check.",
+          "in": "path",
+          "name": "resource-provider-namespace",
+          "required": true,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "resourceProviderNamespace"
+        },
+        {
+          "client-param": false,
+          "docs": "The parent resource identity.",
+          "in": "path",
+          "name": "parent-resource-path",
+          "required": true,
+          "style": {
+            "allow-reserved": true
+          },
+          "type": {
+            "kind": "string"
+          },
+          "wire": "parentResourcePath"
+        },
+        {
+          "client-param": false,
+          "docs": "The resource type.",
+          "in": "path",
+          "name": "resource-type",
+          "required": true,
+          "style": {
+            "allow-reserved": true
+          },
+          "type": {
+            "kind": "string"
+          },
+          "wire": "resourceType"
+        },
+        {
+          "client-param": false,
+          "docs": "The name of the resource to check whether it exists.",
+          "in": "path",
+          "name": "resource-name",
+          "required": true,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "resourceName"
+        },
+        {
+          "client-param": false,
+          "docs": "The API version to use for this operation.",
+          "in": "query",
+          "name": "api-version",
+          "required": true,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "api-version"
+        },
+        {
+          "client-param": false,
+          "constant": "application/json",
+          "docs": "Body parameter's content type. Known values are application/json",
+          "in": "header",
+          "name": "content-type",
+          "required": true,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "Content-Type"
+        },
+        {
+          "client-param": false,
+          "constant": "application/json",
+          "in": "header",
+          "name": "accept",
+          "required": true,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "Accept"
+        }
+      ],
+      "responses": [
+        {
+          "content-types": [
+            "application/json"
+          ],
+          "headers": [],
+          "status": [
+            200
+          ],
+          "type": {
+            "kind": "ref",
+            "name": "GenericResource"
+          }
+        },
+        {
+          "content-types": [],
+          "headers": [
+            {
+              "name": "location",
+              "type": {
+                "kind": "string"
+              },
+              "wire": "Location"
+            },
+            {
+              "name": "retry-after",
+              "type": {
+                "kind": "int32"
+              },
+              "wire": "Retry-After"
+            }
+          ],
+          "status": [
+            202
+          ],
+          "type": null
+        }
+      ],
+      "wire": "update"
+    },
+    "resources-update-by-id": {
+      "body": {
+        "content-types": [
+          "application/json"
+        ],
+        "mode": "param",
+        "param": {
+          "name": "parameters",
+          "required": true,
+          "type": {
+            "kind": "ref",
+            "name": "GenericResource"
+          }
+        }
+      },
+      "client": "resources",
+      "deprecated": false,
+      "docs": "Update a resource by ID.",
+      "error": {
+        "type": {
+          "kind": "ref",
+          "name": "CloudError"
+        }
+      },
+      "http": {
+        "method": "patch",
+        "path": "/{resourceId}"
+      },
+      "kind": "lro",
+      "lro": {
+        "final-state-via": "location",
+        "final-type": {
+          "kind": "ref",
+          "name": "GenericResource"
+        },
+        "polling": {
+          "default-interval-ms": 1000
+        },
+        "result-path": null
+      },
+      "name": "resources-update-by-id",
+      "paging": null,
+      "params": [
+        {
+          "client-param": false,
+          "in": "path",
+          "name": "resource-id",
+          "required": true,
+          "style": {
+            "allow-reserved": true
+          },
+          "type": {
+            "kind": "string"
+          },
+          "wire": "resourceId"
+        },
+        {
+          "client-param": false,
+          "docs": "The API version to use for this operation.",
+          "in": "query",
+          "name": "api-version",
+          "required": true,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "api-version"
+        },
+        {
+          "client-param": false,
+          "constant": "application/json",
+          "docs": "Body parameter's content type. Known values are application/json",
+          "in": "header",
+          "name": "content-type",
+          "required": true,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "Content-Type"
+        },
+        {
+          "client-param": false,
+          "constant": "application/json",
+          "in": "header",
+          "name": "accept",
+          "required": true,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "Accept"
+        }
+      ],
+      "responses": [
+        {
+          "content-types": [
+            "application/json"
+          ],
+          "headers": [],
+          "status": [
+            200
+          ],
+          "type": {
+            "kind": "ref",
+            "name": "GenericResource"
+          }
+        },
+        {
+          "content-types": [],
+          "headers": [
+            {
+              "name": "location",
+              "type": {
+                "kind": "string"
+              },
+              "wire": "Location"
+            },
+            {
+              "name": "retry-after",
+              "type": {
+                "kind": "int32"
+              },
+              "wire": "Retry-After"
+            }
+          ],
+          "status": [
+            202
+          ],
+          "type": null
+        }
+      ],
+      "wire": "updateById"
+    },
+    "resources-validate-move-resources": {
+      "body": {
+        "content-types": [
+          "application/json"
+        ],
+        "mode": "param",
+        "param": {
+          "name": "parameters",
+          "required": true,
+          "type": {
+            "kind": "ref",
+            "name": "ResourcesMoveInfo"
+          }
+        }
+      },
+      "client": "resources",
+      "deprecated": false,
+      "docs": "This operation checks whether the specified resources can be moved to the target. The resources to be moved must be in the same source resource group in the source subscription being used. The target resource group may be in a different subscription. If validation succeeds, it returns HTTP response code 204 (no content). If validation fails, it returns HTTP response code 409 (Conflict) with an error message. Retrieve the URL in the Location header value to check the result of the long-running operation.",
+      "error": {
+        "type": {
+          "kind": "ref",
+          "name": "CloudError"
+        }
+      },
+      "http": {
+        "method": "post",
+        "path": "/subscriptions/{subscriptionId}/resourcegroups/{sourceResourceGroupName}/validateMoveResources"
+      },
+      "kind": "lro",
+      "lro": {
+        "final-state-via": "location",
+        "final-type": null,
+        "polling": {
+          "default-interval-ms": 1000
+        },
+        "result-path": null
+      },
+      "name": "resources-validate-move-resources",
+      "paging": null,
+      "params": [
+        {
+          "client-param": true,
+          "name": "api-version"
+        },
+        {
+          "client-param": true,
+          "name": "subscription-id"
+        },
+        {
+          "client-param": false,
+          "docs": "The name of the resource group to get. The name is case insensitive.",
+          "in": "path",
+          "name": "source-resource-group-name",
+          "required": true,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "sourceResourceGroupName"
+        },
+        {
+          "client-param": false,
+          "constant": "application/json",
+          "docs": "Body parameter's content type. Known values are application/json",
+          "in": "header",
+          "name": "content-type",
+          "required": true,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "Content-Type"
+        }
+      ],
+      "responses": [
+        {
+          "content-types": [],
+          "headers": [
+            {
+              "name": "location",
+              "type": {
+                "kind": "string"
+              },
+              "wire": "Location"
+            }
+          ],
+          "status": [
+            202
+          ],
+          "type": null
+        },
+        {
+          "content-types": [],
+          "headers": [],
+          "status": [
+            204
+          ],
+          "type": null
+        }
+      ],
+      "wire": "validateMoveResources"
+    },
+    "tags-create-or-update": {
+      "body": null,
+      "client": "tags",
+      "deprecated": false,
+      "docs": "This operation allows adding a name to the list of predefined tag names for the given subscription. A tag name can have a maximum of 512 characters and is case-insensitive. Tag names cannot have the following prefixes which are reserved for Azure use: 'microsoft', 'azure', 'windows'.",
+      "error": {
+        "type": {
+          "kind": "ref",
+          "name": "CloudError"
+        }
+      },
+      "http": {
+        "method": "put",
+        "path": "/subscriptions/{subscriptionId}/tagNames/{tagName}"
+      },
+      "kind": "basic",
+      "lro": null,
+      "name": "tags-create-or-update",
+      "paging": null,
+      "params": [
+        {
+          "client-param": true,
+          "name": "api-version"
+        },
+        {
+          "client-param": false,
+          "docs": "The name of the tag to create.",
+          "in": "path",
+          "name": "tag-name",
+          "required": true,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "tagName"
+        },
+        {
+          "client-param": true,
+          "name": "subscription-id"
+        },
+        {
+          "client-param": false,
+          "constant": "application/json",
+          "in": "header",
+          "name": "accept",
+          "required": true,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "Accept"
+        }
+      ],
+      "responses": [
+        {
+          "content-types": [
+            "application/json"
+          ],
+          "headers": [],
+          "status": [
+            200,
+            201
+          ],
+          "type": {
+            "kind": "ref",
+            "name": "TagDetails"
+          }
+        }
+      ],
+      "wire": "createOrUpdate"
+    },
+    "tags-create-or-update-at-scope": {
+      "body": {
+        "content-types": [
+          "application/json"
+        ],
+        "mode": "param",
+        "param": {
+          "name": "parameters",
+          "required": true,
+          "type": {
+            "kind": "ref",
+            "name": "TagsResource"
+          }
+        }
+      },
+      "client": "tags",
+      "deprecated": false,
+      "docs": "This operation allows adding or replacing the entire set of tags on the specified resource or subscription. The specified entity can have a maximum of 50 tags.",
+      "error": {
+        "type": {
+          "kind": "ref",
+          "name": "CloudError"
+        }
+      },
+      "http": {
+        "method": "put",
+        "path": "/{scope}/providers/Microsoft.Resources/tags/default"
+      },
+      "kind": "lro",
+      "lro": {
+        "final-state-via": "location",
+        "final-type": {
+          "kind": "ref",
+          "name": "TagsResource"
+        },
+        "polling": {
+          "default-interval-ms": 1000
+        },
+        "result-path": null
+      },
+      "name": "tags-create-or-update-at-scope",
+      "paging": null,
+      "params": [
+        {
+          "client-param": true,
+          "name": "api-version"
+        },
+        {
+          "client-param": false,
+          "docs": "The fully qualified Azure Resource manager identifier of the resource.",
+          "in": "path",
+          "name": "scope",
+          "required": true,
+          "style": {
+            "allow-reserved": true
+          },
+          "type": {
+            "kind": "string"
+          },
+          "wire": "scope"
+        },
+        {
+          "client-param": false,
+          "constant": "application/json",
+          "docs": "Body parameter's content type. Known values are application/json",
+          "in": "header",
+          "name": "content-type",
+          "required": true,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "Content-Type"
+        },
+        {
+          "client-param": false,
+          "constant": "application/json",
+          "in": "header",
+          "name": "accept",
+          "required": true,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "Accept"
+        }
+      ],
+      "responses": [
+        {
+          "content-types": [
+            "application/json"
+          ],
+          "headers": [],
+          "status": [
+            200
+          ],
+          "type": {
+            "kind": "ref",
+            "name": "TagsResource"
+          }
+        },
+        {
+          "content-types": [],
+          "headers": [
+            {
+              "name": "location",
+              "type": {
+                "kind": "string"
+              },
+              "wire": "Location"
+            },
+            {
+              "name": "retry-after",
+              "type": {
+                "kind": "int32"
+              },
+              "wire": "Retry-After"
+            }
+          ],
+          "status": [
+            202
+          ],
+          "type": null
+        }
+      ],
+      "wire": "createOrUpdateAtScope"
+    },
+    "tags-create-or-update-value": {
+      "body": null,
+      "client": "tags",
+      "deprecated": false,
+      "docs": "This operation allows adding a value to the list of predefined values for an existing predefined tag name. A tag value can have a maximum of 256 characters.",
+      "error": {
+        "type": {
+          "kind": "ref",
+          "name": "CloudError"
+        }
+      },
+      "http": {
+        "method": "put",
+        "path": "/subscriptions/{subscriptionId}/tagNames/{tagName}/tagValues/{tagValue}"
+      },
+      "kind": "basic",
+      "lro": null,
+      "name": "tags-create-or-update-value",
+      "paging": null,
+      "params": [
+        {
+          "client-param": true,
+          "name": "api-version"
+        },
+        {
+          "client-param": false,
+          "docs": "The name of the tag.",
+          "in": "path",
+          "name": "tag-name",
+          "required": true,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "tagName"
+        },
+        {
+          "client-param": false,
+          "docs": "The value of the tag to create.",
+          "in": "path",
+          "name": "tag-value",
+          "required": true,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "tagValue"
+        },
+        {
+          "client-param": true,
+          "name": "subscription-id"
+        },
+        {
+          "client-param": false,
+          "constant": "application/json",
+          "in": "header",
+          "name": "accept",
+          "required": true,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "Accept"
+        }
+      ],
+      "responses": [
+        {
+          "content-types": [
+            "application/json"
+          ],
+          "headers": [],
+          "status": [
+            200,
+            201
+          ],
+          "type": {
+            "kind": "ref",
+            "name": "TagValue"
+          }
+        }
+      ],
+      "wire": "createOrUpdateValue"
+    },
+    "tags-delete": {
+      "body": null,
+      "client": "tags",
+      "deprecated": false,
+      "docs": "This operation allows deleting a name from the list of predefined tag names for the given subscription. The name being deleted must not be in use as a tag name for any resource. All predefined values for the given name must have already been deleted.",
+      "error": {
+        "type": {
+          "kind": "ref",
+          "name": "CloudError"
+        }
+      },
+      "http": {
+        "method": "delete",
+        "path": "/subscriptions/{subscriptionId}/tagNames/{tagName}"
+      },
+      "kind": "basic",
+      "lro": null,
+      "name": "tags-delete",
+      "paging": null,
+      "params": [
+        {
+          "client-param": true,
+          "name": "api-version"
+        },
+        {
+          "client-param": false,
+          "docs": "The name of the tag.",
+          "in": "path",
+          "name": "tag-name",
+          "required": true,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "tagName"
+        },
+        {
+          "client-param": true,
+          "name": "subscription-id"
+        }
+      ],
+      "responses": [
+        {
+          "content-types": [],
+          "headers": [],
+          "status": [
+            200,
+            204
+          ],
+          "type": null
+        }
+      ],
+      "wire": "delete"
+    },
+    "tags-delete-at-scope": {
+      "body": null,
+      "client": "tags",
+      "deprecated": false,
+      "docs": "Deletes the entire set of tags on a resource or subscription.",
+      "error": {
+        "type": {
+          "kind": "ref",
+          "name": "CloudError"
+        }
+      },
+      "http": {
+        "method": "delete",
+        "path": "/{scope}/providers/Microsoft.Resources/tags/default"
+      },
+      "kind": "lro",
+      "lro": {
+        "final-state-via": "location",
+        "final-type": null,
+        "polling": {
+          "default-interval-ms": 1000
+        },
+        "result-path": null
+      },
+      "name": "tags-delete-at-scope",
+      "paging": null,
+      "params": [
+        {
+          "client-param": true,
+          "name": "api-version"
+        },
+        {
+          "client-param": false,
+          "docs": "The fully qualified Azure Resource manager identifier of the resource.",
+          "in": "path",
+          "name": "scope",
+          "required": true,
+          "style": {
+            "allow-reserved": true
+          },
+          "type": {
+            "kind": "string"
+          },
+          "wire": "scope"
+        }
+      ],
+      "responses": [
+        {
+          "content-types": [],
+          "headers": [],
+          "status": [
+            200
+          ],
+          "type": null
+        },
+        {
+          "content-types": [],
+          "headers": [
+            {
+              "name": "location",
+              "type": {
+                "kind": "string"
+              },
+              "wire": "Location"
+            },
+            {
+              "name": "retry-after",
+              "type": {
+                "kind": "int32"
+              },
+              "wire": "Retry-After"
+            }
+          ],
+          "status": [
+            202
+          ],
+          "type": null
+        }
+      ],
+      "wire": "deleteAtScope"
+    },
+    "tags-delete-value": {
+      "body": null,
+      "client": "tags",
+      "deprecated": false,
+      "docs": "This operation allows deleting a value from the list of predefined values for an existing predefined tag name. The value being deleted must not be in use as a tag value for the given tag name for any resource.",
+      "error": {
+        "type": {
+          "kind": "ref",
+          "name": "CloudError"
+        }
+      },
+      "http": {
+        "method": "delete",
+        "path": "/subscriptions/{subscriptionId}/tagNames/{tagName}/tagValues/{tagValue}"
+      },
+      "kind": "basic",
+      "lro": null,
+      "name": "tags-delete-value",
+      "paging": null,
+      "params": [
+        {
+          "client-param": true,
+          "name": "api-version"
+        },
+        {
+          "client-param": false,
+          "docs": "The name of the tag.",
+          "in": "path",
+          "name": "tag-name",
+          "required": true,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "tagName"
+        },
+        {
+          "client-param": false,
+          "docs": "The value of the tag to delete.",
+          "in": "path",
+          "name": "tag-value",
+          "required": true,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "tagValue"
+        },
+        {
+          "client-param": true,
+          "name": "subscription-id"
+        }
+      ],
+      "responses": [
+        {
+          "content-types": [],
+          "headers": [],
+          "status": [
+            200,
+            204
+          ],
+          "type": null
+        }
+      ],
+      "wire": "deleteValue"
+    },
+    "tags-get-at-scope": {
+      "body": null,
+      "client": "tags",
+      "deprecated": false,
+      "docs": "Gets the entire set of tags on a resource or subscription.",
+      "error": {
+        "type": {
+          "kind": "ref",
+          "name": "CloudError"
+        }
+      },
+      "http": {
+        "method": "get",
+        "path": "/{scope}/providers/Microsoft.Resources/tags/default"
+      },
+      "kind": "basic",
+      "lro": null,
+      "name": "tags-get-at-scope",
+      "paging": null,
+      "params": [
+        {
+          "client-param": true,
+          "name": "api-version"
+        },
+        {
+          "client-param": false,
+          "docs": "The fully qualified Azure Resource manager identifier of the resource.",
+          "in": "path",
+          "name": "scope",
+          "required": true,
+          "style": {
+            "allow-reserved": true
+          },
+          "type": {
+            "kind": "string"
+          },
+          "wire": "scope"
+        },
+        {
+          "client-param": false,
+          "constant": "application/json",
+          "in": "header",
+          "name": "accept",
+          "required": true,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "Accept"
+        }
+      ],
+      "responses": [
+        {
+          "content-types": [
+            "application/json"
+          ],
+          "headers": [],
+          "status": [
+            200
+          ],
+          "type": {
+            "kind": "ref",
+            "name": "TagsResource"
+          }
+        }
+      ],
+      "wire": "getAtScope"
+    },
+    "tags-list": {
+      "body": null,
+      "client": "tags",
+      "deprecated": false,
+      "docs": "This operation performs a union of predefined tags, resource tags, resource group tags and subscription tags, and returns a summary of usage for each tag name and value under the given subscription. In case of a large number of tags, this operation may return a previously cached result.",
+      "error": {
+        "type": {
+          "kind": "ref",
+          "name": "CloudError"
+        }
+      },
+      "http": {
+        "method": "get",
+        "path": "/subscriptions/{subscriptionId}/tagNames"
+      },
+      "kind": "paging",
+      "lro": null,
+      "name": "tags-list",
+      "paging": {
+        "continuation": null,
+        "item-path": [
+          "value"
+        ],
+        "next-link-op": null,
+        "next-link-path": [
+          "nextLink"
+        ],
+        "next-link-reinject": []
+      },
+      "params": [
+        {
+          "client-param": true,
+          "name": "api-version"
+        },
+        {
+          "client-param": true,
+          "name": "subscription-id"
+        },
+        {
+          "client-param": false,
+          "constant": "application/json",
+          "in": "header",
+          "name": "accept",
+          "required": true,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "Accept"
+        }
+      ],
+      "responses": [
+        {
+          "content-types": [
+            "application/json"
+          ],
+          "headers": [],
+          "status": [
+            200
+          ],
+          "type": {
+            "kind": "ref",
+            "name": "TagsListResult"
+          }
+        }
+      ],
+      "wire": "list"
+    },
+    "tags-update-at-scope": {
+      "body": {
+        "content-types": [
+          "application/json"
+        ],
+        "mode": "param",
+        "param": {
+          "name": "parameters",
+          "required": true,
+          "type": {
+            "kind": "ref",
+            "name": "TagsPatchResource"
+          }
+        }
+      },
+      "client": "tags",
+      "deprecated": false,
+      "docs": "This operation allows replacing, merging or selectively deleting tags on the specified resource or subscription. The specified entity can have a maximum of 50 tags at the end of the operation. The 'replace' option replaces the entire set of existing tags with a new set. The 'merge' option allows adding tags with new names and updating the values of tags with existing names. The 'delete' option allows selectively deleting tags based on given names or name/value pairs.",
+      "error": {
+        "type": {
+          "kind": "ref",
+          "name": "CloudError"
+        }
+      },
+      "http": {
+        "method": "patch",
+        "path": "/{scope}/providers/Microsoft.Resources/tags/default"
+      },
+      "kind": "lro",
+      "lro": {
+        "final-state-via": "location",
+        "final-type": {
+          "kind": "ref",
+          "name": "TagsResource"
+        },
+        "polling": {
+          "default-interval-ms": 1000
+        },
+        "result-path": null
+      },
+      "name": "tags-update-at-scope",
+      "paging": null,
+      "params": [
+        {
+          "client-param": true,
+          "name": "api-version"
+        },
+        {
+          "client-param": false,
+          "docs": "The fully qualified Azure Resource manager identifier of the resource.",
+          "in": "path",
+          "name": "scope",
+          "required": true,
+          "style": {
+            "allow-reserved": true
+          },
+          "type": {
+            "kind": "string"
+          },
+          "wire": "scope"
+        },
+        {
+          "client-param": false,
+          "constant": "application/json",
+          "docs": "Body parameter's content type. Known values are application/json",
+          "in": "header",
+          "name": "content-type",
+          "required": true,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "Content-Type"
+        },
+        {
+          "client-param": false,
+          "constant": "application/json",
+          "in": "header",
+          "name": "accept",
+          "required": true,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "Accept"
+        }
+      ],
+      "responses": [
+        {
+          "content-types": [
+            "application/json"
+          ],
+          "headers": [],
+          "status": [
+            200
+          ],
+          "type": {
+            "kind": "ref",
+            "name": "TagsResource"
+          }
+        },
+        {
+          "content-types": [],
+          "headers": [
+            {
+              "name": "location",
+              "type": {
+                "kind": "string"
+              },
+              "wire": "Location"
+            },
+            {
+              "name": "retry-after",
+              "type": {
+                "kind": "int32"
+              },
+              "wire": "Retry-After"
+            }
+          ],
+          "status": [
+            202
+          ],
+          "type": null
+        }
+      ],
+      "wire": "updateAtScope"
+    }
+  },
+  "provenance": {
+    "emitter": "0.1.0",
+    "overlay": {
+      "git-blob": "1a3e3b616326fd4b12c6a44299f28d08263a6cb4",
+      "path": "arm.resources/client.tsp"
+    },
+    "spec-commit": "99aa1b09f5ef59e56dedd40d56a1c76c756afcb5",
+    "spec-directory": "specification/resources/resource-manager/Microsoft.Resources/resources",
+    "spec-repo": "Azure/azure-rest-api-specs",
+    "tcgc": "0.74.0",
+    "typespec-compiler": "1.18.0"
+  },
+  "service": {
+    "api-version": "2025-04-01",
+    "api-versions": [
+      "2025-04-01"
+    ],
+    "docs": "Provides operations for working with resources and resource groups.",
+    "id": "arm.resources",
+    "title": "ResourceManagementClient"
+  },
+  "types": {
+    "ActionType": {
+      "docs": "Extensible enum. Indicates the action type. \"Internal\" refers to actions that are for internal only APIs.",
+      "extensible": true,
+      "kind": "enum",
+      "name": "ActionType",
+      "value-type": "string",
+      "values": [
+        {
+          "docs": "Actions are for internal-only APIs.",
+          "name": "internal",
+          "value": "Internal"
+        }
+      ]
+    },
+    "Alias": {
+      "additional-properties": null,
+      "base": null,
+      "discriminator": null,
+      "discriminator-value": null,
+      "docs": "The alias type.",
+      "kind": "model",
+      "name": "Alias",
+      "properties": [
+        {
+          "docs": "The alias name.",
+          "name": "name",
+          "read-only": false,
+          "required": false,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "name"
+        },
+        {
+          "docs": "The paths for an alias.",
+          "name": "paths",
+          "read-only": false,
+          "required": false,
+          "type": {
+            "items": {
+              "kind": "ref",
+              "name": "AliasPath"
+            },
+            "kind": "array"
+          },
+          "wire": "paths"
+        },
+        {
+          "docs": "The type of the alias.",
+          "name": "type",
+          "read-only": false,
+          "required": false,
+          "type": {
+            "kind": "ref",
+            "name": "AliasType"
+          },
+          "wire": "type"
+        },
+        {
+          "docs": "The default path for an alias.",
+          "name": "default-path",
+          "read-only": false,
+          "required": false,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "defaultPath"
+        },
+        {
+          "docs": "The default pattern for an alias.",
+          "name": "default-pattern",
+          "read-only": false,
+          "required": false,
+          "type": {
+            "kind": "ref",
+            "name": "AliasPattern"
+          },
+          "wire": "defaultPattern"
+        },
+        {
+          "docs": "The default alias path metadata. Applies to the default path and to any alias path that doesn't have metadata",
+          "name": "default-metadata",
+          "read-only": true,
+          "required": false,
+          "type": {
+            "kind": "ref",
+            "name": "AliasPathMetadata"
+          },
+          "wire": "defaultMetadata"
+        }
+      ],
+      "subtypes": {}
+    },
+    "AliasPath": {
+      "additional-properties": null,
+      "base": null,
+      "discriminator": null,
+      "discriminator-value": null,
+      "docs": "The type of the paths for alias.",
+      "kind": "model",
+      "name": "AliasPath",
+      "properties": [
+        {
+          "docs": "The path of an alias.",
+          "name": "path",
+          "read-only": false,
+          "required": false,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "path"
+        },
+        {
+          "docs": "The API versions.",
+          "name": "api-versions",
+          "read-only": false,
+          "required": false,
+          "type": {
+            "items": {
+              "kind": "string"
+            },
+            "kind": "array"
+          },
+          "wire": "apiVersions"
+        },
+        {
+          "docs": "The pattern for an alias path.",
+          "name": "pattern",
+          "read-only": false,
+          "required": false,
+          "type": {
+            "kind": "ref",
+            "name": "AliasPattern"
+          },
+          "wire": "pattern"
+        },
+        {
+          "docs": "The metadata of the alias path. If missing, fall back to the default metadata of the alias.",
+          "name": "metadata",
+          "read-only": true,
+          "required": false,
+          "type": {
+            "kind": "ref",
+            "name": "AliasPathMetadata"
+          },
+          "wire": "metadata"
+        }
+      ],
+      "subtypes": {}
+    },
+    "AliasPathAttributes": {
+      "docs": "The attributes of the token that the alias path is referring to.",
+      "extensible": true,
+      "kind": "enum",
+      "name": "AliasPathAttributes",
+      "value-type": "string",
+      "values": [
+        {
+          "docs": "The token that the alias path is referring to has no attributes.",
+          "name": "none",
+          "value": "None"
+        },
+        {
+          "docs": "The token that the alias path is referring to is modifiable by policies with 'modify' effect.",
+          "name": "modifiable",
+          "value": "Modifiable"
+        }
+      ]
+    },
+    "AliasPathMetadata": {
+      "additional-properties": null,
+      "base": null,
+      "discriminator": null,
+      "discriminator-value": null,
+      "kind": "model",
+      "name": "AliasPathMetadata",
+      "properties": [
+        {
+          "docs": "The type of the token that the alias path is referring to.",
+          "name": "type",
+          "read-only": true,
+          "required": false,
+          "type": {
+            "kind": "ref",
+            "name": "AliasPathTokenType"
+          },
+          "wire": "type"
+        },
+        {
+          "docs": "The attributes of the token that the alias path is referring to.",
+          "name": "attributes",
+          "read-only": true,
+          "required": false,
+          "type": {
+            "kind": "ref",
+            "name": "AliasPathAttributes"
+          },
+          "wire": "attributes"
+        }
+      ],
+      "subtypes": {}
+    },
+    "AliasPathTokenType": {
+      "docs": "The type of the token that the alias path is referring to.",
+      "extensible": true,
+      "kind": "enum",
+      "name": "AliasPathTokenType",
+      "value-type": "string",
+      "values": [
+        {
+          "docs": "The token type is not specified.",
+          "name": "not-specified",
+          "value": "NotSpecified"
+        },
+        {
+          "docs": "The token type can be anything.",
+          "name": "any",
+          "value": "Any"
+        },
+        {
+          "docs": "The token type is string.",
+          "name": "string",
+          "value": "String"
+        },
+        {
+          "docs": "The token type is object.",
+          "name": "object",
+          "value": "Object"
+        },
+        {
+          "docs": "The token type is array.",
+          "name": "array",
+          "value": "Array"
+        },
+        {
+          "docs": "The token type is integer.",
+          "name": "integer",
+          "value": "Integer"
+        },
+        {
+          "docs": "The token type is number.",
+          "name": "number",
+          "value": "Number"
+        },
+        {
+          "docs": "The token type is boolean.",
+          "name": "boolean",
+          "value": "Boolean"
+        }
+      ]
+    },
+    "AliasPattern": {
+      "additional-properties": null,
+      "base": null,
+      "discriminator": null,
+      "discriminator-value": null,
+      "docs": "The type of the pattern for an alias path.",
+      "kind": "model",
+      "name": "AliasPattern",
+      "properties": [
+        {
+          "docs": "The alias pattern phrase.",
+          "name": "phrase",
+          "read-only": false,
+          "required": false,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "phrase"
+        },
+        {
+          "docs": "The alias pattern variable.",
+          "name": "variable",
+          "read-only": false,
+          "required": false,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "variable"
+        },
+        {
+          "docs": "The type of alias pattern",
+          "name": "type",
+          "read-only": false,
+          "required": false,
+          "type": {
+            "kind": "ref",
+            "name": "AliasPatternType"
+          },
+          "wire": "type"
+        }
+      ],
+      "subtypes": {}
+    },
+    "AliasPatternType": {
+      "docs": "The type of alias pattern",
+      "extensible": false,
+      "kind": "enum",
+      "name": "AliasPatternType",
+      "value-type": "string",
+      "values": [
+        {
+          "docs": "NotSpecified is not allowed.",
+          "name": "not-specified",
+          "value": "NotSpecified"
+        },
+        {
+          "docs": "Extract is the only allowed value.",
+          "name": "extract",
+          "value": "Extract"
+        }
+      ]
+    },
+    "AliasType": {
+      "docs": "The type of the alias.",
+      "extensible": false,
+      "kind": "enum",
+      "name": "AliasType",
+      "value-type": "string",
+      "values": [
+        {
+          "docs": "Alias type is unknown (same as not providing alias type).",
+          "name": "not-specified",
+          "value": "NotSpecified"
+        },
+        {
+          "docs": "Alias value is not secret.",
+          "name": "plain-text",
+          "value": "PlainText"
+        },
+        {
+          "docs": "Alias value is secret.",
+          "name": "mask",
+          "value": "Mask"
+        }
+      ]
+    },
+    "ApiProfile": {
+      "additional-properties": null,
+      "base": null,
+      "discriminator": null,
+      "discriminator-value": null,
+      "kind": "model",
+      "name": "ApiProfile",
+      "properties": [
+        {
+          "docs": "The profile version.",
+          "name": "profile-version",
+          "read-only": true,
+          "required": false,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "profileVersion"
+        },
+        {
+          "docs": "The API version.",
+          "name": "api-version",
+          "read-only": true,
+          "required": false,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "apiVersion"
+        }
+      ],
+      "subtypes": {}
+    },
+    "CloudError": {
+      "additional-properties": null,
+      "base": null,
+      "discriminator": null,
+      "discriminator-value": null,
+      "docs": "An error response for a resource management request.",
+      "kind": "model",
+      "name": "CloudError",
+      "properties": [
+        {
+          "docs": "Common error response for all Azure Resource Manager APIs to return error details for failed operations. (This also follows the OData error response format.)",
+          "name": "error",
+          "read-only": false,
+          "required": false,
+          "type": {
+            "kind": "ref",
+            "name": "ErrorResponse"
+          },
+          "wire": "error"
+        }
+      ],
+      "subtypes": {}
+    },
+    "ErrorAdditionalInfo": {
+      "additional-properties": null,
+      "base": null,
+      "discriminator": null,
+      "discriminator-value": null,
+      "docs": "The resource management error additional info.",
+      "kind": "model",
+      "name": "ErrorAdditionalInfo",
+      "properties": [
+        {
+          "docs": "The additional info type.",
+          "name": "type",
+          "read-only": true,
+          "required": false,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "type"
+        },
+        {
+          "docs": "The additional info.",
+          "name": "info",
+          "read-only": true,
+          "required": false,
+          "type": {
+            "kind": "unknown"
+          },
+          "wire": "info"
+        }
+      ],
+      "subtypes": {}
+    },
+    "ErrorDetail": {
+      "additional-properties": null,
+      "base": null,
+      "discriminator": null,
+      "discriminator-value": null,
+      "docs": "The error detail.",
+      "kind": "model",
+      "name": "ErrorDetail",
+      "properties": [
+        {
+          "docs": "The error code.",
+          "name": "code",
+          "read-only": true,
+          "required": false,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "code"
+        },
+        {
+          "docs": "The error message.",
+          "name": "message",
+          "read-only": true,
+          "required": false,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "message"
+        },
+        {
+          "docs": "The error target.",
+          "name": "target",
+          "read-only": true,
+          "required": false,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "target"
+        },
+        {
+          "docs": "The error details.",
+          "name": "details",
+          "read-only": true,
+          "required": false,
+          "type": {
+            "items": {
+              "kind": "ref",
+              "name": "ErrorDetail"
+            },
+            "kind": "array"
+          },
+          "wire": "details"
+        },
+        {
+          "docs": "The error additional info.",
+          "name": "additional-info",
+          "read-only": true,
+          "required": false,
+          "type": {
+            "items": {
+              "kind": "ref",
+              "name": "ErrorAdditionalInfo"
+            },
+            "kind": "array"
+          },
+          "wire": "additionalInfo"
+        }
+      ],
+      "subtypes": {}
+    },
+    "ErrorResponse": {
+      "additional-properties": null,
+      "base": null,
+      "discriminator": null,
+      "discriminator-value": null,
+      "docs": "Common error response for all Azure Resource Manager APIs to return error details for failed operations. (This also follows the OData error response format.)",
+      "kind": "model",
+      "name": "ErrorResponse",
+      "properties": [
+        {
+          "docs": "The error code.",
+          "name": "code",
+          "read-only": true,
+          "required": false,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "code"
+        },
+        {
+          "docs": "The error message.",
+          "name": "message",
+          "read-only": true,
+          "required": false,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "message"
+        },
+        {
+          "docs": "The error target.",
+          "name": "target",
+          "read-only": true,
+          "required": false,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "target"
+        },
+        {
+          "docs": "The error details.",
+          "name": "details",
+          "read-only": true,
+          "required": false,
+          "type": {
+            "items": {
+              "kind": "ref",
+              "name": "ErrorResponse"
+            },
+            "kind": "array"
+          },
+          "wire": "details"
+        },
+        {
+          "docs": "The error additional info.",
+          "name": "additional-info",
+          "read-only": true,
+          "required": false,
+          "type": {
+            "items": {
+              "kind": "ref",
+              "name": "ErrorAdditionalInfo"
+            },
+            "kind": "array"
+          },
+          "wire": "additionalInfo"
+        }
+      ],
+      "subtypes": {}
+    },
+    "ExportTemplateOutputFormat": {
+      "docs": "The output format for the exported resources.",
+      "extensible": true,
+      "kind": "enum",
+      "name": "ExportTemplateOutputFormat",
+      "value-type": "string",
+      "values": [
+        {
+          "docs": "Json",
+          "name": "json",
+          "value": "Json"
+        },
+        {
+          "docs": "Bicep",
+          "name": "bicep",
+          "value": "Bicep"
+        }
+      ]
+    },
+    "ExportTemplateRequest": {
+      "additional-properties": null,
+      "base": null,
+      "discriminator": null,
+      "discriminator-value": null,
+      "docs": "Export resource group template request parameters.",
+      "kind": "model",
+      "name": "ExportTemplateRequest",
+      "properties": [
+        {
+          "docs": "The IDs of the resources to filter the export by. To export all resources, supply an array with single entry '*'.",
+          "name": "resources",
+          "read-only": false,
+          "required": false,
+          "type": {
+            "items": {
+              "kind": "string"
+            },
+            "kind": "array"
+          },
+          "wire": "resources"
+        },
+        {
+          "docs": "The export template options. A CSV-formatted list containing zero or more of the following: 'IncludeParameterDefaultValue', 'IncludeComments', 'SkipResourceNameParameterization', 'SkipAllParameterization'",
+          "name": "options",
+          "read-only": false,
+          "required": false,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "options"
+        },
+        {
+          "docs": "The output format for the exported resources.",
+          "name": "output-format",
+          "read-only": false,
+          "required": false,
+          "type": {
+            "kind": "ref",
+            "name": "ExportTemplateOutputFormat"
+          },
+          "wire": "outputFormat"
+        }
+      ],
+      "subtypes": {}
+    },
+    "ExtendedLocation": {
+      "additional-properties": null,
+      "base": null,
+      "discriminator": null,
+      "discriminator-value": null,
+      "docs": "Resource extended location.",
+      "kind": "model",
+      "name": "ExtendedLocation",
+      "properties": [
+        {
+          "docs": "The extended location type.",
+          "name": "type",
+          "read-only": false,
+          "required": false,
+          "type": {
+            "kind": "ref",
+            "name": "ExtendedLocationType"
+          },
+          "wire": "type"
+        },
+        {
+          "docs": "The extended location name.",
+          "name": "name",
+          "read-only": false,
+          "required": false,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "name"
+        }
+      ],
+      "subtypes": {}
+    },
+    "ExtendedLocationType": {
+      "docs": "The extended location type.",
+      "extensible": true,
+      "kind": "enum",
+      "name": "ExtendedLocationType",
+      "value-type": "string",
+      "values": [
+        {
+          "docs": "EdgeZone",
+          "name": "edge-zone",
+          "value": "EdgeZone"
+        }
+      ]
+    },
+    "ExtensionResource": {
+      "additional-properties": null,
+      "base": "Resource",
+      "discriminator": null,
+      "discriminator-value": null,
+      "docs": "The base extension resource.",
+      "kind": "model",
+      "name": "ExtensionResource",
+      "properties": [
+        {
+          "docs": "Fully qualified resource ID for the resource. Ex - /subscriptions/{subscriptionId}/resourceGroups/{resourceGroupName}/providers/{resourceProviderNamespace}/{resourceType}/{resourceName}",
+          "name": "id",
+          "read-only": true,
+          "required": false,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "id"
+        },
+        {
+          "docs": "The name of the resource",
+          "name": "name",
+          "read-only": true,
+          "required": false,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "name"
+        },
+        {
+          "docs": "The type of the resource. E.g. \"Microsoft.Compute/virtualMachines\" or \"Microsoft.Storage/storageAccounts\"",
+          "name": "type",
+          "read-only": true,
+          "required": false,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "type"
+        },
+        {
+          "docs": "Azure Resource Manager metadata containing createdBy and modifiedBy information.",
+          "name": "system-data",
+          "read-only": true,
+          "required": false,
+          "type": {
+            "kind": "ref",
+            "name": "SystemData"
+          },
+          "wire": "systemData"
+        }
+      ],
+      "subtypes": {}
+    },
+    "GenericResource": {
+      "additional-properties": null,
+      "base": "Resource",
+      "discriminator": null,
+      "discriminator-value": null,
+      "docs": "Resource information.",
+      "kind": "model",
+      "name": "GenericResource",
+      "properties": [
+        {
+          "docs": "Fully qualified resource ID for the resource. Ex - /subscriptions/{subscriptionId}/resourceGroups/{resourceGroupName}/providers/{resourceProviderNamespace}/{resourceType}/{resourceName}",
+          "name": "id",
+          "read-only": true,
+          "required": false,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "id"
+        },
+        {
+          "docs": "The name of the resource",
+          "name": "name",
+          "read-only": true,
+          "required": false,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "name"
+        },
+        {
+          "docs": "The type of the resource. E.g. \"Microsoft.Compute/virtualMachines\" or \"Microsoft.Storage/storageAccounts\"",
+          "name": "type",
+          "read-only": true,
+          "required": false,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "type"
+        },
+        {
+          "docs": "Azure Resource Manager metadata containing createdBy and modifiedBy information.",
+          "name": "system-data",
+          "read-only": true,
+          "required": false,
+          "type": {
+            "kind": "ref",
+            "name": "SystemData"
+          },
+          "wire": "systemData"
+        },
+        {
+          "docs": "The resource-specific properties for this resource.",
+          "name": "properties",
+          "read-only": false,
+          "required": false,
+          "type": {
+            "kind": "unknown"
+          },
+          "wire": "properties"
+        },
+        {
+          "docs": "The plan of the resource.",
+          "name": "plan",
+          "read-only": false,
+          "required": false,
+          "type": {
+            "kind": "ref",
+            "name": "Plan"
+          },
+          "wire": "plan"
+        },
+        {
+          "docs": "The kind of the resource.",
+          "name": "kind",
+          "read-only": false,
+          "required": false,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "kind"
+        },
+        {
+          "docs": "ID of the resource that manages this resource.",
+          "name": "managed-by",
+          "read-only": false,
+          "required": false,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "managedBy"
+        },
+        {
+          "docs": "The SKU of the resource.",
+          "name": "sku",
+          "read-only": false,
+          "required": false,
+          "type": {
+            "kind": "ref",
+            "name": "Sku"
+          },
+          "wire": "sku"
+        },
+        {
+          "docs": "The identity of the resource.",
+          "name": "identity",
+          "read-only": false,
+          "required": false,
+          "type": {
+            "kind": "ref",
+            "name": "Identity"
+          },
+          "wire": "identity"
+        },
+        {
+          "docs": "Resource location",
+          "name": "location",
+          "read-only": false,
+          "required": false,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "location"
+        },
+        {
+          "docs": "Resource extended location.",
+          "name": "extended-location",
+          "read-only": false,
+          "required": false,
+          "type": {
+            "kind": "ref",
+            "name": "ExtendedLocation"
+          },
+          "wire": "extendedLocation"
+        },
+        {
+          "docs": "Resource tags",
+          "name": "tags",
+          "read-only": false,
+          "required": false,
+          "type": {
+            "kind": "dict",
+            "values": {
+              "kind": "string"
+            }
+          },
+          "wire": "tags"
+        }
+      ],
+      "subtypes": {}
+    },
+    "GenericResourceExpanded": {
+      "additional-properties": null,
+      "base": "GenericResource",
+      "discriminator": null,
+      "discriminator-value": null,
+      "docs": "Resource information.",
+      "kind": "model",
+      "name": "GenericResourceExpanded",
+      "properties": [
+        {
+          "docs": "Fully qualified resource ID for the resource. Ex - /subscriptions/{subscriptionId}/resourceGroups/{resourceGroupName}/providers/{resourceProviderNamespace}/{resourceType}/{resourceName}",
+          "name": "id",
+          "read-only": true,
+          "required": false,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "id"
+        },
+        {
+          "docs": "The name of the resource",
+          "name": "name",
+          "read-only": true,
+          "required": false,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "name"
+        },
+        {
+          "docs": "The type of the resource. E.g. \"Microsoft.Compute/virtualMachines\" or \"Microsoft.Storage/storageAccounts\"",
+          "name": "type",
+          "read-only": true,
+          "required": false,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "type"
+        },
+        {
+          "docs": "Azure Resource Manager metadata containing createdBy and modifiedBy information.",
+          "name": "system-data",
+          "read-only": true,
+          "required": false,
+          "type": {
+            "kind": "ref",
+            "name": "SystemData"
+          },
+          "wire": "systemData"
+        },
+        {
+          "docs": "The resource-specific properties for this resource.",
+          "name": "properties",
+          "read-only": false,
+          "required": false,
+          "type": {
+            "kind": "unknown"
+          },
+          "wire": "properties"
+        },
+        {
+          "docs": "The plan of the resource.",
+          "name": "plan",
+          "read-only": false,
+          "required": false,
+          "type": {
+            "kind": "ref",
+            "name": "Plan"
+          },
+          "wire": "plan"
+        },
+        {
+          "docs": "The kind of the resource.",
+          "name": "kind",
+          "read-only": false,
+          "required": false,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "kind"
+        },
+        {
+          "docs": "ID of the resource that manages this resource.",
+          "name": "managed-by",
+          "read-only": false,
+          "required": false,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "managedBy"
+        },
+        {
+          "docs": "The SKU of the resource.",
+          "name": "sku",
+          "read-only": false,
+          "required": false,
+          "type": {
+            "kind": "ref",
+            "name": "Sku"
+          },
+          "wire": "sku"
+        },
+        {
+          "docs": "The identity of the resource.",
+          "name": "identity",
+          "read-only": false,
+          "required": false,
+          "type": {
+            "kind": "ref",
+            "name": "Identity"
+          },
+          "wire": "identity"
+        },
+        {
+          "docs": "Resource location",
+          "name": "location",
+          "read-only": false,
+          "required": false,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "location"
+        },
+        {
+          "docs": "Resource extended location.",
+          "name": "extended-location",
+          "read-only": false,
+          "required": false,
+          "type": {
+            "kind": "ref",
+            "name": "ExtendedLocation"
+          },
+          "wire": "extendedLocation"
+        },
+        {
+          "docs": "Resource tags",
+          "name": "tags",
+          "read-only": false,
+          "required": false,
+          "type": {
+            "kind": "dict",
+            "values": {
+              "kind": "string"
+            }
+          },
+          "wire": "tags"
+        },
+        {
+          "docs": "The created time of the resource. This is only present if requested via the $expand query parameter.",
+          "name": "created-time",
+          "read-only": true,
+          "required": false,
+          "type": {
+            "encoding": "rfc3339",
+            "kind": "datetime"
+          },
+          "wire": "createdTime"
+        },
+        {
+          "docs": "The changed time of the resource. This is only present if requested via the $expand query parameter.",
+          "name": "changed-time",
+          "read-only": true,
+          "required": false,
+          "type": {
+            "encoding": "rfc3339",
+            "kind": "datetime"
+          },
+          "wire": "changedTime"
+        },
+        {
+          "docs": "The provisioning state of the resource. This is only present if requested via the $expand query parameter.",
+          "name": "provisioning-state",
+          "read-only": true,
+          "required": false,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "provisioningState"
+        }
+      ],
+      "subtypes": {}
+    },
+    "Identity": {
+      "additional-properties": null,
+      "base": null,
+      "discriminator": null,
+      "discriminator-value": null,
+      "docs": "Identity for the resource.",
+      "kind": "model",
+      "name": "Identity",
+      "properties": [
+        {
+          "docs": "The principal ID of resource identity.",
+          "name": "principal-id",
+          "read-only": true,
+          "required": false,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "principalId"
+        },
+        {
+          "docs": "The tenant ID of resource.",
+          "name": "tenant-id",
+          "read-only": true,
+          "required": false,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "tenantId"
+        },
+        {
+          "docs": "The identity type.",
+          "name": "type",
+          "read-only": false,
+          "required": false,
+          "type": {
+            "kind": "ref",
+            "name": "ResourceIdentityType"
+          },
+          "wire": "type"
+        },
+        {
+          "docs": "The list of user identities associated with the resource. The user identity dictionary key references will be ARM resource ids in the form: '/subscriptions/{subscriptionId}/resourceGroups/{resourceGroupName}/providers/Microsoft.ManagedIdentity/userAssignedIdentities/{identityName}'.",
+          "name": "user-assigned-identities",
+          "read-only": false,
+          "required": false,
+          "type": {
+            "kind": "dict",
+            "values": {
+              "kind": "ref",
+              "name": "IdentityUserAssignedIdentitiesValue"
+            }
+          },
+          "wire": "userAssignedIdentities"
+        }
+      ],
+      "subtypes": {}
+    },
+    "IdentityUserAssignedIdentitiesValue": {
+      "additional-properties": null,
+      "base": null,
+      "discriminator": null,
+      "discriminator-value": null,
+      "kind": "model",
+      "name": "IdentityUserAssignedIdentitiesValue",
+      "properties": [
+        {
+          "docs": "The principal id of user assigned identity.",
+          "name": "principal-id",
+          "read-only": true,
+          "required": false,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "principalId"
+        },
+        {
+          "docs": "The client id of user assigned identity.",
+          "name": "client-id",
+          "read-only": true,
+          "required": false,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "clientId"
+        }
+      ],
+      "subtypes": {}
+    },
+    "Operation": {
+      "additional-properties": null,
+      "base": null,
+      "discriminator": null,
+      "discriminator-value": null,
+      "docs": "Details of a REST API operation, returned from the Resource Provider Operations API",
+      "kind": "model",
+      "name": "Operation",
+      "properties": [
+        {
+          "docs": "The name of the operation, as per Resource-Based Access Control (RBAC). Examples: \"Microsoft.Compute/virtualMachines/write\", \"Microsoft.Compute/virtualMachines/capture/action\"",
+          "name": "name",
+          "read-only": true,
+          "required": false,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "name"
+        },
+        {
+          "docs": "Whether the operation applies to data-plane. This is \"true\" for data-plane operations and \"false\" for Azure Resource Manager/control-plane operations.",
+          "name": "is-data-action",
+          "read-only": true,
+          "required": false,
+          "type": {
+            "kind": "boolean"
+          },
+          "wire": "isDataAction"
+        },
+        {
+          "docs": "Localized display information for this particular operation.",
+          "name": "display",
+          "read-only": false,
+          "required": false,
+          "type": {
+            "kind": "ref",
+            "name": "OperationDisplay"
+          },
+          "wire": "display"
+        },
+        {
+          "docs": "The intended executor of the operation; as in Resource Based Access Control (RBAC) and audit logs UX. Default value is \"user,system\"",
+          "name": "origin",
+          "read-only": true,
+          "required": false,
+          "type": {
+            "kind": "ref",
+            "name": "Origin"
+          },
+          "wire": "origin"
+        },
+        {
+          "docs": "Extensible enum. Indicates the action type. \"Internal\" refers to actions that are for internal only APIs.",
+          "name": "action-type",
+          "read-only": true,
+          "required": false,
+          "type": {
+            "kind": "ref",
+            "name": "ActionType"
+          },
+          "wire": "actionType"
+        }
+      ],
+      "subtypes": {}
+    },
+    "OperationDisplay": {
+      "additional-properties": null,
+      "base": null,
+      "discriminator": null,
+      "discriminator-value": null,
+      "docs": "Localized display information for an operation.",
+      "kind": "model",
+      "name": "OperationDisplay",
+      "properties": [
+        {
+          "docs": "The localized friendly form of the resource provider name, e.g. \"Microsoft Monitoring Insights\" or \"Microsoft Compute\".",
+          "name": "provider",
+          "read-only": true,
+          "required": false,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "provider"
+        },
+        {
+          "docs": "The localized friendly name of the resource type related to this operation. E.g. \"Virtual Machines\" or \"Job Schedule Collections\".",
+          "name": "resource",
+          "read-only": true,
+          "required": false,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "resource"
+        },
+        {
+          "docs": "The concise, localized friendly name for the operation; suitable for dropdowns. E.g. \"Create or Update Virtual Machine\", \"Restart Virtual Machine\".",
+          "name": "operation",
+          "read-only": true,
+          "required": false,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "operation"
+        },
+        {
+          "docs": "The short, localized friendly description of the operation; suitable for tool tips and detailed views.",
+          "name": "description",
+          "read-only": true,
+          "required": false,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "description"
+        }
+      ],
+      "subtypes": {}
+    },
+    "OperationListResult": {
+      "additional-properties": null,
+      "base": null,
+      "discriminator": null,
+      "discriminator-value": null,
+      "docs": "A list of REST API operations supported by an Azure Resource Provider. It contains an URL link to get the next set of results.",
+      "kind": "model",
+      "name": "OperationListResult",
+      "properties": [
+        {
+          "docs": "The Operation items on this page",
+          "name": "value",
+          "read-only": false,
+          "required": true,
+          "type": {
+            "items": {
+              "kind": "ref",
+              "name": "Operation"
+            },
+            "kind": "array"
+          },
+          "wire": "value"
+        },
+        {
+          "docs": "The link to the next page of items",
+          "name": "next-link",
+          "read-only": false,
+          "required": false,
+          "type": {
+            "format": "url",
+            "kind": "string"
+          },
+          "wire": "nextLink"
+        }
+      ],
+      "subtypes": {}
+    },
+    "Origin": {
+      "docs": "The intended executor of the operation; as in Resource Based Access Control (RBAC) and audit logs UX. Default value is \"user,system\"",
+      "extensible": true,
+      "kind": "enum",
+      "name": "Origin",
+      "value-type": "string",
+      "values": [
+        {
+          "docs": "Indicates the operation is initiated by a user.",
+          "name": "user",
+          "value": "user"
+        },
+        {
+          "docs": "Indicates the operation is initiated by a system.",
+          "name": "system",
+          "value": "system"
+        },
+        {
+          "docs": "Indicates the operation is initiated by a user or system.",
+          "name": "user-system",
+          "value": "user,system"
+        }
+      ]
+    },
+    "Permission": {
+      "additional-properties": null,
+      "base": null,
+      "discriminator": null,
+      "discriminator-value": null,
+      "docs": "Role definition permissions.",
+      "kind": "model",
+      "name": "Permission",
+      "properties": [
+        {
+          "docs": "Allowed actions.",
+          "name": "actions",
+          "read-only": false,
+          "required": false,
+          "type": {
+            "items": {
+              "kind": "string"
+            },
+            "kind": "array"
+          },
+          "wire": "actions"
+        },
+        {
+          "docs": "Denied actions.",
+          "name": "not-actions",
+          "read-only": false,
+          "required": false,
+          "type": {
+            "items": {
+              "kind": "string"
+            },
+            "kind": "array"
+          },
+          "wire": "notActions"
+        },
+        {
+          "docs": "Allowed Data actions.",
+          "name": "data-actions",
+          "read-only": false,
+          "required": false,
+          "type": {
+            "items": {
+              "kind": "string"
+            },
+            "kind": "array"
+          },
+          "wire": "dataActions"
+        },
+        {
+          "docs": "Denied Data actions.",
+          "name": "not-data-actions",
+          "read-only": false,
+          "required": false,
+          "type": {
+            "items": {
+              "kind": "string"
+            },
+            "kind": "array"
+          },
+          "wire": "notDataActions"
+        }
+      ],
+      "subtypes": {}
+    },
+    "Plan": {
+      "additional-properties": null,
+      "base": null,
+      "discriminator": null,
+      "discriminator-value": null,
+      "docs": "Plan for the resource.",
+      "kind": "model",
+      "name": "Plan",
+      "properties": [
+        {
+          "docs": "The plan ID.",
+          "name": "name",
+          "read-only": false,
+          "required": false,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "name"
+        },
+        {
+          "docs": "The publisher ID.",
+          "name": "publisher",
+          "read-only": false,
+          "required": false,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "publisher"
+        },
+        {
+          "docs": "The offer ID.",
+          "name": "product",
+          "read-only": false,
+          "required": false,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "product"
+        },
+        {
+          "docs": "The promotion code.",
+          "name": "promotion-code",
+          "read-only": false,
+          "required": false,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "promotionCode"
+        },
+        {
+          "docs": "The plan's version.",
+          "name": "version",
+          "read-only": false,
+          "required": false,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "version"
+        }
+      ],
+      "subtypes": {}
+    },
+    "Provider": {
+      "additional-properties": null,
+      "base": null,
+      "discriminator": null,
+      "discriminator-value": null,
+      "docs": "Resource provider information.",
+      "kind": "model",
+      "name": "Provider",
+      "properties": [
+        {
+          "docs": "The provider ID.",
+          "name": "id",
+          "read-only": true,
+          "required": false,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "id"
+        },
+        {
+          "docs": "The namespace of the resource provider.",
+          "name": "namespace",
+          "read-only": false,
+          "required": false,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "namespace"
+        },
+        {
+          "docs": "The registration state of the resource provider.",
+          "name": "registration-state",
+          "read-only": true,
+          "required": false,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "registrationState"
+        },
+        {
+          "docs": "The registration policy of the resource provider.",
+          "name": "registration-policy",
+          "read-only": true,
+          "required": false,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "registrationPolicy"
+        },
+        {
+          "docs": "The collection of provider resource types.",
+          "name": "resource-types",
+          "read-only": true,
+          "required": false,
+          "type": {
+            "items": {
+              "kind": "ref",
+              "name": "ProviderResourceType"
+            },
+            "kind": "array"
+          },
+          "wire": "resourceTypes"
+        },
+        {
+          "docs": "The provider authorization consent state.",
+          "name": "provider-authorization-consent-state",
+          "read-only": false,
+          "required": false,
+          "type": {
+            "kind": "ref",
+            "name": "ProviderAuthorizationConsentState"
+          },
+          "wire": "providerAuthorizationConsentState"
+        }
+      ],
+      "subtypes": {}
+    },
+    "ProviderAuthorizationConsentState": {
+      "docs": "The provider authorization consent state.",
+      "extensible": true,
+      "kind": "enum",
+      "name": "ProviderAuthorizationConsentState",
+      "value-type": "string",
+      "values": [
+        {
+          "docs": "NotSpecified",
+          "name": "not-specified",
+          "value": "NotSpecified"
+        },
+        {
+          "docs": "Required",
+          "name": "required",
+          "value": "Required"
+        },
+        {
+          "docs": "NotRequired",
+          "name": "not-required",
+          "value": "NotRequired"
+        },
+        {
+          "docs": "Consented",
+          "name": "consented",
+          "value": "Consented"
+        }
+      ]
+    },
+    "ProviderConsentDefinition": {
+      "additional-properties": null,
+      "base": null,
+      "discriminator": null,
+      "discriminator-value": null,
+      "docs": "The provider consent.",
+      "kind": "model",
+      "name": "ProviderConsentDefinition",
+      "properties": [
+        {
+          "docs": "A value indicating whether authorization is consented or not.",
+          "name": "consent-to-authorization",
+          "read-only": false,
+          "required": false,
+          "type": {
+            "kind": "boolean"
+          },
+          "wire": "consentToAuthorization"
+        }
+      ],
+      "subtypes": {}
+    },
+    "ProviderExtendedLocation": {
+      "additional-properties": null,
+      "base": null,
+      "discriminator": null,
+      "discriminator-value": null,
+      "docs": "The provider extended location.",
+      "kind": "model",
+      "name": "ProviderExtendedLocation",
+      "properties": [
+        {
+          "docs": "The azure location.",
+          "name": "location",
+          "read-only": false,
+          "required": false,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "location"
+        },
+        {
+          "docs": "The extended location type.",
+          "name": "type",
+          "read-only": false,
+          "required": false,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "type"
+        },
+        {
+          "docs": "The extended locations for the azure location.",
+          "name": "extended-locations",
+          "read-only": false,
+          "required": false,
+          "type": {
+            "items": {
+              "kind": "string"
+            },
+            "kind": "array"
+          },
+          "wire": "extendedLocations"
+        }
+      ],
+      "subtypes": {}
+    },
+    "ProviderListResult": {
+      "additional-properties": null,
+      "base": null,
+      "discriminator": null,
+      "discriminator-value": null,
+      "docs": "List of resource providers.",
+      "kind": "model",
+      "name": "ProviderListResult",
+      "properties": [
+        {
+          "docs": "The Provider items on this page",
+          "name": "value",
+          "read-only": false,
+          "required": true,
+          "type": {
+            "items": {
+              "kind": "ref",
+              "name": "Provider"
+            },
+            "kind": "array"
+          },
+          "wire": "value"
+        },
+        {
+          "docs": "The link to the next page of items",
+          "name": "next-link",
+          "read-only": false,
+          "required": false,
+          "type": {
+            "format": "url",
+            "kind": "string"
+          },
+          "wire": "nextLink"
+        }
+      ],
+      "subtypes": {}
+    },
+    "ProviderPermission": {
+      "additional-properties": null,
+      "base": null,
+      "discriminator": null,
+      "discriminator-value": null,
+      "docs": "The provider permission",
+      "kind": "model",
+      "name": "ProviderPermission",
+      "properties": [
+        {
+          "docs": "The application id.",
+          "name": "application-id",
+          "read-only": false,
+          "required": false,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "applicationId"
+        },
+        {
+          "docs": "Role definition properties.",
+          "name": "role-definition",
+          "read-only": false,
+          "required": false,
+          "type": {
+            "kind": "ref",
+            "name": "RoleDefinition"
+          },
+          "wire": "roleDefinition"
+        },
+        {
+          "docs": "Role definition properties.",
+          "name": "managed-by-role-definition",
+          "read-only": false,
+          "required": false,
+          "type": {
+            "kind": "ref",
+            "name": "RoleDefinition"
+          },
+          "wire": "managedByRoleDefinition"
+        },
+        {
+          "docs": "The provider authorization consent state.",
+          "name": "provider-authorization-consent-state",
+          "read-only": false,
+          "required": false,
+          "type": {
+            "kind": "ref",
+            "name": "ProviderAuthorizationConsentState"
+          },
+          "wire": "providerAuthorizationConsentState"
+        }
+      ],
+      "subtypes": {}
+    },
+    "ProviderPermissionListResult": {
+      "additional-properties": null,
+      "base": null,
+      "discriminator": null,
+      "discriminator-value": null,
+      "docs": "List of provider permissions.",
+      "kind": "model",
+      "name": "ProviderPermissionListResult",
+      "properties": [
+        {
+          "docs": "The ProviderPermission items on this page",
+          "name": "value",
+          "read-only": false,
+          "required": true,
+          "type": {
+            "items": {
+              "kind": "ref",
+              "name": "ProviderPermission"
+            },
+            "kind": "array"
+          },
+          "wire": "value"
+        },
+        {
+          "docs": "The link to the next page of items",
+          "name": "next-link",
+          "read-only": false,
+          "required": false,
+          "type": {
+            "format": "url",
+            "kind": "string"
+          },
+          "wire": "nextLink"
+        }
+      ],
+      "subtypes": {}
+    },
+    "ProviderRegistrationRequest": {
+      "additional-properties": null,
+      "base": null,
+      "discriminator": null,
+      "discriminator-value": null,
+      "docs": "The provider registration definition.",
+      "kind": "model",
+      "name": "ProviderRegistrationRequest",
+      "properties": [
+        {
+          "docs": "The provider consent.",
+          "name": "third-party-provider-consent",
+          "read-only": false,
+          "required": false,
+          "type": {
+            "kind": "ref",
+            "name": "ProviderConsentDefinition"
+          },
+          "wire": "thirdPartyProviderConsent"
+        }
+      ],
+      "subtypes": {}
+    },
+    "ProviderResourceType": {
+      "additional-properties": null,
+      "base": null,
+      "discriminator": null,
+      "discriminator-value": null,
+      "docs": "Resource type managed by the resource provider.",
+      "kind": "model",
+      "name": "ProviderResourceType",
+      "properties": [
+        {
+          "docs": "The resource type.",
+          "name": "resource-type",
+          "read-only": false,
+          "required": false,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "resourceType"
+        },
+        {
+          "docs": "The collection of locations where this resource type can be created.",
+          "name": "locations",
+          "read-only": false,
+          "required": false,
+          "type": {
+            "items": {
+              "kind": "string"
+            },
+            "kind": "array"
+          },
+          "wire": "locations"
+        },
+        {
+          "docs": "The location mappings that are supported by this resource type.",
+          "name": "location-mappings",
+          "read-only": false,
+          "required": false,
+          "type": {
+            "items": {
+              "kind": "ref",
+              "name": "ProviderExtendedLocation"
+            },
+            "kind": "array"
+          },
+          "wire": "locationMappings"
+        },
+        {
+          "docs": "The aliases that are supported by this resource type.",
+          "name": "aliases",
+          "read-only": false,
+          "required": false,
+          "type": {
+            "items": {
+              "kind": "ref",
+              "name": "Alias"
+            },
+            "kind": "array"
+          },
+          "wire": "aliases"
+        },
+        {
+          "docs": "The API version.",
+          "name": "api-versions",
+          "read-only": false,
+          "required": false,
+          "type": {
+            "items": {
+              "kind": "string"
+            },
+            "kind": "array"
+          },
+          "wire": "apiVersions"
+        },
+        {
+          "docs": "The default API version.",
+          "name": "default-api-version",
+          "read-only": true,
+          "required": false,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "defaultApiVersion"
+        },
+        {
+          "name": "zone-mappings",
+          "read-only": false,
+          "required": false,
+          "type": {
+            "items": {
+              "kind": "ref",
+              "name": "ZoneMapping"
+            },
+            "kind": "array"
+          },
+          "wire": "zoneMappings"
+        },
+        {
+          "docs": "The API profiles for the resource provider.",
+          "name": "api-profiles",
+          "read-only": true,
+          "required": false,
+          "type": {
+            "items": {
+              "kind": "ref",
+              "name": "ApiProfile"
+            },
+            "kind": "array"
+          },
+          "wire": "apiProfiles"
+        },
+        {
+          "docs": "The additional capabilities offered by this resource type.",
+          "name": "capabilities",
+          "read-only": false,
+          "required": false,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "capabilities"
+        },
+        {
+          "docs": "The properties.",
+          "name": "properties",
+          "read-only": false,
+          "required": false,
+          "type": {
+            "kind": "dict",
+            "values": {
+              "kind": "string"
+            }
+          },
+          "wire": "properties"
+        }
+      ],
+      "subtypes": {}
+    },
+    "ProviderResourceTypeListResult": {
+      "additional-properties": null,
+      "base": null,
+      "discriminator": null,
+      "discriminator-value": null,
+      "docs": "List of resource types of a resource provider.",
+      "kind": "model",
+      "name": "ProviderResourceTypeListResult",
+      "properties": [
+        {
+          "docs": "The ProviderResourceType items on this page",
+          "name": "value",
+          "read-only": false,
+          "required": true,
+          "type": {
+            "items": {
+              "kind": "ref",
+              "name": "ProviderResourceType"
+            },
+            "kind": "array"
+          },
+          "wire": "value"
+        },
+        {
+          "docs": "The link to the next page of items",
+          "name": "next-link",
+          "read-only": false,
+          "required": false,
+          "type": {
+            "format": "url",
+            "kind": "string"
+          },
+          "wire": "nextLink"
+        }
+      ],
+      "subtypes": {}
+    },
+    "Resource": {
+      "additional-properties": null,
+      "base": null,
+      "discriminator": null,
+      "discriminator-value": null,
+      "docs": "Common fields that are returned in the response for all Azure Resource Manager resources",
+      "kind": "model",
+      "name": "Resource",
+      "properties": [
+        {
+          "docs": "Fully qualified resource ID for the resource. Ex - /subscriptions/{subscriptionId}/resourceGroups/{resourceGroupName}/providers/{resourceProviderNamespace}/{resourceType}/{resourceName}",
+          "name": "id",
+          "read-only": true,
+          "required": false,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "id"
+        },
+        {
+          "docs": "The name of the resource",
+          "name": "name",
+          "read-only": true,
+          "required": false,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "name"
+        },
+        {
+          "docs": "The type of the resource. E.g. \"Microsoft.Compute/virtualMachines\" or \"Microsoft.Storage/storageAccounts\"",
+          "name": "type",
+          "read-only": true,
+          "required": false,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "type"
+        },
+        {
+          "docs": "Azure Resource Manager metadata containing createdBy and modifiedBy information.",
+          "name": "system-data",
+          "read-only": true,
+          "required": false,
+          "type": {
+            "kind": "ref",
+            "name": "SystemData"
+          },
+          "wire": "systemData"
+        }
+      ],
+      "subtypes": {}
+    },
+    "ResourceGroup": {
+      "additional-properties": null,
+      "base": "TrackedResource",
+      "discriminator": null,
+      "discriminator-value": null,
+      "docs": "Resource group information.",
+      "kind": "model",
+      "name": "ResourceGroup",
+      "properties": [
+        {
+          "docs": "Fully qualified resource ID for the resource. Ex - /subscriptions/{subscriptionId}/resourceGroups/{resourceGroupName}/providers/{resourceProviderNamespace}/{resourceType}/{resourceName}",
+          "name": "id",
+          "read-only": true,
+          "required": false,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "id"
+        },
+        {
+          "docs": "The name of the resource group to get. The name is case insensitive.",
+          "name": "name",
+          "read-only": true,
+          "required": true,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "name"
+        },
+        {
+          "docs": "The type of the resource. E.g. \"Microsoft.Compute/virtualMachines\" or \"Microsoft.Storage/storageAccounts\"",
+          "name": "type",
+          "read-only": true,
+          "required": false,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "type"
+        },
+        {
+          "docs": "Azure Resource Manager metadata containing createdBy and modifiedBy information.",
+          "name": "system-data",
+          "read-only": true,
+          "required": false,
+          "type": {
+            "kind": "ref",
+            "name": "SystemData"
+          },
+          "wire": "systemData"
+        },
+        {
+          "docs": "Resource tags.",
+          "name": "tags",
+          "read-only": false,
+          "required": false,
+          "type": {
+            "kind": "dict",
+            "values": {
+              "kind": "string"
+            }
+          },
+          "wire": "tags"
+        },
+        {
+          "docs": "The geo-location where the resource lives",
+          "name": "location",
+          "read-only": false,
+          "required": true,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "location"
+        },
+        {
+          "docs": "The resource group properties.",
+          "name": "properties",
+          "read-only": false,
+          "required": false,
+          "type": {
+            "kind": "ref",
+            "name": "ResourceGroupProperties"
+          },
+          "wire": "properties"
+        },
+        {
+          "docs": "The ID of the resource that manages this resource group.",
+          "name": "managed-by",
+          "read-only": false,
+          "required": false,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "managedBy"
+        }
+      ],
+      "subtypes": {}
+    },
+    "ResourceGroupExportResult": {
+      "additional-properties": null,
+      "base": null,
+      "discriminator": null,
+      "discriminator-value": null,
+      "docs": "Resource group export result.",
+      "kind": "model",
+      "name": "ResourceGroupExportResult",
+      "properties": [
+        {
+          "docs": "The template content. Used if outputFormat is empty or set to 'Json'.",
+          "name": "template",
+          "read-only": false,
+          "required": false,
+          "type": {
+            "kind": "unknown"
+          },
+          "wire": "template"
+        },
+        {
+          "docs": "The formatted export content. Used if outputFormat is set to 'Bicep'.",
+          "name": "output",
+          "read-only": false,
+          "required": false,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "output"
+        },
+        {
+          "docs": "The template export error.",
+          "name": "error",
+          "read-only": false,
+          "required": false,
+          "type": {
+            "kind": "ref",
+            "name": "ErrorDetail"
+          },
+          "wire": "error"
+        }
+      ],
+      "subtypes": {}
+    },
+    "ResourceGroupListResult": {
+      "additional-properties": null,
+      "base": null,
+      "discriminator": null,
+      "discriminator-value": null,
+      "docs": "The response of a ResourceGroup list operation.",
+      "kind": "model",
+      "name": "ResourceGroupListResult",
+      "properties": [
+        {
+          "docs": "The ResourceGroup items on this page",
+          "name": "value",
+          "read-only": false,
+          "required": true,
+          "type": {
+            "items": {
+              "kind": "ref",
+              "name": "ResourceGroup"
+            },
+            "kind": "array"
+          },
+          "wire": "value"
+        },
+        {
+          "docs": "The link to the next page of items",
+          "name": "next-link",
+          "read-only": false,
+          "required": false,
+          "type": {
+            "format": "url",
+            "kind": "string"
+          },
+          "wire": "nextLink"
+        }
+      ],
+      "subtypes": {}
+    },
+    "ResourceGroupPatchable": {
+      "additional-properties": null,
+      "base": null,
+      "discriminator": null,
+      "discriminator-value": null,
+      "docs": "Resource group information.",
+      "kind": "model",
+      "name": "ResourceGroupPatchable",
+      "properties": [
+        {
+          "docs": "The name of the resource group.",
+          "name": "name",
+          "read-only": false,
+          "required": false,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "name"
+        },
+        {
+          "docs": "The resource group properties.",
+          "name": "properties",
+          "read-only": false,
+          "required": false,
+          "type": {
+            "kind": "ref",
+            "name": "ResourceGroupProperties"
+          },
+          "wire": "properties"
+        },
+        {
+          "docs": "The ID of the resource that manages this resource group.",
+          "name": "managed-by",
+          "read-only": false,
+          "required": false,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "managedBy"
+        },
+        {
+          "docs": "The tags attached to the resource group.",
+          "name": "tags",
+          "read-only": false,
+          "required": false,
+          "type": {
+            "kind": "dict",
+            "values": {
+              "kind": "string"
+            }
+          },
+          "wire": "tags"
+        }
+      ],
+      "subtypes": {}
+    },
+    "ResourceGroupProperties": {
+      "additional-properties": null,
+      "base": null,
+      "discriminator": null,
+      "discriminator-value": null,
+      "docs": "The resource group properties.",
+      "kind": "model",
+      "name": "ResourceGroupProperties",
+      "properties": [
+        {
+          "docs": "The provisioning state.",
+          "name": "provisioning-state",
+          "read-only": true,
+          "required": false,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "provisioningState"
+        }
+      ],
+      "subtypes": {}
+    },
+    "ResourceIdentityType": {
+      "docs": "The identity type.",
+      "extensible": false,
+      "kind": "enum",
+      "name": "ResourceIdentityType",
+      "value-type": "string",
+      "values": [
+        {
+          "docs": "SystemAssigned",
+          "name": "system-assigned",
+          "value": "SystemAssigned"
+        },
+        {
+          "docs": "UserAssigned",
+          "name": "user-assigned",
+          "value": "UserAssigned"
+        },
+        {
+          "docs": "SystemAssigned, UserAssigned",
+          "name": "system-assigned-user-assigned",
+          "value": "SystemAssigned, UserAssigned"
+        },
+        {
+          "docs": "None",
+          "name": "none",
+          "value": "None"
+        }
+      ]
+    },
+    "ResourceListResult": {
+      "additional-properties": null,
+      "base": null,
+      "discriminator": null,
+      "discriminator-value": null,
+      "docs": "Paged collection of GenericResourceExpanded items",
+      "kind": "model",
+      "name": "ResourceListResult",
+      "properties": [
+        {
+          "docs": "The GenericResourceExpanded items on this page",
+          "name": "value",
+          "read-only": false,
+          "required": true,
+          "type": {
+            "items": {
+              "kind": "ref",
+              "name": "GenericResourceExpanded"
+            },
+            "kind": "array"
+          },
+          "wire": "value"
+        },
+        {
+          "docs": "The link to the next page of items",
+          "name": "next-link",
+          "read-only": false,
+          "required": false,
+          "type": {
+            "format": "url",
+            "kind": "string"
+          },
+          "wire": "nextLink"
+        }
+      ],
+      "subtypes": {}
+    },
+    "ResourcesMoveInfo": {
+      "additional-properties": null,
+      "base": null,
+      "discriminator": null,
+      "discriminator-value": null,
+      "docs": "Parameters of move resources.",
+      "kind": "model",
+      "name": "ResourcesMoveInfo",
+      "properties": [
+        {
+          "docs": "The IDs of the resources.",
+          "name": "resources",
+          "read-only": false,
+          "required": false,
+          "type": {
+            "items": {
+              "kind": "string"
+            },
+            "kind": "array"
+          },
+          "wire": "resources"
+        },
+        {
+          "docs": "The target resource group.",
+          "name": "target-resource-group",
+          "read-only": false,
+          "required": false,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "targetResourceGroup"
+        }
+      ],
+      "subtypes": {}
+    },
+    "RoleDefinition": {
+      "additional-properties": null,
+      "base": null,
+      "discriminator": null,
+      "discriminator-value": null,
+      "docs": "Role definition properties.",
+      "kind": "model",
+      "name": "RoleDefinition",
+      "properties": [
+        {
+          "docs": "The role definition ID.",
+          "name": "id",
+          "read-only": false,
+          "required": false,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "id"
+        },
+        {
+          "docs": "The role definition name.",
+          "name": "name",
+          "read-only": false,
+          "required": false,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "name"
+        },
+        {
+          "docs": "If this is a service role.",
+          "name": "is-service-role",
+          "read-only": false,
+          "required": false,
+          "type": {
+            "kind": "boolean"
+          },
+          "wire": "isServiceRole"
+        },
+        {
+          "docs": "Role definition permissions.",
+          "name": "permissions",
+          "read-only": false,
+          "required": false,
+          "type": {
+            "items": {
+              "kind": "ref",
+              "name": "Permission"
+            },
+            "kind": "array"
+          },
+          "wire": "permissions"
+        },
+        {
+          "docs": "Role definition assignable scopes.",
+          "name": "scopes",
+          "read-only": false,
+          "required": false,
+          "type": {
+            "items": {
+              "kind": "string"
+            },
+            "kind": "array"
+          },
+          "wire": "scopes"
+        }
+      ],
+      "subtypes": {}
+    },
+    "Sku": {
+      "additional-properties": null,
+      "base": null,
+      "discriminator": null,
+      "discriminator-value": null,
+      "docs": "SKU for the resource.",
+      "kind": "model",
+      "name": "Sku",
+      "properties": [
+        {
+          "docs": "The SKU name.",
+          "name": "name",
+          "read-only": false,
+          "required": false,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "name"
+        },
+        {
+          "docs": "The SKU tier.",
+          "name": "tier",
+          "read-only": false,
+          "required": false,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "tier"
+        },
+        {
+          "docs": "The SKU size.",
+          "name": "size",
+          "read-only": false,
+          "required": false,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "size"
+        },
+        {
+          "docs": "The SKU family.",
+          "name": "family",
+          "read-only": false,
+          "required": false,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "family"
+        },
+        {
+          "docs": "The SKU model.",
+          "name": "model",
+          "read-only": false,
+          "required": false,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "model"
+        },
+        {
+          "docs": "The SKU capacity.",
+          "name": "capacity",
+          "read-only": false,
+          "required": false,
+          "type": {
+            "kind": "int32"
+          },
+          "wire": "capacity"
+        }
+      ],
+      "subtypes": {}
+    },
+    "SystemData": {
+      "additional-properties": null,
+      "base": null,
+      "discriminator": null,
+      "discriminator-value": null,
+      "docs": "Metadata pertaining to creation and last modification of the resource.",
+      "kind": "model",
+      "name": "SystemData",
+      "properties": [
+        {
+          "docs": "The identity that created the resource.",
+          "name": "created-by",
+          "read-only": false,
+          "required": false,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "createdBy"
+        },
+        {
+          "docs": "The type of identity that created the resource.",
+          "name": "created-by-type",
+          "read-only": false,
+          "required": false,
+          "type": {
+            "kind": "ref",
+            "name": "createdByType"
+          },
+          "wire": "createdByType"
+        },
+        {
+          "docs": "The timestamp of resource creation (UTC).",
+          "name": "created-at",
+          "read-only": false,
+          "required": false,
+          "type": {
+            "encoding": "rfc3339",
+            "kind": "datetime"
+          },
+          "wire": "createdAt"
+        },
+        {
+          "docs": "The identity that last modified the resource.",
+          "name": "last-modified-by",
+          "read-only": false,
+          "required": false,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "lastModifiedBy"
+        },
+        {
+          "docs": "The type of identity that last modified the resource.",
+          "name": "last-modified-by-type",
+          "read-only": false,
+          "required": false,
+          "type": {
+            "kind": "ref",
+            "name": "createdByType"
+          },
+          "wire": "lastModifiedByType"
+        },
+        {
+          "docs": "The timestamp of resource last modification (UTC)",
+          "name": "last-modified-at",
+          "read-only": false,
+          "required": false,
+          "type": {
+            "encoding": "rfc3339",
+            "kind": "datetime"
+          },
+          "wire": "lastModifiedAt"
+        }
+      ],
+      "subtypes": {}
+    },
+    "TagCount": {
+      "additional-properties": null,
+      "base": null,
+      "discriminator": null,
+      "discriminator-value": null,
+      "docs": "Tag count.",
+      "kind": "model",
+      "name": "TagCount",
+      "properties": [
+        {
+          "docs": "Type of count.",
+          "name": "type",
+          "read-only": false,
+          "required": false,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "type"
+        },
+        {
+          "docs": "Value of count.",
+          "name": "value",
+          "read-only": false,
+          "required": false,
+          "type": {
+            "kind": "int32"
+          },
+          "wire": "value"
+        }
+      ],
+      "subtypes": {}
+    },
+    "TagDetails": {
+      "additional-properties": null,
+      "base": null,
+      "discriminator": null,
+      "discriminator-value": null,
+      "docs": "Tag details.",
+      "kind": "model",
+      "name": "TagDetails",
+      "properties": [
+        {
+          "docs": "The tag name ID.",
+          "name": "id",
+          "read-only": true,
+          "required": false,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "id"
+        },
+        {
+          "docs": "The tag name.",
+          "name": "tag-name",
+          "read-only": false,
+          "required": false,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "tagName"
+        },
+        {
+          "docs": "The total number of resources that use the resource tag. When a tag is initially created and has no associated resources, the value is 0.",
+          "name": "count",
+          "read-only": false,
+          "required": false,
+          "type": {
+            "kind": "ref",
+            "name": "TagCount"
+          },
+          "wire": "count"
+        },
+        {
+          "docs": "The list of tag values.",
+          "name": "values",
+          "read-only": false,
+          "required": false,
+          "type": {
+            "items": {
+              "kind": "ref",
+              "name": "TagValue"
+            },
+            "kind": "array"
+          },
+          "wire": "values"
+        }
+      ],
+      "subtypes": {}
+    },
+    "TagValue": {
+      "additional-properties": null,
+      "base": null,
+      "discriminator": null,
+      "discriminator-value": null,
+      "docs": "Tag information.",
+      "kind": "model",
+      "name": "TagValue",
+      "properties": [
+        {
+          "docs": "The tag value ID.",
+          "name": "id",
+          "read-only": true,
+          "required": false,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "id"
+        },
+        {
+          "docs": "The tag value.",
+          "name": "tag-value",
+          "read-only": false,
+          "required": false,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "tagValue"
+        },
+        {
+          "docs": "The tag value count.",
+          "name": "count",
+          "read-only": false,
+          "required": false,
+          "type": {
+            "kind": "ref",
+            "name": "TagCount"
+          },
+          "wire": "count"
+        }
+      ],
+      "subtypes": {}
+    },
+    "Tags": {
+      "additional-properties": null,
+      "base": null,
+      "discriminator": null,
+      "discriminator-value": null,
+      "docs": "A dictionary of name and value pairs.",
+      "kind": "model",
+      "name": "Tags",
+      "properties": [
+        {
+          "docs": "Dictionary of <string>",
+          "name": "tags",
+          "read-only": false,
+          "required": false,
+          "type": {
+            "kind": "dict",
+            "values": {
+              "kind": "string"
+            }
+          },
+          "wire": "tags"
+        }
+      ],
+      "subtypes": {}
+    },
+    "TagsListResult": {
+      "additional-properties": null,
+      "base": null,
+      "discriminator": null,
+      "discriminator-value": null,
+      "docs": "List of subscription tags.",
+      "kind": "model",
+      "name": "TagsListResult",
+      "properties": [
+        {
+          "docs": "The TagDetails items on this page",
+          "name": "value",
+          "read-only": false,
+          "required": true,
+          "type": {
+            "items": {
+              "kind": "ref",
+              "name": "TagDetails"
+            },
+            "kind": "array"
+          },
+          "wire": "value"
+        },
+        {
+          "docs": "The link to the next page of items",
+          "name": "next-link",
+          "read-only": false,
+          "required": false,
+          "type": {
+            "format": "url",
+            "kind": "string"
+          },
+          "wire": "nextLink"
+        }
+      ],
+      "subtypes": {}
+    },
+    "TagsPatchOperation": {
+      "docs": "The operation type for the patch API.",
+      "extensible": true,
+      "kind": "enum",
+      "name": "TagsPatchOperation",
+      "value-type": "string",
+      "values": [
+        {
+          "docs": "The 'replace' option replaces the entire set of existing tags with a new set.",
+          "name": "replace",
+          "value": "Replace"
+        },
+        {
+          "docs": "The 'merge' option allows adding tags with new names and updating the values of tags with existing names.",
+          "name": "merge",
+          "value": "Merge"
+        },
+        {
+          "docs": "The 'delete' option allows selectively deleting tags based on given names or name/value pairs.",
+          "name": "delete",
+          "value": "Delete"
+        }
+      ]
+    },
+    "TagsPatchResource": {
+      "additional-properties": null,
+      "base": null,
+      "discriminator": null,
+      "discriminator-value": null,
+      "docs": "Wrapper resource for tags patch API request only.",
+      "kind": "model",
+      "name": "TagsPatchResource",
+      "properties": [
+        {
+          "docs": "The operation type for the patch API.",
+          "name": "operation",
+          "read-only": false,
+          "required": false,
+          "type": {
+            "kind": "ref",
+            "name": "TagsPatchOperation"
+          },
+          "wire": "operation"
+        },
+        {
+          "docs": "The set of tags.",
+          "name": "properties",
+          "read-only": false,
+          "required": false,
+          "type": {
+            "kind": "ref",
+            "name": "Tags"
+          },
+          "wire": "properties"
+        }
+      ],
+      "subtypes": {}
+    },
+    "TagsResource": {
+      "additional-properties": null,
+      "base": "ExtensionResource",
+      "discriminator": null,
+      "discriminator-value": null,
+      "docs": "Wrapper resource for tags API requests and responses.",
+      "kind": "model",
+      "name": "TagsResource",
+      "properties": [
+        {
+          "docs": "Fully qualified resource ID for the resource. Ex - /subscriptions/{subscriptionId}/resourceGroups/{resourceGroupName}/providers/{resourceProviderNamespace}/{resourceType}/{resourceName}",
+          "name": "id",
+          "read-only": true,
+          "required": false,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "id"
+        },
+        {
+          "docs": "",
+          "name": "name",
+          "read-only": true,
+          "required": true,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "name"
+        },
+        {
+          "docs": "The type of the resource. E.g. \"Microsoft.Compute/virtualMachines\" or \"Microsoft.Storage/storageAccounts\"",
+          "name": "type",
+          "read-only": true,
+          "required": false,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "type"
+        },
+        {
+          "docs": "Azure Resource Manager metadata containing createdBy and modifiedBy information.",
+          "name": "system-data",
+          "read-only": true,
+          "required": false,
+          "type": {
+            "kind": "ref",
+            "name": "SystemData"
+          },
+          "wire": "systemData"
+        },
+        {
+          "docs": "The set of tags.",
+          "name": "properties",
+          "read-only": false,
+          "required": true,
+          "type": {
+            "kind": "ref",
+            "name": "Tags"
+          },
+          "wire": "properties"
+        }
+      ],
+      "subtypes": {}
+    },
+    "TrackedResource": {
+      "additional-properties": null,
+      "base": "Resource",
+      "discriminator": null,
+      "discriminator-value": null,
+      "docs": "The resource model definition for an Azure Resource Manager tracked top level resource which has 'tags' and a 'location'",
+      "kind": "model",
+      "name": "TrackedResource",
+      "properties": [
+        {
+          "docs": "Fully qualified resource ID for the resource. Ex - /subscriptions/{subscriptionId}/resourceGroups/{resourceGroupName}/providers/{resourceProviderNamespace}/{resourceType}/{resourceName}",
+          "name": "id",
+          "read-only": true,
+          "required": false,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "id"
+        },
+        {
+          "docs": "The name of the resource",
+          "name": "name",
+          "read-only": true,
+          "required": false,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "name"
+        },
+        {
+          "docs": "The type of the resource. E.g. \"Microsoft.Compute/virtualMachines\" or \"Microsoft.Storage/storageAccounts\"",
+          "name": "type",
+          "read-only": true,
+          "required": false,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "type"
+        },
+        {
+          "docs": "Azure Resource Manager metadata containing createdBy and modifiedBy information.",
+          "name": "system-data",
+          "read-only": true,
+          "required": false,
+          "type": {
+            "kind": "ref",
+            "name": "SystemData"
+          },
+          "wire": "systemData"
+        },
+        {
+          "docs": "Resource tags.",
+          "name": "tags",
+          "read-only": false,
+          "required": false,
+          "type": {
+            "kind": "dict",
+            "values": {
+              "kind": "string"
+            }
+          },
+          "wire": "tags"
+        },
+        {
+          "docs": "The geo-location where the resource lives",
+          "name": "location",
+          "read-only": false,
+          "required": true,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "location"
+        }
+      ],
+      "subtypes": {}
+    },
+    "ZoneMapping": {
+      "additional-properties": null,
+      "base": null,
+      "discriminator": null,
+      "discriminator-value": null,
+      "kind": "model",
+      "name": "ZoneMapping",
+      "properties": [
+        {
+          "docs": "The location of the zone mapping.",
+          "name": "location",
+          "read-only": false,
+          "required": false,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "location"
+        },
+        {
+          "name": "zones",
+          "read-only": false,
+          "required": false,
+          "type": {
+            "items": {
+              "kind": "string"
+            },
+            "kind": "array"
+          },
+          "wire": "zones"
+        }
+      ],
+      "subtypes": {}
+    },
+    "createdByType": {
+      "docs": "The kind of entity that created the resource.",
+      "extensible": true,
+      "kind": "enum",
+      "name": "createdByType",
+      "value-type": "string",
+      "values": [
+        {
+          "docs": "The entity was created by a user.",
+          "name": "user",
+          "value": "User"
+        },
+        {
+          "docs": "The entity was created by an application.",
+          "name": "application",
+          "value": "Application"
+        },
+        {
+          "docs": "The entity was created by a managed identity.",
+          "name": "managed-identity",
+          "value": "ManagedIdentity"
+        },
+        {
+          "docs": "The entity was created by a key.",
+          "name": "key",
+          "value": "Key"
+        }
+      ]
+    }
+  }
+}

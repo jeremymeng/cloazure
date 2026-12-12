@@ -1,0 +1,1803 @@
+{
+  "auth": [
+    {
+      "scopes": [
+        "https://vault.azure.net/.default"
+      ],
+      "type": "oauth2"
+    }
+  ],
+  "clients": {
+    "key-vault-client": {
+      "docs": "The key vault client performs cryptographic key operations and vault operations against the Key Vault service.",
+      "endpoint": {
+        "params": [
+          {
+            "client-param": true,
+            "in": "endpoint",
+            "name": "vault-base-url",
+            "required": true,
+            "style": null,
+            "type": {
+              "format": "url",
+              "kind": "string"
+            },
+            "wire": "vaultBaseUrl"
+          }
+        ],
+        "template": "{vaultBaseUrl}"
+      },
+      "name": "key-vault-client",
+      "operations": [
+        "set-secret",
+        "delete-secret",
+        "update-secret",
+        "get-secret",
+        "get-secrets",
+        "get-secret-versions",
+        "get-deleted-secrets",
+        "get-deleted-secret",
+        "purge-deleted-secret",
+        "recover-deleted-secret",
+        "backup-secret",
+        "restore-secret"
+      ],
+      "params": [
+        {
+          "client-param": true,
+          "default": "7.6-preview.2",
+          "docs": "The API version to use for this operation.",
+          "in": "query",
+          "name": "api-version",
+          "required": true,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "api-version"
+        }
+      ],
+      "parent": null
+    }
+  },
+  "descriptor-version": 1,
+  "operations": {
+    "backup-secret": {
+      "body": null,
+      "client": "key-vault-client",
+      "deprecated": false,
+      "docs": "Requests that a backup of the specified secret be downloaded to the client. All versions of the secret will be downloaded. This operation requires the secrets/backup permission.",
+      "error": {
+        "type": {
+          "kind": "ref",
+          "name": "KeyVaultError"
+        }
+      },
+      "http": {
+        "method": "post",
+        "path": "/secrets/{secret-name}/backup"
+      },
+      "kind": "basic",
+      "lro": null,
+      "name": "backup-secret",
+      "paging": null,
+      "params": [
+        {
+          "client-param": true,
+          "name": "api-version"
+        },
+        {
+          "client-param": false,
+          "docs": "The name of the secret.",
+          "in": "path",
+          "name": "secret-name",
+          "required": true,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "secret-name"
+        },
+        {
+          "client-param": false,
+          "constant": "application/json",
+          "in": "header",
+          "name": "accept",
+          "required": true,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "Accept"
+        }
+      ],
+      "responses": [
+        {
+          "content-types": [
+            "application/json"
+          ],
+          "headers": [],
+          "status": [
+            200
+          ],
+          "type": {
+            "kind": "ref",
+            "name": "BackupSecretResult"
+          }
+        }
+      ],
+      "wire": "backupSecret"
+    },
+    "delete-secret": {
+      "body": null,
+      "client": "key-vault-client",
+      "deprecated": false,
+      "docs": "The DELETE operation applies to any secret stored in Azure Key Vault. DELETE cannot be applied to an individual version of a secret. This operation requires the secrets/delete permission.",
+      "error": {
+        "type": {
+          "kind": "ref",
+          "name": "KeyVaultError"
+        }
+      },
+      "http": {
+        "method": "delete",
+        "path": "/secrets/{secret-name}"
+      },
+      "kind": "basic",
+      "lro": null,
+      "name": "delete-secret",
+      "paging": null,
+      "params": [
+        {
+          "client-param": true,
+          "name": "api-version"
+        },
+        {
+          "client-param": false,
+          "docs": "The name of the secret.",
+          "in": "path",
+          "name": "secret-name",
+          "required": true,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "secret-name"
+        },
+        {
+          "client-param": false,
+          "constant": "application/json",
+          "in": "header",
+          "name": "accept",
+          "required": true,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "Accept"
+        }
+      ],
+      "responses": [
+        {
+          "content-types": [
+            "application/json"
+          ],
+          "headers": [],
+          "status": [
+            200
+          ],
+          "type": {
+            "kind": "ref",
+            "name": "DeletedSecretBundle"
+          }
+        }
+      ],
+      "wire": "deleteSecret"
+    },
+    "get-deleted-secret": {
+      "body": null,
+      "client": "key-vault-client",
+      "deprecated": false,
+      "docs": "The Get Deleted Secret operation returns the specified deleted secret along with its attributes. This operation requires the secrets/get permission.",
+      "error": {
+        "type": {
+          "kind": "ref",
+          "name": "KeyVaultError"
+        }
+      },
+      "http": {
+        "method": "get",
+        "path": "/deletedsecrets/{secret-name}"
+      },
+      "kind": "basic",
+      "lro": null,
+      "name": "get-deleted-secret",
+      "paging": null,
+      "params": [
+        {
+          "client-param": true,
+          "name": "api-version"
+        },
+        {
+          "client-param": false,
+          "docs": "The name of the secret.",
+          "in": "path",
+          "name": "secret-name",
+          "required": true,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "secret-name"
+        },
+        {
+          "client-param": false,
+          "constant": "application/json",
+          "in": "header",
+          "name": "accept",
+          "required": true,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "Accept"
+        }
+      ],
+      "responses": [
+        {
+          "content-types": [
+            "application/json"
+          ],
+          "headers": [],
+          "status": [
+            200
+          ],
+          "type": {
+            "kind": "ref",
+            "name": "DeletedSecretBundle"
+          }
+        }
+      ],
+      "wire": "getDeletedSecret"
+    },
+    "get-deleted-secrets": {
+      "body": null,
+      "client": "key-vault-client",
+      "deprecated": false,
+      "docs": "The Get Deleted Secrets operation returns the secrets that have been deleted for a vault enabled for soft-delete. This operation requires the secrets/list permission.",
+      "error": {
+        "type": {
+          "kind": "ref",
+          "name": "KeyVaultError"
+        }
+      },
+      "http": {
+        "method": "get",
+        "path": "/deletedsecrets"
+      },
+      "kind": "paging",
+      "lro": null,
+      "name": "get-deleted-secrets",
+      "paging": {
+        "continuation": null,
+        "item-path": [
+          "value"
+        ],
+        "next-link-op": null,
+        "next-link-path": [
+          "nextLink"
+        ],
+        "next-link-reinject": []
+      },
+      "params": [
+        {
+          "client-param": true,
+          "name": "api-version"
+        },
+        {
+          "client-param": false,
+          "docs": "Maximum number of results to return in a page. If not specified the service will return up to 25 results.",
+          "in": "query",
+          "name": "maxresults",
+          "required": false,
+          "style": null,
+          "type": {
+            "kind": "int32"
+          },
+          "wire": "maxresults"
+        },
+        {
+          "client-param": false,
+          "constant": "application/json",
+          "in": "header",
+          "name": "accept",
+          "required": true,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "Accept"
+        }
+      ],
+      "responses": [
+        {
+          "content-types": [
+            "application/json"
+          ],
+          "headers": [],
+          "status": [
+            200
+          ],
+          "type": {
+            "kind": "ref",
+            "name": "DeletedSecretListResult"
+          }
+        }
+      ],
+      "wire": "getDeletedSecrets"
+    },
+    "get-secret": {
+      "body": null,
+      "client": "key-vault-client",
+      "deprecated": false,
+      "docs": "The GET operation is applicable to any secret stored in Azure Key Vault. This operation requires the secrets/get permission.",
+      "error": {
+        "type": {
+          "kind": "ref",
+          "name": "KeyVaultError"
+        }
+      },
+      "http": {
+        "method": "get",
+        "path": "/secrets/{secret-name}/{secret-version}"
+      },
+      "kind": "basic",
+      "lro": null,
+      "name": "get-secret",
+      "paging": null,
+      "params": [
+        {
+          "client-param": true,
+          "name": "api-version"
+        },
+        {
+          "client-param": false,
+          "docs": "The name of the secret.",
+          "in": "path",
+          "name": "secret-name",
+          "required": true,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "secret-name"
+        },
+        {
+          "client-param": false,
+          "docs": "The version of the secret. This URI fragment is optional. If not specified, the latest version of the secret is returned.",
+          "in": "path",
+          "name": "secret-version",
+          "required": false,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "secret-version"
+        },
+        {
+          "client-param": false,
+          "constant": "application/json",
+          "in": "header",
+          "name": "accept",
+          "required": true,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "Accept"
+        }
+      ],
+      "responses": [
+        {
+          "content-types": [
+            "application/json"
+          ],
+          "headers": [],
+          "status": [
+            200
+          ],
+          "type": {
+            "kind": "ref",
+            "name": "SecretBundle"
+          }
+        }
+      ],
+      "wire": "getSecret"
+    },
+    "get-secret-versions": {
+      "body": null,
+      "client": "key-vault-client",
+      "deprecated": false,
+      "docs": "The full secret identifier and attributes are provided in the response. No values are returned for the secrets. This operations requires the secrets/list permission.",
+      "error": {
+        "type": {
+          "kind": "ref",
+          "name": "KeyVaultError"
+        }
+      },
+      "http": {
+        "method": "get",
+        "path": "/secrets/{secret-name}/versions"
+      },
+      "kind": "paging",
+      "lro": null,
+      "name": "get-secret-versions",
+      "paging": {
+        "continuation": null,
+        "item-path": [
+          "value"
+        ],
+        "next-link-op": null,
+        "next-link-path": [
+          "nextLink"
+        ],
+        "next-link-reinject": []
+      },
+      "params": [
+        {
+          "client-param": true,
+          "name": "api-version"
+        },
+        {
+          "client-param": false,
+          "docs": "The name of the secret.",
+          "in": "path",
+          "name": "secret-name",
+          "required": true,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "secret-name"
+        },
+        {
+          "client-param": false,
+          "docs": "Maximum number of results to return in a page. If not specified the service will return up to 25 results.",
+          "in": "query",
+          "name": "maxresults",
+          "required": false,
+          "style": null,
+          "type": {
+            "kind": "int32"
+          },
+          "wire": "maxresults"
+        },
+        {
+          "client-param": false,
+          "constant": "application/json",
+          "in": "header",
+          "name": "accept",
+          "required": true,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "Accept"
+        }
+      ],
+      "responses": [
+        {
+          "content-types": [
+            "application/json"
+          ],
+          "headers": [],
+          "status": [
+            200
+          ],
+          "type": {
+            "kind": "ref",
+            "name": "SecretListResult"
+          }
+        }
+      ],
+      "wire": "getSecretVersions"
+    },
+    "get-secrets": {
+      "body": null,
+      "client": "key-vault-client",
+      "deprecated": false,
+      "docs": "The Get Secrets operation is applicable to the entire vault. However, only the base secret identifier and its attributes are provided in the response. Individual secret versions are not listed in the response. This operation requires the secrets/list permission.",
+      "error": {
+        "type": {
+          "kind": "ref",
+          "name": "KeyVaultError"
+        }
+      },
+      "http": {
+        "method": "get",
+        "path": "/secrets"
+      },
+      "kind": "paging",
+      "lro": null,
+      "name": "get-secrets",
+      "paging": {
+        "continuation": null,
+        "item-path": [
+          "value"
+        ],
+        "next-link-op": null,
+        "next-link-path": [
+          "nextLink"
+        ],
+        "next-link-reinject": []
+      },
+      "params": [
+        {
+          "client-param": true,
+          "name": "api-version"
+        },
+        {
+          "client-param": false,
+          "docs": "Maximum number of results to return in a page. If not specified the service will return up to 25 results.",
+          "in": "query",
+          "name": "maxresults",
+          "required": false,
+          "style": null,
+          "type": {
+            "kind": "int32"
+          },
+          "wire": "maxresults"
+        },
+        {
+          "client-param": false,
+          "constant": "application/json",
+          "in": "header",
+          "name": "accept",
+          "required": true,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "Accept"
+        }
+      ],
+      "responses": [
+        {
+          "content-types": [
+            "application/json"
+          ],
+          "headers": [],
+          "status": [
+            200
+          ],
+          "type": {
+            "kind": "ref",
+            "name": "SecretListResult"
+          }
+        }
+      ],
+      "wire": "getSecrets"
+    },
+    "purge-deleted-secret": {
+      "body": null,
+      "client": "key-vault-client",
+      "deprecated": false,
+      "docs": "The purge deleted secret operation removes the secret permanently, without the possibility of recovery. This operation can only be enabled on a soft-delete enabled vault. This operation requires the secrets/purge permission.",
+      "error": {
+        "type": {
+          "kind": "ref",
+          "name": "KeyVaultError"
+        }
+      },
+      "http": {
+        "method": "delete",
+        "path": "/deletedsecrets/{secret-name}"
+      },
+      "kind": "basic",
+      "lro": null,
+      "name": "purge-deleted-secret",
+      "paging": null,
+      "params": [
+        {
+          "client-param": true,
+          "name": "api-version"
+        },
+        {
+          "client-param": false,
+          "docs": "The name of the secret.",
+          "in": "path",
+          "name": "secret-name",
+          "required": true,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "secret-name"
+        }
+      ],
+      "responses": [
+        {
+          "content-types": [],
+          "headers": [],
+          "status": [
+            204
+          ],
+          "type": null
+        }
+      ],
+      "wire": "purgeDeletedSecret"
+    },
+    "recover-deleted-secret": {
+      "body": null,
+      "client": "key-vault-client",
+      "deprecated": false,
+      "docs": "Recovers the deleted secret in the specified vault. This operation can only be performed on a soft-delete enabled vault. This operation requires the secrets/recover permission.",
+      "error": {
+        "type": {
+          "kind": "ref",
+          "name": "KeyVaultError"
+        }
+      },
+      "http": {
+        "method": "post",
+        "path": "/deletedsecrets/{secret-name}/recover"
+      },
+      "kind": "basic",
+      "lro": null,
+      "name": "recover-deleted-secret",
+      "paging": null,
+      "params": [
+        {
+          "client-param": true,
+          "name": "api-version"
+        },
+        {
+          "client-param": false,
+          "docs": "The name of the deleted secret.",
+          "in": "path",
+          "name": "secret-name",
+          "required": true,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "secret-name"
+        },
+        {
+          "client-param": false,
+          "constant": "application/json",
+          "in": "header",
+          "name": "accept",
+          "required": true,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "Accept"
+        }
+      ],
+      "responses": [
+        {
+          "content-types": [
+            "application/json"
+          ],
+          "headers": [],
+          "status": [
+            200
+          ],
+          "type": {
+            "kind": "ref",
+            "name": "SecretBundle"
+          }
+        }
+      ],
+      "wire": "recoverDeletedSecret"
+    },
+    "restore-secret": {
+      "body": {
+        "content-types": [
+          "application/json"
+        ],
+        "mode": "param",
+        "param": {
+          "name": "parameters",
+          "required": true,
+          "type": {
+            "kind": "ref",
+            "name": "SecretRestoreParameters"
+          }
+        }
+      },
+      "client": "key-vault-client",
+      "deprecated": false,
+      "docs": "Restores a backed up secret, and all its versions, to a vault. This operation requires the secrets/restore permission.",
+      "error": {
+        "type": {
+          "kind": "ref",
+          "name": "KeyVaultError"
+        }
+      },
+      "http": {
+        "method": "post",
+        "path": "/secrets/restore"
+      },
+      "kind": "basic",
+      "lro": null,
+      "name": "restore-secret",
+      "paging": null,
+      "params": [
+        {
+          "client-param": true,
+          "name": "api-version"
+        },
+        {
+          "client-param": false,
+          "constant": "application/json",
+          "docs": "Body parameter's content type. Known values are application/json",
+          "in": "header",
+          "name": "content-type",
+          "required": true,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "Content-Type"
+        },
+        {
+          "client-param": false,
+          "constant": "application/json",
+          "in": "header",
+          "name": "accept",
+          "required": true,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "Accept"
+        }
+      ],
+      "responses": [
+        {
+          "content-types": [
+            "application/json"
+          ],
+          "headers": [],
+          "status": [
+            200
+          ],
+          "type": {
+            "kind": "ref",
+            "name": "SecretBundle"
+          }
+        }
+      ],
+      "wire": "restoreSecret"
+    },
+    "set-secret": {
+      "body": {
+        "content-types": [
+          "application/json"
+        ],
+        "mode": "param",
+        "param": {
+          "name": "parameters",
+          "required": true,
+          "type": {
+            "kind": "ref",
+            "name": "SecretSetParameters"
+          }
+        }
+      },
+      "client": "key-vault-client",
+      "deprecated": false,
+      "docs": "The SET operation adds a secret to the Azure Key Vault. If the named secret already exists, Azure Key Vault creates a new version of that secret. This operation requires the secrets/set permission.",
+      "error": {
+        "type": {
+          "kind": "ref",
+          "name": "KeyVaultError"
+        }
+      },
+      "http": {
+        "method": "put",
+        "path": "/secrets/{secret-name}"
+      },
+      "kind": "basic",
+      "lro": null,
+      "name": "set-secret",
+      "paging": null,
+      "params": [
+        {
+          "client-param": true,
+          "name": "api-version"
+        },
+        {
+          "client-param": false,
+          "docs": "The name of the secret. The value you provide may be copied globally for the purpose of running the service. The value provided should not include personally identifiable or sensitive information.",
+          "in": "path",
+          "name": "secret-name",
+          "required": true,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "secret-name"
+        },
+        {
+          "client-param": false,
+          "constant": "application/json",
+          "docs": "Body parameter's content type. Known values are application/json",
+          "in": "header",
+          "name": "content-type",
+          "required": true,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "Content-Type"
+        },
+        {
+          "client-param": false,
+          "constant": "application/json",
+          "in": "header",
+          "name": "accept",
+          "required": true,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "Accept"
+        }
+      ],
+      "responses": [
+        {
+          "content-types": [
+            "application/json"
+          ],
+          "headers": [],
+          "status": [
+            200
+          ],
+          "type": {
+            "kind": "ref",
+            "name": "SecretBundle"
+          }
+        }
+      ],
+      "wire": "setSecret"
+    },
+    "update-secret": {
+      "body": {
+        "content-types": [
+          "application/json"
+        ],
+        "mode": "param",
+        "param": {
+          "name": "parameters",
+          "required": true,
+          "type": {
+            "kind": "ref",
+            "name": "SecretUpdateParameters"
+          }
+        }
+      },
+      "client": "key-vault-client",
+      "deprecated": false,
+      "docs": "The UPDATE operation changes specified attributes of an existing stored secret. Attributes that are not specified in the request are left unchanged. The value of a secret itself cannot be changed. This operation requires the secrets/set permission.",
+      "error": {
+        "type": {
+          "kind": "ref",
+          "name": "KeyVaultError"
+        }
+      },
+      "http": {
+        "method": "patch",
+        "path": "/secrets/{secret-name}/{secret-version}"
+      },
+      "kind": "basic",
+      "lro": null,
+      "name": "update-secret",
+      "paging": null,
+      "params": [
+        {
+          "client-param": true,
+          "name": "api-version"
+        },
+        {
+          "client-param": false,
+          "docs": "The name of the secret.",
+          "in": "path",
+          "name": "secret-name",
+          "required": true,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "secret-name"
+        },
+        {
+          "client-param": false,
+          "docs": "The version of the secret.",
+          "in": "path",
+          "name": "secret-version",
+          "required": false,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "secret-version"
+        },
+        {
+          "client-param": false,
+          "constant": "application/json",
+          "docs": "Body parameter's content type. Known values are application/json",
+          "in": "header",
+          "name": "content-type",
+          "required": true,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "Content-Type"
+        },
+        {
+          "client-param": false,
+          "constant": "application/json",
+          "in": "header",
+          "name": "accept",
+          "required": true,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "Accept"
+        }
+      ],
+      "responses": [
+        {
+          "content-types": [
+            "application/json"
+          ],
+          "headers": [],
+          "status": [
+            200
+          ],
+          "type": {
+            "kind": "ref",
+            "name": "SecretBundle"
+          }
+        }
+      ],
+      "wire": "updateSecret"
+    }
+  },
+  "provenance": {
+    "emitter": "0.1.0",
+    "overlay": {
+      "git-blob": "07f532949e24950ce522a1b383f41913994783ff",
+      "path": "keyvault.secrets/client.tsp"
+    },
+    "spec-commit": "99aa1b09f5ef59e56dedd40d56a1c76c756afcb5",
+    "spec-directory": "specification/keyvault/data-plane/Secrets",
+    "spec-repo": "Azure/azure-rest-api-specs",
+    "tcgc": "0.74.0",
+    "typespec-compiler": "1.18.0"
+  },
+  "service": {
+    "api-version": "7.6-preview.2",
+    "api-versions": [
+      "7.5",
+      "7.6-preview.2",
+      "7.6",
+      "2025-06-01-preview",
+      "2025-07-01",
+      "2026-01-01-preview",
+      "2026-03-01-preview",
+      "2026-04-01",
+      "2026-05-01-preview",
+      "2026-07-01-preview"
+    ],
+    "docs": "The key vault client performs cryptographic key operations and vault operations against the Key Vault service.",
+    "id": "keyvault.secrets",
+    "title": "KeyVaultClient"
+  },
+  "types": {
+    "BackupSecretResult": {
+      "additional-properties": null,
+      "base": null,
+      "discriminator": null,
+      "discriminator-value": null,
+      "docs": "The backup secret result, containing the backup blob.",
+      "kind": "model",
+      "name": "BackupSecretResult",
+      "properties": [
+        {
+          "docs": "The backup blob containing the backed up secret.",
+          "name": "value",
+          "read-only": true,
+          "required": false,
+          "type": {
+            "encoding": "base64url",
+            "kind": "bytes"
+          },
+          "wire": "value"
+        }
+      ],
+      "subtypes": {}
+    },
+    "DeletedSecretBundle": {
+      "additional-properties": null,
+      "base": null,
+      "discriminator": null,
+      "discriminator-value": null,
+      "docs": "A Deleted Secret consisting of its previous id, attributes and its tags, as well as information on when it will be purged.",
+      "kind": "model",
+      "name": "DeletedSecretBundle",
+      "properties": [
+        {
+          "docs": "The secret value.",
+          "name": "value",
+          "read-only": false,
+          "required": false,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "value"
+        },
+        {
+          "docs": "The secret id.",
+          "name": "id",
+          "read-only": false,
+          "required": false,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "id"
+        },
+        {
+          "docs": "The content type of the secret.",
+          "name": "content-type",
+          "read-only": false,
+          "required": false,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "contentType"
+        },
+        {
+          "docs": "The secret management attributes.",
+          "name": "attributes",
+          "read-only": false,
+          "required": false,
+          "type": {
+            "kind": "ref",
+            "name": "SecretAttributes"
+          },
+          "wire": "attributes"
+        },
+        {
+          "docs": "Application specific metadata in the form of key-value pairs.",
+          "name": "tags",
+          "read-only": false,
+          "required": false,
+          "type": {
+            "kind": "dict",
+            "values": {
+              "kind": "string"
+            }
+          },
+          "wire": "tags"
+        },
+        {
+          "docs": "If this is a secret backing a KV certificate, then this field specifies the corresponding key backing the KV certificate.",
+          "name": "kid",
+          "read-only": true,
+          "required": false,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "kid"
+        },
+        {
+          "docs": "True if the secret's lifetime is managed by key vault. If this is a secret backing a certificate, then managed will be true.",
+          "name": "managed",
+          "read-only": true,
+          "required": false,
+          "type": {
+            "kind": "boolean"
+          },
+          "wire": "managed"
+        },
+        {
+          "docs": "The url of the recovery object, used to identify and recover the deleted secret.",
+          "name": "recovery-id",
+          "read-only": false,
+          "required": false,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "recoveryId"
+        },
+        {
+          "docs": "The time when the secret is scheduled to be purged, in UTC",
+          "name": "scheduled-purge-date",
+          "read-only": true,
+          "required": false,
+          "type": {
+            "encoding": "unix-timestamp",
+            "kind": "datetime",
+            "wire-type": "integer"
+          },
+          "wire": "scheduledPurgeDate"
+        },
+        {
+          "docs": "The time when the secret was deleted, in UTC",
+          "name": "deleted-date",
+          "read-only": true,
+          "required": false,
+          "type": {
+            "encoding": "unix-timestamp",
+            "kind": "datetime",
+            "wire-type": "integer"
+          },
+          "wire": "deletedDate"
+        }
+      ],
+      "subtypes": {}
+    },
+    "DeletedSecretItem": {
+      "additional-properties": null,
+      "base": null,
+      "discriminator": null,
+      "discriminator-value": null,
+      "docs": "The deleted secret item containing metadata about the deleted secret.",
+      "kind": "model",
+      "name": "DeletedSecretItem",
+      "properties": [
+        {
+          "docs": "Secret identifier.",
+          "name": "id",
+          "read-only": false,
+          "required": false,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "id"
+        },
+        {
+          "docs": "The secret management attributes.",
+          "name": "attributes",
+          "read-only": false,
+          "required": false,
+          "type": {
+            "kind": "ref",
+            "name": "SecretAttributes"
+          },
+          "wire": "attributes"
+        },
+        {
+          "docs": "Application specific metadata in the form of key-value pairs.",
+          "name": "tags",
+          "read-only": false,
+          "required": false,
+          "type": {
+            "kind": "dict",
+            "values": {
+              "kind": "string"
+            }
+          },
+          "wire": "tags"
+        },
+        {
+          "docs": "Type of the secret value such as a password.",
+          "name": "content-type",
+          "read-only": false,
+          "required": false,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "contentType"
+        },
+        {
+          "docs": "True if the secret's lifetime is managed by key vault. If this is a key backing a certificate, then managed will be true.",
+          "name": "managed",
+          "read-only": true,
+          "required": false,
+          "type": {
+            "kind": "boolean"
+          },
+          "wire": "managed"
+        },
+        {
+          "docs": "The url of the recovery object, used to identify and recover the deleted secret.",
+          "name": "recovery-id",
+          "read-only": false,
+          "required": false,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "recoveryId"
+        },
+        {
+          "docs": "The time when the secret is scheduled to be purged, in UTC",
+          "name": "scheduled-purge-date",
+          "read-only": true,
+          "required": false,
+          "type": {
+            "encoding": "unix-timestamp",
+            "kind": "datetime",
+            "wire-type": "integer"
+          },
+          "wire": "scheduledPurgeDate"
+        },
+        {
+          "docs": "The time when the secret was deleted, in UTC",
+          "name": "deleted-date",
+          "read-only": true,
+          "required": false,
+          "type": {
+            "encoding": "unix-timestamp",
+            "kind": "datetime",
+            "wire-type": "integer"
+          },
+          "wire": "deletedDate"
+        }
+      ],
+      "subtypes": {}
+    },
+    "DeletedSecretListResult": {
+      "additional-properties": null,
+      "base": null,
+      "discriminator": null,
+      "discriminator-value": null,
+      "docs": "The deleted secret list result",
+      "kind": "model",
+      "name": "DeletedSecretListResult",
+      "properties": [
+        {
+          "docs": "A response message containing a list of deleted secrets in the key vault along with a link to the next page of deleted secrets.",
+          "name": "value",
+          "read-only": true,
+          "required": false,
+          "type": {
+            "items": {
+              "kind": "ref",
+              "name": "DeletedSecretItem"
+            },
+            "kind": "array"
+          },
+          "wire": "value"
+        },
+        {
+          "docs": "The URL to get the next set of deleted secrets.",
+          "name": "next-link",
+          "read-only": true,
+          "required": false,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "nextLink"
+        }
+      ],
+      "subtypes": {}
+    },
+    "DeletionRecoveryLevel": {
+      "docs": "Reflects the deletion recovery level currently in effect for secrets in the current vault. If it contains 'Purgeable', the secret can be permanently deleted by a privileged user; otherwise, only the system can purge the secret, at the end of the retention interval.",
+      "extensible": true,
+      "kind": "enum",
+      "name": "DeletionRecoveryLevel",
+      "value-type": "string",
+      "values": [
+        {
+          "docs": "Denotes a vault state in which deletion is an irreversible operation, without the possibility for recovery. This level corresponds to no protection being available against a Delete operation; the data is irretrievably lost upon accepting a Delete operation at the entity level or higher (vault, resource group, subscription etc.)",
+          "name": "purgeable",
+          "value": "Purgeable"
+        },
+        {
+          "docs": "Denotes a vault state in which deletion is recoverable, and which also permits immediate and permanent deletion (i.e. purge). This level guarantees the recoverability of the deleted entity during the retention interval (90 days), unless a Purge operation is requested, or the subscription is cancelled. System wil permanently delete it after 90 days, if not recovered",
+          "name": "recoverable-purgeable",
+          "value": "Recoverable+Purgeable"
+        },
+        {
+          "docs": "Denotes a vault state in which deletion is recoverable without the possibility for immediate and permanent deletion (i.e. purge). This level guarantees the recoverability of the deleted entity during the retention interval (90 days) and while the subscription is still available. System wil permanently delete it after 90 days, if not recovered",
+          "name": "recoverable",
+          "value": "Recoverable"
+        },
+        {
+          "docs": "Denotes a vault and subscription state in which deletion is recoverable within retention interval (90 days), immediate and permanent deletion (i.e. purge) is not permitted, and in which the subscription itself  cannot be permanently canceled. System wil permanently delete it after 90 days, if not recovered",
+          "name": "recoverable-protected-subscription",
+          "value": "Recoverable+ProtectedSubscription"
+        },
+        {
+          "docs": "Denotes a vault state in which deletion is recoverable, and which also permits immediate and permanent deletion (i.e. purge when 7 <= SoftDeleteRetentionInDays < 90). This level guarantees the recoverability of the deleted entity during the retention interval, unless a Purge operation is requested, or the subscription is cancelled.",
+          "name": "customized-recoverable-purgeable",
+          "value": "CustomizedRecoverable+Purgeable"
+        },
+        {
+          "docs": "Denotes a vault state in which deletion is recoverable without the possibility for immediate and permanent deletion (i.e. purge when 7 <= SoftDeleteRetentionInDays < 90).This level guarantees the recoverability of the deleted entity during the retention interval and while the subscription is still available.",
+          "name": "customized-recoverable",
+          "value": "CustomizedRecoverable"
+        },
+        {
+          "docs": "Denotes a vault and subscription state in which deletion is recoverable, immediate and permanent deletion (i.e. purge) is not permitted, and in which the subscription itself cannot be permanently canceled when 7 <= SoftDeleteRetentionInDays < 90. This level guarantees the recoverability of the deleted entity during the retention interval, and also reflects the fact that the subscription itself cannot be cancelled.",
+          "name": "customized-recoverable-protected-subscription",
+          "value": "CustomizedRecoverable+ProtectedSubscription"
+        }
+      ]
+    },
+    "KeyVaultError": {
+      "additional-properties": null,
+      "base": null,
+      "discriminator": null,
+      "discriminator-value": null,
+      "docs": "The key vault error exception.",
+      "kind": "model",
+      "name": "KeyVaultError",
+      "properties": [
+        {
+          "docs": "The key vault server error.",
+          "name": "error",
+          "read-only": true,
+          "required": false,
+          "type": {
+            "kind": "nullable",
+            "type": {
+              "kind": "ref",
+              "name": "KeyVaultErrorError"
+            }
+          },
+          "wire": "error"
+        }
+      ],
+      "subtypes": {}
+    },
+    "KeyVaultErrorError": {
+      "additional-properties": null,
+      "base": null,
+      "discriminator": null,
+      "discriminator-value": null,
+      "kind": "model",
+      "name": "KeyVaultErrorError",
+      "properties": [
+        {
+          "docs": "The error code.",
+          "name": "code",
+          "read-only": true,
+          "required": false,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "code"
+        },
+        {
+          "docs": "The error message.",
+          "name": "message",
+          "read-only": true,
+          "required": false,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "message"
+        },
+        {
+          "docs": "The key vault server error.",
+          "name": "inner-error",
+          "read-only": true,
+          "required": false,
+          "type": {
+            "kind": "nullable",
+            "type": {
+              "kind": "ref",
+              "name": "KeyVaultErrorError"
+            }
+          },
+          "wire": "innererror"
+        }
+      ],
+      "subtypes": {}
+    },
+    "SecretAttributes": {
+      "additional-properties": null,
+      "base": null,
+      "discriminator": null,
+      "discriminator-value": null,
+      "docs": "The secret management attributes.",
+      "kind": "model",
+      "name": "SecretAttributes",
+      "properties": [
+        {
+          "docs": "Determines whether the object is enabled.",
+          "name": "enabled",
+          "read-only": false,
+          "required": false,
+          "type": {
+            "kind": "boolean"
+          },
+          "wire": "enabled"
+        },
+        {
+          "docs": "Not before date in UTC.",
+          "name": "not-before",
+          "read-only": false,
+          "required": false,
+          "type": {
+            "encoding": "unix-timestamp",
+            "kind": "datetime",
+            "wire-type": "integer"
+          },
+          "wire": "nbf"
+        },
+        {
+          "docs": "Expiry date in UTC.",
+          "name": "expires",
+          "read-only": false,
+          "required": false,
+          "type": {
+            "encoding": "unix-timestamp",
+            "kind": "datetime",
+            "wire-type": "integer"
+          },
+          "wire": "exp"
+        },
+        {
+          "docs": "Creation time in UTC.",
+          "name": "created",
+          "read-only": true,
+          "required": false,
+          "type": {
+            "encoding": "unix-timestamp",
+            "kind": "datetime",
+            "wire-type": "integer"
+          },
+          "wire": "created"
+        },
+        {
+          "docs": "Last updated time in UTC.",
+          "name": "updated",
+          "read-only": true,
+          "required": false,
+          "type": {
+            "encoding": "unix-timestamp",
+            "kind": "datetime",
+            "wire-type": "integer"
+          },
+          "wire": "updated"
+        },
+        {
+          "docs": "softDelete data retention days. Value should be >=7 and <=90 when softDelete enabled, otherwise 0.",
+          "name": "recoverable-days",
+          "read-only": true,
+          "required": false,
+          "type": {
+            "kind": "int32"
+          },
+          "wire": "recoverableDays"
+        },
+        {
+          "docs": "Reflects the deletion recovery level currently in effect for secrets in the current vault. If it contains 'Purgeable', the secret can be permanently deleted by a privileged user; otherwise, only the system can purge the secret, at the end of the retention interval.",
+          "name": "recovery-level",
+          "read-only": true,
+          "required": false,
+          "type": {
+            "kind": "ref",
+            "name": "DeletionRecoveryLevel"
+          },
+          "wire": "recoveryLevel"
+        }
+      ],
+      "subtypes": {}
+    },
+    "SecretBundle": {
+      "additional-properties": null,
+      "base": null,
+      "discriminator": null,
+      "discriminator-value": null,
+      "docs": "A secret consisting of a value, id and its attributes.",
+      "kind": "model",
+      "name": "SecretBundle",
+      "properties": [
+        {
+          "docs": "The secret value.",
+          "name": "value",
+          "read-only": false,
+          "required": false,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "value"
+        },
+        {
+          "docs": "The secret id.",
+          "name": "id",
+          "read-only": false,
+          "required": false,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "id"
+        },
+        {
+          "docs": "The content type of the secret.",
+          "name": "content-type",
+          "read-only": false,
+          "required": false,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "contentType"
+        },
+        {
+          "docs": "The secret management attributes.",
+          "name": "attributes",
+          "read-only": false,
+          "required": false,
+          "type": {
+            "kind": "ref",
+            "name": "SecretAttributes"
+          },
+          "wire": "attributes"
+        },
+        {
+          "docs": "Application specific metadata in the form of key-value pairs.",
+          "name": "tags",
+          "read-only": false,
+          "required": false,
+          "type": {
+            "kind": "dict",
+            "values": {
+              "kind": "string"
+            }
+          },
+          "wire": "tags"
+        },
+        {
+          "docs": "If this is a secret backing a KV certificate, then this field specifies the corresponding key backing the KV certificate.",
+          "name": "kid",
+          "read-only": true,
+          "required": false,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "kid"
+        },
+        {
+          "docs": "True if the secret's lifetime is managed by key vault. If this is a secret backing a certificate, then managed will be true.",
+          "name": "managed",
+          "read-only": true,
+          "required": false,
+          "type": {
+            "kind": "boolean"
+          },
+          "wire": "managed"
+        }
+      ],
+      "subtypes": {}
+    },
+    "SecretItem": {
+      "additional-properties": null,
+      "base": null,
+      "discriminator": null,
+      "discriminator-value": null,
+      "docs": "The secret item containing secret metadata.",
+      "kind": "model",
+      "name": "SecretItem",
+      "properties": [
+        {
+          "docs": "Secret identifier.",
+          "name": "id",
+          "read-only": false,
+          "required": false,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "id"
+        },
+        {
+          "docs": "The secret management attributes.",
+          "name": "attributes",
+          "read-only": false,
+          "required": false,
+          "type": {
+            "kind": "ref",
+            "name": "SecretAttributes"
+          },
+          "wire": "attributes"
+        },
+        {
+          "docs": "Application specific metadata in the form of key-value pairs.",
+          "name": "tags",
+          "read-only": false,
+          "required": false,
+          "type": {
+            "kind": "dict",
+            "values": {
+              "kind": "string"
+            }
+          },
+          "wire": "tags"
+        },
+        {
+          "docs": "Type of the secret value such as a password.",
+          "name": "content-type",
+          "read-only": false,
+          "required": false,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "contentType"
+        },
+        {
+          "docs": "True if the secret's lifetime is managed by key vault. If this is a key backing a certificate, then managed will be true.",
+          "name": "managed",
+          "read-only": true,
+          "required": false,
+          "type": {
+            "kind": "boolean"
+          },
+          "wire": "managed"
+        }
+      ],
+      "subtypes": {}
+    },
+    "SecretListResult": {
+      "additional-properties": null,
+      "base": null,
+      "discriminator": null,
+      "discriminator-value": null,
+      "docs": "The secret list result.",
+      "kind": "model",
+      "name": "SecretListResult",
+      "properties": [
+        {
+          "docs": "A response message containing a list of secrets in the key vault along with a link to the next page of secrets.",
+          "name": "value",
+          "read-only": true,
+          "required": false,
+          "type": {
+            "items": {
+              "kind": "ref",
+              "name": "SecretItem"
+            },
+            "kind": "array"
+          },
+          "wire": "value"
+        },
+        {
+          "docs": "The URL to get the next set of secrets.",
+          "name": "next-link",
+          "read-only": true,
+          "required": false,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "nextLink"
+        }
+      ],
+      "subtypes": {}
+    },
+    "SecretRestoreParameters": {
+      "additional-properties": null,
+      "base": null,
+      "discriminator": null,
+      "discriminator-value": null,
+      "docs": "The secret restore parameters.",
+      "kind": "model",
+      "name": "SecretRestoreParameters",
+      "properties": [
+        {
+          "docs": "The backup blob associated with a secret bundle.",
+          "name": "secret-bundle-backup",
+          "read-only": false,
+          "required": true,
+          "type": {
+            "encoding": "base64url",
+            "kind": "bytes"
+          },
+          "wire": "value"
+        }
+      ],
+      "subtypes": {}
+    },
+    "SecretSetParameters": {
+      "additional-properties": null,
+      "base": null,
+      "discriminator": null,
+      "discriminator-value": null,
+      "docs": "The secret set parameters.",
+      "kind": "model",
+      "name": "SecretSetParameters",
+      "properties": [
+        {
+          "docs": "The value of the secret.",
+          "name": "value",
+          "read-only": false,
+          "required": true,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "value"
+        },
+        {
+          "docs": "Application specific metadata in the form of key-value pairs.",
+          "name": "tags",
+          "read-only": false,
+          "required": false,
+          "type": {
+            "kind": "dict",
+            "values": {
+              "kind": "string"
+            }
+          },
+          "wire": "tags"
+        },
+        {
+          "docs": "Type of the secret value such as a password.",
+          "name": "content-type",
+          "read-only": false,
+          "required": false,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "contentType"
+        },
+        {
+          "docs": "The secret management attributes.",
+          "name": "secret-attributes",
+          "read-only": false,
+          "required": false,
+          "type": {
+            "kind": "ref",
+            "name": "SecretAttributes"
+          },
+          "wire": "attributes"
+        }
+      ],
+      "subtypes": {}
+    },
+    "SecretUpdateParameters": {
+      "additional-properties": null,
+      "base": null,
+      "discriminator": null,
+      "discriminator-value": null,
+      "docs": "The secret update parameters.",
+      "kind": "model",
+      "name": "SecretUpdateParameters",
+      "properties": [
+        {
+          "docs": "Type of the secret value such as a password.",
+          "name": "content-type",
+          "read-only": false,
+          "required": false,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "contentType"
+        },
+        {
+          "docs": "The secret management attributes.",
+          "name": "secret-attributes",
+          "read-only": false,
+          "required": false,
+          "type": {
+            "kind": "ref",
+            "name": "SecretAttributes"
+          },
+          "wire": "attributes"
+        },
+        {
+          "docs": "Application specific metadata in the form of key-value pairs.",
+          "name": "tags",
+          "read-only": false,
+          "required": false,
+          "type": {
+            "kind": "dict",
+            "values": {
+              "kind": "string"
+            }
+          },
+          "wire": "tags"
+        }
+      ],
+      "subtypes": {}
+    }
+  }
+}
