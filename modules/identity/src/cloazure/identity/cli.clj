@@ -23,9 +23,19 @@
 
 (set! *warn-on-reflection* true)
 
-(defn- failure [category message]
-  (ex-info message {:cognitect.anomalies/category category
-                    :cognitect.anomalies/message message}))
+(defn- failure
+  ([category message]
+   (ex-info message {:cognitect.anomalies/category category
+                     :cognitect.anomalies/message message}))
+  ([category message marked?]
+   (ex-info message (cond-> {:cognitect.anomalies/category category
+                             :cognitect.anomalies/message message}
+                      marked? (assoc :cloazure/credential-unavailable true)))))
+
+(defn- not-available
+  "Marked so credential chains try the next credential (ADR 0018)."
+  [message]
+  (failure anomaly/unavailable message true))
 
 (def ^:private ^ThreadFactory thread-factory
   (reify ThreadFactory
@@ -114,7 +124,7 @@
                                          :err (.get ^Future err)})))
                   (catch IOException _
                     (.completeExceptionally result
-                                            (failure anomaly/unavailable "CLI executable could not be started; check installation and PATH")))
+                                            (not-available "CLI executable could not be started; check installation and PATH")))
                   (catch InterruptedException _
                     (.interrupt (Thread/currentThread))
                     (.completeExceptionally result (failure anomaly/interrupted "CLI token acquisition interrupted")))
@@ -260,22 +270,23 @@
         aadsts (re-find #"AADSTS[0-9]+" text)
         label (if (= tool "az") "Azure CLI" "Azure Developer CLI")
         login (if (= tool "az") "az login" "azd auth login")
-        [category message]
+        [category message marked?]
         (cond
           (or (= exit 127) (= exit 9009) (str/includes? lower "is not recognized")
               (re-find #"(?:az|azd):.*(?:not found|no such file)" lower))
-          [anomaly/unavailable (str label " is not installed or not on PATH")]
+          [anomaly/unavailable (str label " is not installed or not on PATH") true]
 
           (and (not aadsts)
                (or (str/includes? lower login) (str/includes? lower "not logged in")
                    (str/includes? lower "az account set")))
-          [anomaly/unavailable (str label " is not signed in; run " login " in a terminal")]
+          [anomaly/unavailable (str label " is not signed in; run " login " in a terminal") true]
 
           :else
           [anomaly/forbidden (str label " authentication failed"
                                   (when aadsts (str " (" aadsts ")"))
-                                  "; sign in again or check account, tenant and subscription access")])]
-    (failure category message)))
+                                  "; sign in again or check account, tenant and subscription access")
+           false])]
+    (failure category message marked?)))
 
 (defn acquire-token
   "Internal shared credential implementation. Direct requests may carry
@@ -306,13 +317,21 @@
                          (reify BiConsumer
                            (accept [_ value error]
                              (if error
-                               (.completeExceptionally result
-                                                       (failure (or (:cognitect.anomalies/category (ex-data error))
-                                                                    anomaly/unavailable)
-                                                                (cond
-                                                                  (cancel/cancelled? signal) "CLI token acquisition cancelled"
-                                                                  (= anomaly/fault (:cognitect.anomalies/category (ex-data error))) "CLI process or output could not be read"
-                                                                  :else "CLI executable unavailable or timed out; check installation, PATH and sign-in")))
+                               (let [data (ex-data error)
+                                     cancelled? (cancel/cancelled? signal)
+                                     marked? (and (not cancelled?)
+                                                  (true? (:cloazure/credential-unavailable data)))]
+                                 (.completeExceptionally
+                                  result
+                                  (failure (if marked?
+                                             anomaly/unavailable
+                                             (or (:cognitect.anomalies/category data) anomaly/unavailable))
+                                           (cond
+                                             cancelled? "CLI token acquisition cancelled"
+                                             marked? "CLI executable could not be started; check installation and PATH"
+                                             (= anomaly/fault (:cognitect.anomalies/category data)) "CLI process or output could not be read"
+                                             :else "CLI executable unavailable or timed out; check installation, PATH and sign-in")
+                                           marked?)))
                                (try
                                  (if (and (map? value) (integer? (:exit value))
                                           (string? (:out value)) (string? (:err value)))
@@ -331,6 +350,8 @@
       (future/failed error))))
 
 (deftype ^:private AzureCliCredential [options]
+  Object
+  (toString [_] "#<AzureCliCredential>")
   credential/TokenCredential
   (get-token [_ request] (acquire-token "az" options request)))
 

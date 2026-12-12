@@ -120,7 +120,25 @@
                                         [(ex-info "not available" {:cognitect.anomalies/category anomaly/unavailable})]
                                         scopes)]
     (is (= anomaly/unavailable (:cognitect.anomalies/category (ex-data error))))
-    (is (= 1 (count requests)))))
+    (is (true? (:cloazure/credential-unavailable (ex-data error))))
+    (is (= 1 (count requests))))
+  (let [[error _] (request-error {:probe-imds? true} [{:status 400} {:status 400}] scopes)]
+    (is (true? (:cloazure/credential-unavailable (ex-data error))))
+    (is (re-find #"no assigned identity" (ex-message error))))
+  (testing "probing repeats until IMDS answers, then stops"
+    (let [http (transport/test-transport [(ex-info "down" {:cognitect.anomalies/category anomaly/unavailable})
+                                          {:status 400} token-response token-response])
+          c (mi/managed-identity {:environment {} :http-client http :probe-imds? true})]
+      (is (some? (error-of #(future/deref-unwrapped (credential/get-token c scopes)))))
+      (dotimes [_ 2] (future/deref-unwrapped (credential/get-token c scopes)))
+      (is (= [{} {} {"metadata" "true"} {"metadata" "true"}] (mapv :headers @http)))))
+  (let [[error _] (with-redefs [future/delay (fn [_] (future/completed nil))]
+                    (request-error {} (repeat 4 (ex-info "fake-secret transport text"
+                                                         {:cognitect.anomalies/category anomaly/unavailable
+                                                          :cloazure/credential-unavailable true}))
+                                   scopes))]
+    (is (some? error))
+    (is (not (re-find #"fake-secret" (ex-message error))))))
 
 (deftest imds-authority-host-override
   (doseq [[base endpoint] [["http://mock-imds:8080" "http://mock-imds:8080/metadata/identity/oauth2/token"]
@@ -260,7 +278,9 @@
                (assoc app-env "IDENTITY_SERVER_THUMBPRINT" "thumbprint")
                (assoc app-env "IDENTITY_ENDPOINT" "http://secret@localhost/token")
                (assoc app-env "IDENTITY_ENDPOINT" "not-a-url")]]
-    (is (some? (error-of #(mi/managed-identity {:environment env}))))))
+    (is (some? (error-of #(mi/managed-identity {:environment env})))))
+  (is (true? (:cloazure/credential-unavailable
+              (ex-data (error-of #(mi/managed-identity {:environment {"IDENTITY_HEADER" "secret"}})))))))
 
 (deftest imds-retries
   (let [delays (atom [])]
