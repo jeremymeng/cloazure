@@ -1,6 +1,6 @@
 # ADR 0020: Test-proxy integration and recording safety
 
-- Status: proposed
+- Status: accepted (reviewed by the user on 2026-12-12; see "Review outcome")
 - Date: 2026-12-12
 - Work item: [W5.1](https://github.com/jeremymeng/cloazure/issues/37)
 - Contracts: [ADR 0004](0004-pipeline-and-redirects.md),
@@ -39,7 +39,7 @@ The chosen package version is that snapshot's
 [official target version](https://github.com/Azure/azure-sdk-tools/blob/6fefca4868935b2c4b4ef90b91d784f5286acb50/eng/common/testproxy/target_version.txt):
 `1.0.0-dev.20260521.2`.
 
-## Proposed decisions
+## Decisions
 
 ### 1. Explicit, private dotnet installation; owned process lifecycle
 
@@ -108,3 +108,15 @@ No asset-sync repository, live credential plumbing, cloud deployment, or CI
 nightly workflow is added. No new JVM dependency is needed: reuse core JSON
 and JDK process/HTTP APIs. Future pilot tests must still pass their real Azure
 live gates; a local round trip is only this infrastructure item's acceptance.
+
+## Review outcome (2026-12-12)
+
+The user accepted this ADR as written, with no changes:
+
+1. Explicit, private installation of the pinned proxy `1.0.0-dev.20260521.2`:
+   accepted.
+2. Final `:before-transport` placement of the recording middleware: accepted.
+3. Loopback-only HTTP trust boundary to the proxy: accepted.
+4. Conservative sanitization of scalar `value` fields: accepted.
+5. Opaque/binary payloads and arbitrary repeated custom headers requiring
+   declared literals or service-specific sanitizers: accepted.
