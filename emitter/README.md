@@ -47,6 +47,10 @@ TCGC, `@azure-tools/typespec-azure-resource-manager` (for `@armProviderNamespace
 `@typespec/compiler`, `@typespec/http` and `@typespec/versioning` are peer
 dependencies.
 
+Developing the emitter in this repository uses Node.js 24+. The packed emitter
+itself supports Node.js 22+ (`engines.node`), the runtime minimum for local
+`.tsp` loading ([ADR 0022](../docs/adr/0022-local-typespec-loading.md)).
+
 ```sh
 npm ci          # or npm install
 npm run lint    # eslint + tsc --noEmit

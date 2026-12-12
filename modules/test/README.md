@@ -86,7 +86,8 @@ explicitly; they never fall through to a live upstream request.
 
 ## Sanitization boundary
 
-Every session keeps upstream proxy defaults and adds mandatory defaults for:
+By default, sessions keep upstream proxy defaults. Every session adds mandatory
+defaults for:
 
 - credential/cookie/API-key headers, including repeated Set-Cookie values;
 - GUIDs (including subscription IDs), vault DNS names in public/sovereign
@@ -114,6 +115,10 @@ compressed/encoded payloads, and arbitrary repeated custom headers require
 service-specific sanitizers or must not be recorded. Never use real secrets as
 test data. Inspect generated recordings before committing. Do not remove
 defaults to make a test pass; add a narrowly scoped service sanitizer instead.
+The approved `:sanitizer-profile :key-vault-secrets` is the only exception:
+it replaces the central `AZSDK3430` rule for that session with one that
+preserves host-redacted `pilot-` secret IDs and versions. All other IDs are
+redacted. Use the same profile for recording and playback.
 Sanitizers run inside the proxy before persistence and during playback
 matching; recordings are never hand-edited or post-processed.
 

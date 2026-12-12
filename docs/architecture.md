@@ -88,7 +88,7 @@ These maps are the **HTTP/wire level** that policies and transports see. Kebab-c
  :query   {"api-version" "7.5"}                           ; string keys; values String or vector of String
  :headers {"accept" "application/json"}                   ; lower-case string names; String values
  :body    <byte[] | String | InputStream | (fn [] InputStream) | nil> ; a function is called once per send, so it can be replayed
- :cloazure/ctx {:cancel <CancelToken> :try-timeout-ms .. :timeout-ms .. :attempt .. :trace-ctx .. :log-opts ..}}
+ :cloazure/ctx {:cancel <CancelToken> :try-timeout-ms .. :timeout-ms .. :attempt .. :operation .. :trace-ctx .. :log-opts ..}}
 
 {:status 200 :headers {"content-type" "..."} :body <InputStream|byte[]|nil> :request <request>}
 ```
@@ -114,7 +114,7 @@ Assembled order (a slot is skipped while its policy doesn't exist yet):
 5. `redirect` (opt-in)
 6. *per-retry user policies* (`:per-retry`)
 7. `auth` (W2.1; bearer token over HTTPS only, CAE claims challenge answered once, no token for a different origin after a redirect; ADR 0009. App Configuration HMAC, key and SAS credentials post-v0)
-8. `tracing` (W6.2, optional `otel` module; one span per HTTP attempt)
+8. `tracing` (W6.2, optional `otel` module via the client's `:pipeline :tracing`; one span per HTTP attempt; its operation-span policy leads the `:per-call` slot as `:tracing-operation`; ADR 0027)
 9. `logging` (W1.4; one record per attempt at debug; header/query values outside the Azure allow-lists become `REDACTED`; bodies are never read; ADR 0006)
 10. *before-transport user policies* (`:before-transport`)
 11. transport
@@ -347,7 +347,7 @@ A request is `{:method :path|:url :query :headers :body :opts}`. `:path` (sent a
     az/wait deref)                                                   ; LRO (W4.2, ADR 0024)
 (az/invoke kv {:op :get-secret :request {...} :opts {:return :response}})
 ```
-An operation succeeds only on a status its descriptor declares; any other status, including an undeclared 2xx, throws. Client parameters come from the request map, then `:params`/`:endpoint` (or `:api-version`), then the descriptor default. There is no implicit credential: an oauth2-only descriptor needs `:credential`, and the base layer needs `:scopes` with a credential. Pipeline defaults are retry and logging on, redirects off, and a shared JDK transport.
+An operation succeeds only on a status its descriptor declares; any other status, including an undeclared 2xx, throws. Client parameters come from the request map, then `:params`/`:endpoint` (or `:api-version`), then the descriptor default. There is no implicit credential: an oauth2-only descriptor needs `:credential`, and the base layer needs `:scopes` with a credential. Pipeline defaults are retry and logging on, redirects and tracing off, and a shared JDK transport.
 
 Invocation map: `{:op kw, :request map, :opts map}`. `:opts` is the only place for per-call options, and client-level defaults use the same keys under `(az/client {... :opts {...}})`. Raw requests take the same `:opts`, except `:keys` and `:validate`.
 
@@ -380,7 +380,7 @@ Shared API-surface fixes (names, access, client layout) are TCGC decorators in t
 
 ## 9. Observability
 - **Logging** via `clojure.tools.logging`. Headers and query params use an allow-list (others are redacted); bodies are off by default. Records include the retry attempt number (`[:cloazure/ctx :attempt]`, 1-based, set by retry). Creating a logging policy also installs a handler that logs `on-cancel` callback exceptions at warning level, unless a handler is already set (ADR 0006).
-- **Tracing**: the `otel` module adds a span per operation (`az.namespace`, `az.client_request_id`) and per HTTP attempt (`http.request.method`, `server.address`, `http.response.status_code`, …), and propagates W3C `traceparent`. It uses the OTel API only, so the user supplies the SDK.
+- **Tracing**: the `otel` module adds a span per operation (`azure.resource_provider.namespace`, `azure.client.request.id`) and per HTTP attempt (`http.request.method`, `server.address`, `http.response.status_code`, …), and propagates W3C `traceparent`. It uses the OTel API only, so the user supplies the SDK. It is opt-in: `(az/client {... :pipeline {:tracing (otel/tracing {:namespace "Microsoft.KeyVault"})}})`. Descriptor calls carry `[:cloazure/ctx :operation] {:service :client :op}`, which names the INTERNAL operation span `<client>.<op>`. The span's OTel `Context` goes on in `[:cloazure/ctx :trace-ctx]`, so attempt spans on retry threads are its children ([ADR 0027](adr/0027-otel-tracing.md)).
 
 ## 10. Testing strategy — live first
 **Live tests are the primary signal.** They are end-to-end: real TLS, real auth, real service behavior. They are the only tests that prove the emitter → descriptor → codec → pipeline → Azure chain actually works. A green unit suite with no live run proves little for an SDK whose correctness depends on matching real services.

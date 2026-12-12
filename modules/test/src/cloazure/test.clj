@@ -219,6 +219,12 @@
     (throw (failure anomaly/incorrect "Recording file must be a relative slash-separated path without traversal")))
   path)
 
+(def ^:private key-vault-id-sanitizer
+  (sanitizer "BodyKeySanitizer"
+             {:jsonPath "$..id"
+              :regex "(?s)\\A(?!https://sanitized-vault\\.vault\\.azure\\.net(?::443)?/secrets/pilot-[a-z0-9-]+(?:/[a-f0-9]{32})?\\z).*\\z"
+              :value "Sanitized"}))
+
 (defn stop-recording!
   "Stops a record/playback session. :save? false discards a failed recording.
    Live mode is a no-op. No variables are persisted (they can contain secrets)."
@@ -235,14 +241,20 @@
   "Starts a session, then installs mandatory defaults and additional sanitizers
    scoped to its recording ID before returning. Options: :mode (env by default),
    :recording-file, :secrets [literal ...], :sanitizers [proxy descriptors ...].
+   The optional :sanitizer-profile :key-vault-secrets replaces only AZSDK3430
+   with an ID sanitizer that permits host-redacted synthetic pilot secret IDs.
    Live mode needs no proxy or recording file and makes no admin calls."
-  [proxy {:keys [mode recording-file secrets sanitizers]
+  [proxy {:keys [mode recording-file secrets sanitizers sanitizer-profile]
           :or {secrets [] sanitizers []}}]
+  (when-not (or (nil? sanitizer-profile) (= :key-vault-secrets sanitizer-profile))
+    (throw (failure anomaly/incorrect "Unknown test-proxy sanitizer profile")))
   (let [mode (if (nil? mode) (test-mode) (test-mode mode))]
     (if (= :live mode)
       {:mode mode}
       (let [file (recording-path recording-file)
-            sanitizers (vec (concat default-sanitizers (secret-sanitizers secrets) sanitizers))
+            key-vault? (= :key-vault-secrets sanitizer-profile)
+            sanitizers (cond-> (vec (concat default-sanitizers (secret-sanitizers secrets) sanitizers))
+                         key-vault? (conj key-vault-id-sanitizer))
             response (admin! proxy (str "/" (name mode) "/start") {} {"x-recording-file" file})
             id (.orElse (.firstValue (.headers ^HttpResponse response) "x-recording-id") nil)
             session {:mode mode :proxy proxy :recording-id id}]
@@ -250,6 +262,11 @@
           (throw (failure anomaly/fault "Test-proxy did not return a recording ID")))
         (try
           (admin! proxy "/Admin/AddSanitizers" {"x-recording-id" id} sanitizers)
+          (when key-vault?
+            (let [response (admin! proxy "/Admin/RemoveSanitizers" {"x-recording-id" id}
+                                   {:Sanitizers ["AZSDK3430"]})]
+              (when-not (= ["AZSDK3430"] (get (json/decode (.body ^HttpResponse response)) "Removed"))
+                (throw (failure anomaly/fault "Test-proxy did not confirm replacement of AZSDK3430")))))
           session
           (catch Exception error
             (try (stop-recording! session {:save? false})
