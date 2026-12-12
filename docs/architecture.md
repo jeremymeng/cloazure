@@ -227,6 +227,13 @@ Reverse operation lookups are scoped by parameter location; reverse header
 lookups use lowercase wire names. See [ADR 0016](adr/0016-descriptor-loader-index.md)
 for the loader decisions and how they relate to generated SDKs.
 
+`cloazure.descriptor.codec` maps request maps to wire parts
+(`encode-request`: expanded endpoint and percent-encoded path, query,
+lower-case headers and body) and wire responses to results with section 10
+metadata (`decode-response`); `encode-value`, `decode-value` and
+`decode-body` work on a single TypeRef. The client joins the endpoint and
+path into the URL. See [ADR 0019](adr/0019-model-codec.md).
+
 ### Source
 TypeSpec is the only input. Services without TypeSpec are out of scope.
 
