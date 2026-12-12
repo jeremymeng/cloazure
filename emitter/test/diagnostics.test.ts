@@ -75,6 +75,23 @@ op get(): M;
     expect(e.codes).toEqual([`${ERR}invalid-service-id`]);
   });
 
+  it("requires the spec source options instead of inventing provenance", async () => {
+    const e = await errors(`@service namespace S; op ping(): void;`, {
+      "api-version": "1",
+      "spec-repo": "",
+      "spec-directory": "",
+    });
+    expect(e.codes).toEqual([`${ERR}invalid-provenance`, `${ERR}invalid-provenance`]);
+    expect(e.messages.join("\n")).toContain("spec-repo");
+    expect(e.messages.join("\n")).toContain("spec-directory");
+  });
+
+  it("requires spec-commit to be a full lower-case commit SHA", async () => {
+    const e = await errors(`@service namespace S; op ping(): void;`, { "api-version": "1", "spec-commit": "abc123" });
+    expect(e.codes).toEqual([`${ERR}invalid-provenance`]);
+    expect(e.messages[0]).toContain('"abc123"');
+  });
+
   it("requires api-version for an unversioned service", async () => {
     const e = await errors(`@service namespace S; op ping(): void;`, {});
     expect(e.codes).toEqual([`${ERR}missing-api-version`]);

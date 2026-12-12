@@ -21,7 +21,8 @@ TypeSpec emitters and TCGC, pinned to the revisions inspected on 2026-12-11:
 - `Azure/autorest.go` [`8a04f7b`][go] (Go)
 - `Azure/typespec-rust` [`fdafd98`][ru] (Rust)
 
-Paging, LRO, multi-version output, provenance and goldens are W3.2.
+Paging, LRO, multi-version output, deriving provenance from a specs checkout,
+and goldens are W3.2.
 
 ## Decisions
 
@@ -158,8 +159,13 @@ follow the descriptor spec or an unambiguous majority of the emitters.
     trimmed to versions up to the selected one **(review)**, so every
     per-version file of a service agrees. Output is one canonical file,
     `<service-id>.json`, with sorted keys, 2-space indent and a trailing
-    newline. Provenance records the compiler, TCGC and emitter versions; the
-    spec repository, commit and directory are placeholders until W3.2.
+    newline. The schema requires all six provenance fields, but deriving the
+    spec source is W3.2, so the emitter never invents it: `spec-repo`,
+    `spec-commit` (40-hex) and `spec-directory` are required options copied
+    verbatim, and a missing or malformed one fails emission with
+    `invalid-provenance` **(review)**. The emitter adds the compiler, TCGC and
+    emitter versions itself. W3.2 may derive the spec source from the specs
+    checkout and relax these options.
 16. **Packaging.** TCGC, `@typespec/compiler`, `@typespec/http` and
     `@typespec/versioning` are peer dependencies with the ranges the emitter
     is tested against (architecture section 6.1), and dev dependencies for the

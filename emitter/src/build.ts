@@ -52,6 +52,7 @@ export interface ToolVersions {
 }
 
 const SERVICE_ID = /^[a-z0-9]+(?:[.-][a-z0-9]+)*$/;
+const SPEC_COMMIT = /^[0-9a-f]{40}$/;
 const AZURE_ERROR_RESPONSE = "Azure.Core.Foundations.ErrorResponse";
 
 const INT32_KINDS = new Set(["int8", "int16", "int32", "uint8", "uint16"]);
@@ -120,19 +121,14 @@ class Builder {
 
   build(): Descriptor | undefined {
     const service = this.service();
+    const provenance = this.provenance();
     const roots = this.sdk.sdkPackage.clients;
     const auth = roots.length > 0 ? this.auth(roots[0]) : [{ type: "none" as const }];
     for (const root of roots) this.client(root, undefined);
-    if (this.failed || service === undefined) return undefined;
+    if (this.failed || service === undefined || provenance === undefined) return undefined;
     return {
       "descriptor-version": 1,
-      provenance: {
-        // Placeholder until W3.2 records the spec repository, commit and directory.
-        "spec-repo": "local",
-        "spec-commit": "0".repeat(40),
-        "spec-directory": ".",
-        ...this.versions,
-      },
+      provenance,
       service,
       auth,
       clients: this.clients,
@@ -141,13 +137,45 @@ class Builder {
     };
   }
 
+  /** Spec source fields come verbatim from emitter options; the emitter never invents them. */
+  private provenance(): Descriptor["provenance"] | undefined {
+    const fields = ["spec-repo", "spec-commit", "spec-directory"] as const;
+    let ok = true;
+    for (const option of fields) {
+      const value = this.options[option];
+      if (typeof value !== "string" || value.length === 0) {
+        this.error("invalid-provenance", { option }, undefined);
+        ok = false;
+      }
+    }
+    const commit = this.options["spec-commit"];
+    if (typeof commit === "string" && commit.length > 0 && !SPEC_COMMIT.test(commit)) {
+      this.error("invalid-provenance", { value: commit }, undefined, "commit");
+      ok = false;
+    }
+    if (!ok) return undefined;
+    return {
+      "spec-repo": this.options["spec-repo"],
+      "spec-commit": commit,
+      "spec-directory": this.options["spec-directory"],
+      ...this.versions,
+    };
+  }
+
   // --- diagnostics -------------------------------------------------------
 
   private error(
-    code: "invalid-service-id" | "missing-api-version" | "invalid-name" | "name-collision" | "unsupported" | "unsupported-method-kind",
+    code:
+      | "invalid-service-id"
+      | "invalid-provenance"
+      | "missing-api-version"
+      | "invalid-name"
+      | "name-collision"
+      | "unsupported"
+      | "unsupported-method-kind",
     format: Record<string, string>,
     target: DiagnosticTarget | undefined,
-    messageId?: "unknown" | "multiple",
+    messageId?: "unknown" | "multiple" | "commit",
   ): void {
     this.failed = true;
     reportDiagnostic(this.program, {

@@ -3,6 +3,9 @@ import { createTypeSpecLibrary, paramMessage, type JSONSchemaType } from "@types
 export interface CloazureEmitterOptions {
   "service-id": string;
   "api-version"?: string;
+  "spec-repo": string;
+  "spec-commit": string;
+  "spec-directory": string;
 }
 
 const optionsSchema: JSONSchemaType<CloazureEmitterOptions> = {
@@ -20,8 +23,20 @@ const optionsSchema: JSONSchemaType<CloazureEmitterOptions> = {
       description:
         "api-version to emit. Defaults to the latest version of a versioned service; required for an unversioned one.",
     },
+    "spec-repo": {
+      type: "string",
+      description: "Recorded as provenance.spec-repo: the repository holding the spec (e.g. Azure/azure-rest-api-specs).",
+    },
+    "spec-commit": {
+      type: "string",
+      description: "Recorded as provenance.spec-commit: the 40-hex lower-case commit of the spec repository.",
+    },
+    "spec-directory": {
+      type: "string",
+      description: "Recorded as provenance.spec-directory: the spec's directory within the repository.",
+    },
   },
-  required: ["service-id"],
+  required: ["service-id", "spec-repo", "spec-commit", "spec-directory"],
 };
 
 export const $lib = createTypeSpecLibrary({
@@ -31,6 +46,13 @@ export const $lib = createTypeSpecLibrary({
       severity: "error",
       messages: {
         default: paramMessage`The service-id option must be dotted lower-case (^[a-z0-9]+([.-][a-z0-9]+)*$); got "${"value"}".`,
+      },
+    },
+    "invalid-provenance": {
+      severity: "error",
+      messages: {
+        default: paramMessage`The ${"option"} emitter option is required; it is recorded in the descriptor's provenance.`,
+        commit: paramMessage`The spec-commit option must be a 40-character lower-case hex commit SHA; got "${"value"}".`,
       },
     },
     "missing-api-version": {

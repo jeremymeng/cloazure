@@ -32,6 +32,13 @@ export interface EmitResult {
   diagnostics: readonly Diagnostic[];
 }
 
+/** Spec source options every test run passes; tests override them to check provenance handling. */
+export const SPEC_OPTIONS = {
+  "spec-repo": "contoso/specs",
+  "spec-commit": "0123456789abcdef0123456789abcdef01234567",
+  "spec-directory": "specification/test",
+} as const;
+
 /** Compiles an inline TypeSpec program and runs the emitter on it. */
 export async function emit(code: string, options: Partial<CloazureEmitterOptions> = {}): Promise<EmitResult> {
   const [{ program, fs }, compileDiagnostics] = await Tester.compileAndDiagnose(code);
@@ -40,7 +47,7 @@ export async function emit(code: string, options: Partial<CloazureEmitterOptions
   await $onEmit({
     program,
     emitterOutputDir,
-    options: { "service-id": "test.service", ...options },
+    options: { "service-id": "test.service", ...SPEC_OPTIONS, ...options },
   } as unknown as EmitContext<CloazureEmitterOptions>);
   const output = [...fs.fs.entries()].find(([path]) => path.startsWith(emitterOutputDir) && path.endsWith(".json"));
   const text = output?.[1];

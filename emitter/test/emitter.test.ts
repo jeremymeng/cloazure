@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Param } from "../src/descriptor.js";
 import { canonicalJson } from "../src/json.js";
-import { codes, emit, emitValid } from "./helpers.js";
+import { codes, emit, emitValid, SPEC_OPTIONS } from "./helpers.js";
 
 const widgets = `
 /** Widget service. */
@@ -69,6 +69,7 @@ describe("clients, operations and parameters", () => {
     });
     expect(d.auth).toEqual([{ type: "oauth2", scopes: ["https://widgets.test/.default"] }]);
     expect(Object.keys(d.clients).sort()).toEqual(["deleted-widgets", "w-client"]);
+    expect(d.provenance).toMatchObject(SPEC_OPTIONS);
   });
 
   it("emits the root client with endpoint, api-version client param and own operations", async () => {
