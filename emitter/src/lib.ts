@@ -6,6 +6,8 @@ export interface CloazureEmitterOptions {
   "spec-repo": string;
   "spec-commit": string;
   "spec-directory": string;
+  "overlay-path"?: string;
+  "overlay-git-blob"?: string;
 }
 
 const optionsSchema: JSONSchemaType<CloazureEmitterOptions> = {
@@ -21,7 +23,7 @@ const optionsSchema: JSONSchemaType<CloazureEmitterOptions> = {
       type: "string",
       nullable: true,
       description:
-        "api-version to emit. Defaults to the latest version of a versioned service; required for an unversioned one.",
+        'api-version to emit, or "all" for one descriptor per declared version. Defaults to the latest version of a versioned service; required for an unversioned one.',
     },
     "spec-repo": {
       type: "string",
@@ -34,6 +36,18 @@ const optionsSchema: JSONSchemaType<CloazureEmitterOptions> = {
     "spec-directory": {
       type: "string",
       description: "Recorded as provenance.spec-directory: the spec's directory within the repository.",
+    },
+    "overlay-path": {
+      type: "string",
+      nullable: true,
+      description:
+        "Recorded as provenance.overlay.path: the compile entrypoint's path in cloazure-descriptors (e.g. keyvault.secrets/client.tsp). Set together with overlay-git-blob.",
+    },
+    "overlay-git-blob": {
+      type: "string",
+      nullable: true,
+      description:
+        "Recorded as provenance.overlay.git-blob: the overlay's 40-hex git blob SHA (git hash-object). Set together with overlay-path.",
     },
   },
   required: ["service-id", "spec-repo", "spec-commit", "spec-directory"],
@@ -53,6 +67,9 @@ export const $lib = createTypeSpecLibrary({
       messages: {
         default: paramMessage`The ${"option"} emitter option is required; it is recorded in the descriptor's provenance.`,
         commit: paramMessage`The spec-commit option must be a 40-character lower-case hex commit SHA; got "${"value"}".`,
+        overlayPair: "The overlay-path and overlay-git-blob emitter options must be set together.",
+        overlayPath: paramMessage`The overlay-path option must be a relative path with "/" separators and no "." or ".." segments; got "${"value"}".`,
+        overlayBlob: paramMessage`The overlay-git-blob option must be a 40-character lower-case hex git blob SHA; got "${"value"}".`,
       },
     },
     "missing-api-version": {
@@ -60,7 +77,6 @@ export const $lib = createTypeSpecLibrary({
       messages: {
         default: "The service is not versioned; set the api-version emitter option.",
         unknown: paramMessage`api-version "${"value"}" is not one of the service's versions: ${"versions"}.`,
-        multiple: paramMessage`api-version "${"value"}" is not supported; emit one api-version per run.`,
       },
     },
     "invalid-name": {
@@ -87,10 +103,22 @@ export const $lib = createTypeSpecLibrary({
         default: paramMessage`${"feature"} is not supported by descriptor v1 (${"target"}).`,
       },
     },
-    "unsupported-method-kind": {
+    "lro-custom-operation-reference": {
+      severity: "warning",
+      messages: {
+        default: paramMessage`Operation "${"operation"}" has LRO final state "custom-operation-reference", which descriptor v1 does not define; it is emitted as "operation-location".`,
+      },
+    },
+    "lro-custom-link": {
       severity: "error",
       messages: {
-        default: paramMessage`Operation "${"operation"}" is a ${"kind"} operation; paging and LRO operations are not emitted yet (work item W3.2).`,
+        default: paramMessage`Operation "${"operation"}" has LRO final state "custom-link" (a polling or final-result link in a response-body field or a non-standard header), which descriptor v1 does not support.`,
+      },
+    },
+    "non-success-response": {
+      severity: "warning",
+      messages: {
+        default: paramMessage`Operation "${"operation"}" declares status ${"status"} as a normal response; descriptor v1 responses are 2xx only, so the runtime treats it as an error response.`,
       },
     },
     "multiple-error-types": {

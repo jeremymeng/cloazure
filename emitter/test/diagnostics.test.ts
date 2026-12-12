@@ -105,14 +105,23 @@ op get(): M;
     expect(e.codes).toContain(`${ERR}missing-api-version`);
   });
 
-  it("rejects paging operations until W3.2", async () => {
-    const e = await errors(`
-@service namespace S;
-model Page { @pageItems items: string[]; @nextLink next?: url; }
-@list op list(): Page;
-`);
-    expect(e.codes).toEqual([`${ERR}unsupported-method-kind`]);
-    expect(e.messages[0]).toContain("W3.2");
+  it("requires the overlay options together and well-formed", async () => {
+    const ping = `@service namespace S; op ping(): void;`;
+    const pair = await errors(ping, { "api-version": "1", "overlay-path": "s/client.tsp" });
+    expect(pair.codes).toEqual([`${ERR}invalid-provenance`]);
+    expect(pair.messages[0]).toContain("set together");
+    const blob = "0123456789abcdef0123456789abcdef01234567";
+    for (const path of ["/s/client.tsp", "../s/client.tsp", "s\\client.tsp", "s/./client.tsp"]) {
+      const bad = await errors(ping, { "api-version": "1", "overlay-path": path, "overlay-git-blob": blob });
+      expect(bad.messages, path).toEqual([expect.stringContaining("overlay-path")]);
+    }
+    const badBlob = await errors(ping, { "api-version": "1", "overlay-path": "s/client.tsp", "overlay-git-blob": "ABC" });
+    expect(badBlob.messages).toEqual([expect.stringContaining("overlay-git-blob")]);
+  });
+
+  it("requires api-version for an unversioned service even with api-version all", async () => {
+    const e = await errors(`@service namespace S; op ping(): void;`, { "api-version": "all" });
+    expect(e.codes).toEqual([`${ERR}missing-api-version`]);
   });
 
   it("rejects unsupported auth schemes", async () => {

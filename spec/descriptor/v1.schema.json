@@ -28,7 +28,15 @@
         "spec-directory": {"$ref": "#/$defs/text"},
         "typespec-compiler": {"$ref": "#/$defs/text"},
         "tcgc": {"$ref": "#/$defs/text"},
-        "emitter": {"$ref": "#/$defs/text"}
+        "emitter": {"$ref": "#/$defs/text"},
+        "overlay": {
+          "type": "object", "additionalProperties": false,
+          "required": ["path", "git-blob"],
+          "properties": {
+            "path": {"type": "string", "pattern": "^(?!\\.\\.?(?:/|$))[^/\\\\]+(?:/(?!\\.\\.?(?:/|$))[^/\\\\]+)*$"},
+            "git-blob": {"type": "string", "pattern": "^[0-9a-f]{40}$"}
+          }
+        }
       }
     },
     "service": {

@@ -1,0 +1,19 @@
+{
+  "spec-repo": "Azure/azure-rest-api-specs",
+  "spec-commit": "99aa1b09f5ef59e56dedd40d56a1c76c756afcb5",
+  "lockfile": "pnpm-lock.yaml",
+  "services": [
+    {
+      "service-id": "keyvault.secrets",
+      "spec-directory": "specification/keyvault/data-plane/Secrets"
+    },
+    {
+      "service-id": "appconfig",
+      "spec-directory": "specification/appconfiguration/data-plane/AppConfiguration"
+    },
+    {
+      "service-id": "arm.resources",
+      "spec-directory": "specification/resources/resource-manager/Microsoft.Resources/resources"
+    }
+  ]
+}

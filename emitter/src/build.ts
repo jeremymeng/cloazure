@@ -15,6 +15,8 @@ import {
   type SdkEndpointParameter,
   type SdkEnumType,
   type SdkHeaderParameter,
+  type SdkLroServiceMetadata,
+  type SdkPagingServiceMetadata,
   type SdkHttpOperation,
   type SdkMethodParameter,
   type SdkModelPropertyType,
@@ -22,6 +24,7 @@ import {
   type SdkPathParameter,
   type SdkQueryParameter,
   type SdkServiceMethod,
+  type SdkServiceResponseHeader,
   type SdkType,
 } from "@azure-tools/typespec-client-generator-core";
 import type {
@@ -31,10 +34,13 @@ import type {
   ClientParamRef,
   Descriptor,
   EnumType,
+  FinalStateVia,
   JsonValue,
+  Lro,
   ModelProperty,
   ModelType,
   Operation,
+  Paging,
   Param,
   ParamStyle,
   Response,
@@ -53,6 +59,14 @@ export interface ToolVersions {
 
 const SERVICE_ID = /^[a-z0-9]+(?:[.-][a-z0-9]+)*$/;
 const SPEC_COMMIT = /^[0-9a-f]{40}$/;
+const GIT_BLOB = /^[0-9a-f]{40}$/;
+// Relative, "/"-separated, no empty, "." or ".." segments; same rule as the schema.
+const OVERLAY_PATH = /^(?!\.\.?(?:\/|$))[^/\\]+(?:\/(?!\.\.?(?:\/|$))[^/\\]+)*$/;
+/**
+ * Default LRO polling interval. TCGC and TypeSpec carry no interval; a
+ * Retry-After header on the response overrides it at runtime.
+ */
+export const DEFAULT_POLLING_INTERVAL_MS = 1000;
 const AZURE_ERROR_RESPONSE = "Azure.Core.Foundations.ErrorResponse";
 
 const INT32_KINDS = new Set(["int8", "int16", "int32", "uint8", "uint16"]);
@@ -71,6 +85,8 @@ const STRING_FORMATS: Record<string, "uuid" | "eTag" | "armId"> = {
 type HttpParam = SdkPathParameter | SdkQueryParameter | SdkHeaderParameter;
 type Method = SdkServiceMethod<SdkHttpOperation>;
 type SdkClient = SdkClientType<SdkHttpOperation>;
+type PagingMetadata = SdkPagingServiceMetadata<SdkHttpOperation>;
+type MethodParamSegment = SdkMethodParameter | SdkModelPropertyType;
 
 function docsOf(x: { doc?: string; summary?: string }): string | undefined {
   return x.doc ?? x.summary;
@@ -110,6 +126,10 @@ class Builder {
   private readonly clientOrigins = new Map<string, string>();
   private readonly operations: Record<string, Operation> = {};
   private readonly operationOrigins = new Map<string, string>();
+  /** Descriptor operation name per TCGC method, for next-link operation references. */
+  private readonly methodNames = new Map<Method, string>();
+  /** Next-link operations to resolve once every client has been visited. */
+  private readonly pendingNextLinkOps: { paging: Paging; method: Method; target: Method }[] = [];
 
   constructor(
     private readonly sdk: SdkContext<CloazureEmitterOptions>,
@@ -125,6 +145,7 @@ class Builder {
     const roots = this.sdk.sdkPackage.clients;
     const auth = roots.length > 0 ? this.auth(roots[0]) : [{ type: "none" as const }];
     for (const root of roots) this.client(root, undefined);
+    this.resolveNextLinkOps();
     if (this.failed || service === undefined || provenance === undefined) return undefined;
     return {
       "descriptor-version": 1,
@@ -153,12 +174,29 @@ class Builder {
       this.error("invalid-provenance", { value: commit }, undefined, "commit");
       ok = false;
     }
+    const overlayPath = this.options["overlay-path"];
+    const overlayBlob = this.options["overlay-git-blob"];
+    if ((overlayPath === undefined) !== (overlayBlob === undefined)) {
+      this.error("invalid-provenance", {}, undefined, "overlayPair");
+      ok = false;
+    }
+    if (overlayPath !== undefined && !OVERLAY_PATH.test(overlayPath)) {
+      this.error("invalid-provenance", { value: overlayPath }, undefined, "overlayPath");
+      ok = false;
+    }
+    if (overlayBlob !== undefined && !GIT_BLOB.test(overlayBlob)) {
+      this.error("invalid-provenance", { value: overlayBlob }, undefined, "overlayBlob");
+      ok = false;
+    }
     if (!ok) return undefined;
     return {
       "spec-repo": this.options["spec-repo"],
       "spec-commit": commit,
       "spec-directory": this.options["spec-directory"],
       ...this.versions,
+      ...(overlayPath !== undefined && overlayBlob !== undefined
+        ? { overlay: { path: overlayPath, "git-blob": overlayBlob } }
+        : {}),
     };
   }
 
@@ -172,10 +210,10 @@ class Builder {
       | "invalid-name"
       | "name-collision"
       | "unsupported"
-      | "unsupported-method-kind",
+      | "lro-custom-link",
     format: Record<string, string>,
     target: DiagnosticTarget | undefined,
-    messageId?: "unknown" | "multiple" | "commit",
+    messageId?: "unknown" | "commit" | "overlayPair" | "overlayPath" | "overlayBlob",
   ): void {
     this.failed = true;
     reportDiagnostic(this.program, {
@@ -187,7 +225,7 @@ class Builder {
   }
 
   private warn(
-    code: "client-param-shadowed" | "multiple-error-types",
+    code: "client-param-shadowed" | "multiple-error-types" | "lro-custom-operation-reference" | "non-success-response",
     format: Record<string, string>,
     target: DiagnosticTarget | undefined,
   ): void {
@@ -247,12 +285,8 @@ class Builder {
     const known = declared ?? root?.apiVersions ?? [];
     let apiVersion: string | undefined;
     let apiVersions: string[];
-    if (requested === "all") {
-      this.error("missing-api-version", { value: requested }, ns, "multiple");
-      return undefined;
-    }
     if (known.length === 0) {
-      if (requested === undefined || requested === "latest") {
+      if (requested === undefined || requested === "latest" || requested === "all") {
         this.error("missing-api-version", {}, ns);
         return undefined;
       }
@@ -417,10 +451,6 @@ class Builder {
 
   private operation(method: Method, client: Client, isSubClient: boolean): Operation | undefined {
     const target = method.__raw;
-    if (method.kind !== "basic") {
-      this.error("unsupported-method-kind", { operation: method.crossLanguageDefinitionId, kind: method.kind }, target);
-      return undefined;
-    }
     const methodName = this.name(method.name, "Operation", target);
     const name = isSubClient ? `${client.name}-${methodName}` : methodName;
     const existing = this.operationOrigins.get(name);
@@ -433,6 +463,7 @@ class Builder {
       return undefined;
     }
     this.operationOrigins.set(name, method.crossLanguageDefinitionId);
+    this.methodNames.set(method, name);
 
     const http = method.operation;
     const where = `operation ${method.crossLanguageDefinitionId}`;
@@ -458,11 +489,13 @@ class Builder {
     if (body?.mode === "param") labels.push({ name: body.param.name, label: http.bodyParam?.name ?? body.param.name });
     this.checkUnique(labels, "Parameters", where, target);
 
+    const paging = method.kind === "paging" || method.kind === "lropaging" ? this.paging(method, params, where) : null;
+    const lro = method.kind === "lro" || method.kind === "lropaging" ? this.lro(method.lroMetadata, where, method) : null;
     const op: Operation = {
       name,
       wire: method.__raw?.name ?? method.name,
       client: client.name,
-      kind: "basic",
+      kind: method.kind === "lropaging" ? "lro-paging" : method.kind,
       docs: docsOf(method),
       deprecated: method.__raw !== undefined && getDeprecationDetails(this.program, method.__raw) !== undefined,
       http: { method: http.verb.toLowerCase(), path: http.path },
@@ -470,11 +503,188 @@ class Builder {
       body,
       responses: this.responses(method, where),
       error: this.errorType(method, where),
-      paging: null,
-      lro: null,
+      paging,
+      lro,
     };
     this.operations[name] = op;
     return op;
+  }
+
+  // --- paging and LRO (descriptor spec sections 6-7) -----------------------
+
+  private paging(
+    method: Method & { pagingMetadata: PagingMetadata },
+    params: (Param | ClientParamRef)[],
+    where: string,
+  ): Paging | null {
+    const meta = method.pagingMetadata;
+    const target = method.__raw;
+    const itemPath = this.bodyPath(meta.pageItemsSegments ?? [], "Page items", where, target);
+    if (itemPath === undefined || itemPath.length === 0) {
+      this.unsupported("A paging operation without a page items property", where, target);
+      return null;
+    }
+    const nextLink = meta.nextLinkSegments ?? [];
+    const tokenParam = meta.continuationTokenParameterSegments ?? [];
+    const tokenResponse = meta.continuationTokenResponseSegments ?? [];
+    if (nextLink.length > 0 && (tokenParam.length > 0 || tokenResponse.length > 0)) {
+      this.unsupported("Paging with both a next link and a continuation token", where, target);
+      return null;
+    }
+    if (nextLink.length > 0) {
+      const nextLinkPath = this.bodyPath(nextLink, "Next link", where, target);
+      if (nextLinkPath === undefined) return null;
+      if (meta.nextLinkVerb !== undefined && meta.nextLinkVerb !== "GET") {
+        this.unsupported(`A ${meta.nextLinkVerb} next-link request`, where, target);
+        return null;
+      }
+      const reinject: string[] = [];
+      for (const segments of meta.nextLinkReInjectedParametersSegments ?? []) {
+        const name = this.paramNameFor(method, segments, params);
+        if (name === undefined) {
+          this.unsupported("A re-injected next-link parameter that is not an operation parameter", where, target);
+          return null;
+        }
+        if (!reinject.includes(name)) reinject.push(name);
+      }
+      const paging: Paging = {
+        "item-path": itemPath,
+        "next-link-path": nextLinkPath,
+        "next-link-op": null,
+        "next-link-reinject": reinject,
+        continuation: null,
+      };
+      if (meta.nextLinkOperation !== undefined && meta.nextLinkOperation !== method) {
+        this.pendingNextLinkOps.push({ paging, method, target: meta.nextLinkOperation });
+      }
+      return paging;
+    }
+    if (tokenParam.length > 0 && tokenResponse.length > 0) {
+      const requestParam = this.paramNameFor(method, tokenParam, params);
+      if (requestParam === undefined) {
+        this.unsupported("A continuation token parameter that is not an operation parameter", where, target);
+        return null;
+      }
+      const first = tokenResponse[0];
+      let response: NonNullable<Paging["continuation"]>["response"];
+      if (first.kind === "responseheader") {
+        if (tokenResponse.length !== 1) {
+          this.unsupported("A continuation token nested in a response header", where, target);
+          return null;
+        }
+        response = { in: "header", header: (first as SdkServiceResponseHeader).serializedName };
+      } else {
+        const path = this.bodyPath(tokenResponse, "Continuation token", where, target);
+        if (path === undefined) return null;
+        response = { in: "body", path };
+      }
+      return {
+        "item-path": itemPath,
+        "next-link-path": null,
+        "next-link-op": null,
+        "next-link-reinject": [],
+        continuation: { "request-param": requestParam, response },
+      };
+    }
+    // Descriptor v1 paging needs a next link or a continuation token; a
+    // single-page list has neither, so it is rejected rather than guessed.
+    this.unsupported("A paging operation without a next link or continuation token", where, target);
+    return null;
+  }
+
+  /** Wire names of response-body property segments; a response header segment is unsupported here. */
+  private bodyPath(
+    segments: (SdkModelPropertyType | SdkServiceResponseHeader)[],
+    label: string,
+    where: string,
+    target: DiagnosticTarget | undefined,
+  ): string[] | undefined {
+    const path: string[] = [];
+    for (const segment of segments) {
+      if (segment.kind === "responseheader") {
+        this.unsupported(`${label} in a response header`, where, target);
+        return undefined;
+      }
+      path.push(this.wireName(segment));
+    }
+    return path;
+  }
+
+  /**
+   * The descriptor name of the operation parameter (or client parameter
+   * reference) that carries the method parameter at the end of `segments`.
+   */
+  private paramNameFor(
+    method: Method,
+    segments: MethodParamSegment[],
+    params: (Param | ClientParamRef)[],
+  ): string | undefined {
+    const leaf = segments[segments.length - 1];
+    if (leaf === undefined) return undefined;
+    const matches = (m: MethodParamSegment) => m === leaf || (leaf.kind === "method" && m.kind === "method" && m.name === leaf.name);
+    const http = method.operation.parameters.find((hp) => hp.kind !== "cookie" && hp.correspondingMethodParams.some(matches));
+    let name: string | undefined;
+    if (http !== undefined && http.kind !== "cookie") {
+      name = http.onClient ? kebabName(http.correspondingMethodParams[0]?.name ?? http.name) : kebabName(http.name);
+    } else if (leaf.kind === "property") {
+      name = kebabName(leaf.name);
+    }
+    return name !== undefined && params.some((p) => p.name === name) ? name : undefined;
+  }
+
+  private resolveNextLinkOps(): void {
+    for (const { paging, method, target } of this.pendingNextLinkOps) {
+      const name = this.methodNames.get(target);
+      if (name === undefined) {
+        this.unsupported(
+          `Next-link operation "${target.crossLanguageDefinitionId}", which is not an operation of any client`,
+          `operation ${method.crossLanguageDefinitionId}`,
+          method.__raw,
+        );
+        continue;
+      }
+      paging["next-link-op"] = name;
+    }
+  }
+
+  private lro(meta: SdkLroServiceMetadata, where: string, method: Method): Lro | null {
+    const finalStateVia = this.finalStateVia(meta, method);
+    if (finalStateVia === undefined) return null;
+    const final = meta.finalResponse;
+    let finalType: TypeRef | null = null;
+    let resultPath: string[] | null = null;
+    if (final !== undefined) {
+      finalType = this.typeRef(final.result, where);
+      const segments = final.resultSegments ?? [];
+      if (segments.length > 0) resultPath = segments.map((s) => this.wireName(s));
+    }
+    return {
+      "final-state-via": finalStateVia,
+      "final-type": finalType,
+      "result-path": resultPath,
+      polling: { "default-interval-ms": DEFAULT_POLLING_INTERVAL_MS },
+    };
+  }
+
+  /** Descriptor spec section 7: custom-operation-reference maps to operation-location with a warning; custom-link fails. */
+  private finalStateVia(meta: SdkLroServiceMetadata, method: Method): FinalStateVia | undefined {
+    const value = meta.finalStateVia as string;
+    switch (value) {
+      case "operation-location":
+      case "azure-async-operation":
+      case "location":
+      case "original-uri":
+        return value;
+      case "custom-operation-reference":
+        this.warn("lro-custom-operation-reference", { operation: method.crossLanguageDefinitionId }, method.__raw);
+        return "operation-location";
+      case "custom-link":
+        this.error("lro-custom-link", { operation: method.crossLanguageDefinitionId }, method.__raw);
+        return undefined;
+      default:
+        this.unsupported(`LRO final state "${value}"`, `operation ${method.crossLanguageDefinitionId}`, method.__raw);
+        return undefined;
+    }
   }
 
   private body(bp: SdkBodyParameter | undefined, where: string, params: (Param | ClientParamRef)[]): Body | null {
@@ -564,6 +774,11 @@ class Builder {
     for (const r of method.operation.responses) {
       if (typeof r.statusCodes !== "number") {
         this.unsupported("A status code range", where, method.__raw);
+        continue;
+      }
+      if (r.statusCodes < 200 || r.statusCodes > 299) {
+        // For example ARM checkExistence's 404.
+        this.warn("non-success-response", { operation: method.crossLanguageDefinitionId, status: String(r.statusCodes) }, method.__raw);
         continue;
       }
       const contentTypes = [...(r.contentTypes ?? [])];

@@ -96,8 +96,27 @@ export interface Operation {
   body: Body | null;
   responses: Response[];
   error: { type: TypeRef } | null;
-  paging: null;
-  lro: null;
+  paging: Paging | null;
+  lro: Lro | null;
+}
+
+export type ContinuationResponse = { in: "header"; header: string } | { in: "body"; path: string[] };
+
+export interface Paging {
+  "item-path": string[];
+  "next-link-path": string[] | null;
+  "next-link-op": string | null;
+  "next-link-reinject": string[];
+  continuation: { "request-param": string; response: ContinuationResponse } | null;
+}
+
+export type FinalStateVia = "operation-location" | "azure-async-operation" | "location" | "original-uri";
+
+export interface Lro {
+  "final-state-via": FinalStateVia;
+  "final-type": TypeRef | null;
+  "result-path": string[] | null;
+  polling: { "default-interval-ms": number };
 }
 
 export interface ModelProperty {
@@ -144,6 +163,7 @@ export interface Descriptor {
     "typespec-compiler": string;
     tcgc: string;
     emitter: string;
+    overlay?: { path: string; "git-blob": string };
   };
   service: {
     id: string;

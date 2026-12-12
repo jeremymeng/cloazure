@@ -27,8 +27,11 @@ const schema = JSON.parse(
 const validate = new Ajv2020({ allErrors: true, strict: true, strictTypes: false }).compile(schema);
 
 export interface EmitResult {
+  /** The first output (outputs are `<service-id>/<api-version>.json`, in api-version order). */
   descriptor: Descriptor | undefined;
   text: string | undefined;
+  /** Every output file, keyed by path relative to the output directory. */
+  outputs: Map<string, string>;
   diagnostics: readonly Diagnostic[];
 }
 
@@ -49,11 +52,16 @@ export async function emit(code: string, options: Partial<CloazureEmitterOptions
     emitterOutputDir,
     options: { "service-id": "test.service", ...SPEC_OPTIONS, ...options },
   } as unknown as EmitContext<CloazureEmitterOptions>);
-  const output = [...fs.fs.entries()].find(([path]) => path.startsWith(emitterOutputDir) && path.endsWith(".json"));
-  const text = output?.[1];
+  const outputs = new Map(
+    [...fs.fs.entries()]
+      .filter(([path]) => path.startsWith(`${emitterOutputDir}/`) && path.endsWith(".json"))
+      .map(([path, text]) => [path.slice(emitterOutputDir.length + 1), text] as const),
+  );
+  const text = outputs.values().next().value;
   return {
     descriptor: text === undefined ? undefined : (JSON.parse(text) as Descriptor),
     text,
+    outputs,
     diagnostics: program.diagnostics,
   };
 }
