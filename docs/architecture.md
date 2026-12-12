@@ -191,27 +191,41 @@ The protocol lives in **core** (`cloazure.core.credential`), as in azure-core, s
 
 ## 6. Service descriptor (the heart of the design)
 
-One normalized JSON format that the emitter produces and the client consumes. **The normative contract is `cloazure-descriptor-spec.md`** (v1), together with `spec/descriptor/v1.schema.json` and the fixtures in the repo. Summary:
+One normalized JSON format that the emitter produces and the client consumes. **The normative contract is [descriptor-spec.md](descriptor-spec.md)** (v1), together with `spec/descriptor/v1.schema.json` and the fixtures in the repo. Summary:
 - One file per service per api-version. Keys are kebab-case, so Clojure keywordizes them as-is.
 - Top-level sections: `provenance`, `service`, `auth`, `clients` (with endpoint and client-level params), `operations` (http, params, body, responses, error, paging, lro) and `types` (models, enums).
 - Every property and param carries `name` (kebab, computed by the emitter) and `wire`.
 - Paging and LRO metadata use wire paths, so the core engines need no codec.
 
-Excerpt (as loaded into EDN):
+Excerpt (normalized Clojure data, with derived indexes omitted):
 ```clojure
 {:descriptor-version 1
  :service {:id "keyvault.secrets" :api-version "7.5" :api-versions ["7.4" "7.5"]}
- :auth [{:type "oauth2" :scopes ["https://vault.azure.net/.default"]}]
+ :auth [{:type :oauth2 :scopes ["https://vault.azure.net/.default"]}]
  :clients {:secret-client {:endpoint {:template "{vaultBaseUrl}"
-                                      :params [{:name "vault-base-url" :wire "vaultBaseUrl" :in "endpoint" :required true}]}
-                           :params [{:name "api-version" :wire "api-version" :in "query" :default "7.5" :client-param true}]}}
- :operations {:get-secret {:wire "getSecret" :client "secret-client" :kind "basic"
-                           :http {:method "get" :path "/secrets/{secret-name}/{secret-version}"}
-                           :params [{:name "secret-name" :wire "secret-name" :in "path" :required true :type {:kind "string"}} ...]
-                           :responses [{:status [200] :type {:kind "ref" :name "SecretBundle"}}]}}
- :types {:SecretBundle {:kind "model" :properties [{:name "content-type" :wire "contentType" ...}]}}}
+                                      :params [{:name :vault-base-url :wire "vaultBaseUrl" :in :endpoint :required true}]}
+                           :params [{:name :api-version :wire "api-version" :in :query :default "7.5" :client-param true}]}}
+ :operations {:get-secret {:wire "getSecret" :client :secret-client :kind :basic
+                           :http {:method :get :path "/secrets/{secret-name}/{secret-version}"}
+                           :params [{:name :secret-name :wire "secret-name" :in :path :required true :type {:kind :string}} ...]
+                           :responses [{:status [200] :type {:kind :ref :name :SecretBundle}}]}}
+ :types {:SecretBundle {:kind :model :properties [{:name :content-type :wire "contentType" ...}]}}}
 ```
-The loader (W3.3) turns enum-like strings such as `"get"` and `"path"` into keywords, and `name`s into keywords, when it indexes the descriptor.
+
+For already available JSON, use `cloazure.descriptor.load/from-file`,
+`from-resource` (a named classpath resource), or `from-string`. They check
+the descriptor version and semantic relationships before returning the
+descriptor. Descriptor names, identifier references and enum-like metadata
+tokens become keywords. Wire names, wire paths, enum values and literal
+parameter data do not; unknown descriptor fields are discarded.
+
+Look up operations and types directly in `:operations` and `:types`.
+`:cloazure/index` holds `:model-fields` (name/wire tables), `:operation-params`
+(resolved parameters by name, name/wire tables, and per-response header
+tables), and `:client-tree` (root names and children by parent name).
+Reverse operation lookups are scoped by parameter location; reverse header
+lookups use lowercase wire names. See [ADR 0016](adr/0016-descriptor-loader-index.md)
+for the loader decisions and how they relate to generated SDKs.
 
 ### Source
 TypeSpec is the only input. Services without TypeSpec are out of scope.
