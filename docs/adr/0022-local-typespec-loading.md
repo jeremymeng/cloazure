@@ -125,16 +125,19 @@ typespec/<toolchain-key>/<source-key>/<service-id>/<api-version|_default>.json
 - **Download:**
   - For a tag ref, the tarball comes directly from
     `https://github.com/<repo>/releases/download/<tag>/cloazure-typespec-emitter-<commit>.tgz`,
-    without calling the REST API.
-  - For a SHA or branch ref, or a tag whose release doesn't attach the
-    tarball, every release is paged through with the REST API until one does.
+    without calling the REST API. If that release doesn't attach the tarball,
+    loading fails; other releases aren't searched.
+  - For a SHA or branch ref, every release is paged through with the REST API
+    until one attaches the tarball.
   - Release downloads go to signed storage URLs, so they never carry a token.
 - **Verification:** the download must match `:sha256`. On a mismatch it fails
   with `:emitter-checksum-mismatch` and caches nothing.
   - Releases made before the field existed, including `2026.12.0`, are
     verified against the sha256 in their release notes instead, with a warning
-    (`:verified-against :release-notes`). That needs one REST API call and is
-    temporary.
+    (`:verified-against :release-notes`). This is temporary. For a tag ref
+    the notes are read from the release's web page,
+    `https://github.com/<repo>/releases/tag/<tag>`, not the REST API; for a
+    SHA or branch ref they come with the release that the API search found.
   - If neither gives a sha256, it fails with `:emitter-unverified`.
 - **Cache:** an `.edn` sidecar records `:source`, `:tag`, `:url`, `:sha256` and
   `:verified-against`. A tarball without a matching sidecar is treated as
@@ -216,9 +219,9 @@ Before any network or disk work, `compile-file` runs `node --version` and
 - The first `load` needs network access to GitHub and the npm registry. After
   that, a warm cache serves it offline.
 - Each `load` with a tag or branch ref runs one `git ls-remote`.
-- Unauthenticated GitHub REST API calls are limited to 60 an hour per IP. The
-  REST API is needed only for SHA or branch refs, and for releases that predate
-  the `:sha256` pin. Setting `GITHUB_TOKEN` lifts the limit.
+- Unauthenticated GitHub REST API calls are limited to 60 an hour per IP. Tag
+  refs, including `2026.12.0`, make no REST API calls; only SHA and branch refs
+  do. Setting `GITHUB_TOKEN` lifts the limit.
 
 ## Review outcome (2026-12-12)
 
@@ -235,8 +238,9 @@ The user accepted the coordinator's recommendation on each review item.
    fallback, with a warning, until a release carries the pin. Option (c),
    publishing the emitter to npm, is deferred to H4 (decision 3).
 4. **GitHub API dependency:** tag refs download directly from
-   `releases/download/<tag>/<asset>`. The REST API is used only to find the
-   release for SHA refs (decision 3).
+   `releases/download/<tag>/<asset>` and read any release-notes fallback from
+   the release web page. The REST API is used only to find the release for
+   SHA refs (decision 3).
 5. **Release search depth:** every release is paged through (decision 3).
 6. **Local provenance:** the content hash is reported separately as
    `sha256:<hex>`, and `spec-commit` is the all-zero SHA. A prefixed

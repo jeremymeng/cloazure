@@ -161,9 +161,18 @@
               (is (= "2026.12.0" (:ref moved)))
               (is (not= (:key a) (:key moved)) "the key hashes the lockfile"))))))))
 
-(defn- git-in [dir & args]
-  (let [p (.start (doto (ProcessBuilder. ^java.util.List (into ["git" "-C" (str dir)] args))
-                    (.redirectErrorStream true)))
+(defn- git-in
+  "Runs git in dir with a fixed identity, so commits and annotated tags work
+  where no git user is configured, as on CI runners."
+  [dir & args]
+  (let [pb (doto (ProcessBuilder. ^java.util.List (into ["git" "-C" (str dir)] args))
+             (.redirectErrorStream true))
+        _ (doto (.environment pb)
+            (.put "GIT_AUTHOR_NAME" "cloazure-test")
+            (.put "GIT_AUTHOR_EMAIL" "cloazure-test@example.invalid")
+            (.put "GIT_COMMITTER_NAME" "cloazure-test")
+            (.put "GIT_COMMITTER_EMAIL" "cloazure-test@example.invalid"))
+        p (.start pb)
         out (slurp (.getInputStream p))]
     (assert (zero? (.waitFor p)) out)
     (str/trim out)))
@@ -173,7 +182,7 @@
         repo (io/file remotes "o" "descriptors.git")
         cache (temp-dir)
         commit! (fn [msg]
-                  (git-in repo "-c" "user.name=t" "-c" "user.email=t@t" "commit" "--allow-empty" "-q" "-m" msg)
+                  (git-in repo "commit" "--allow-empty" "-q" "-m" msg)
                   (git-in repo "rev-parse" "HEAD"))
         url (str/replace (.getPath remotes) "\\" "/")
         resolve-ref #(with-bindings {#'typespec/*github-url* (str/replace %1 #"/$" "")}
@@ -230,6 +239,14 @@
   (remove #(str/ends-with? (str %) ".lock") (.list (io/file cache "toolchain" "emitters"))))
 
 (def ^:private direct (str "/o/descriptors/releases/download/2026.12.0/" tarball-name))
+(def ^:private release-page "/o/descriptors/releases/tag/2026.12.0")
+
+(defn- release-html
+  "An excerpt of a release web page, shaped like cloazure-descriptors' 2026.12.0."
+  [notes-sha256]
+  (str "<div class=\"markdown-body\"><p>Toolchain:</p>\n<ul>\n<li>Emitter: x</li>\n</ul>\n"
+       "<p>Attached <code>" tarball-name "</code> is that emitter, packed; sha256 <code>"
+       notes-sha256 "</code>.</p></div>"))
 
 (deftest emitter-tarball-comes-from-a-verified-release
   (testing "a tag ref downloads directly, without the API, and checks the emitter.edn pin"
@@ -254,28 +271,37 @@
             (is (= :emitter-checksum-mismatch (:cloazure.descriptor/reason data)))
             (is (str/includes? (:cognitect.anomalies/message data) "toolchain/emitter.edn pins"))
             (is (empty? (cached-files cache))))))))
-  (testing "without a pin, the release notes' sha256 is the temporary fallback"
+  (testing "without a pin, the release notes' sha256 is the temporary fallback, read from the web page"
     (let [cache (temp-dir)]
       (with-server
-        (fn [base uri]
+        (fn [_ uri]
           (condp = uri
             direct tarball
-            "/repos/o/descriptors/releases/tags/2026.12.0" (release-json base "2026.12.0" (sha256-of tarball))
+            release-page (release-html (sha256-of tarball))
             nil))
         (fn [base hits]
           (obtain-emitter cache base (pin "2026.12.0" :tag? true))
           (is (= :release-notes (:verified-against (origin cache))))
-          (is (= [direct "/repos/o/descriptors/releases/tags/2026.12.0"] @hits)))))
+          (is (= [direct release-page] @hits) "no GitHub API call"))))
     (let [cache (temp-dir)]
       (with-server
-        (fn [base uri]
+        (fn [_ uri]
           (condp = uri
             direct tarball
-            "/repos/o/descriptors/releases/tags/2026.12.0" (release-json base "2026.12.0" (sha256-of "other"))
+            release-page (release-html (sha256-of "other"))
             nil))
         (fn [base _]
           (is (= :emitter-checksum-mismatch
                  (:cloazure.descriptor/reason (failure #(obtain-emitter cache base (pin "2026.12.0" :tag? true))))))))))
+  (testing "a tag whose release lacks the tarball fails without searching releases through the API"
+    (let [cache (temp-dir)]
+      (with-server
+        (fn [_ _] nil)
+        (fn [base hits]
+          (let [data (failure #(obtain-emitter cache base (pin "2026.12.0" :tag? true :sha256 (sha256-of tarball))))]
+            (is (= :no-emitter-release (:cloazure.descriptor/reason data)))
+            (is (str/includes? (:cognitect.anomalies/message data) "tagged 2026.12.0"))
+            (is (= [direct] @hits)))))))
   (testing "a SHA ref finds the release through the API, paging through every release"
     (let [cache (temp-dir)
           others (json/write-value-as-string

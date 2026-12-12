@@ -598,26 +598,35 @@
 
 (defn- release-tarball
   "Downloads the emitter tarball from a release as {:bytes :tag :url :notes},
-  or nil when no release attaches it. A tag ref downloads straight from
-  <github>/<repo>/releases/download/<tag>/<asset>; the GitHub API is only used
-  to find the release for any other ref, or a tag that does not attach it."
+  or nil when no release attaches it. A tag ref downloads only from
+  <github>/<repo>/releases/download/<tag>/<asset>, without the GitHub API; the
+  API finds the release only for a SHA ref."
   [{:keys [repo ref tag?]} asset-name]
-  (or (when tag?
-        (let [url (str *github-url* "/" repo "/releases/download/" ref "/" asset-name)]
-          (when-let [bs (download url)]
-            {:bytes bs :tag ref :url url})))
-      (when-let [{:keys [url] :as asset} (find-release-asset repo asset-name)]
-        (when-let [bs (download url)]
-          (assoc asset :bytes bs)))))
+  (if tag?
+    (let [url (str *github-url* "/" repo "/releases/download/" ref "/" asset-name)]
+      (when-let [bs (download url)]
+        {:bytes bs :tag ref :url url}))
+    (when-let [{:keys [url] :as asset} (find-release-asset repo asset-name)]
+      (when-let [bs (download url)]
+        (assoc asset :bytes bs)))))
+
+(defn- release-page-notes
+  "The notes of release tag as plain text, read from its web page
+  <github>/<repo>/releases/tag/<tag> rather than the GitHub API."
+  [repo tag]
+  (some-> (download (str *github-url* "/" repo "/releases/tag/" tag))
+          (String. StandardCharsets/UTF_8)
+          (str/replace #"(?i)</p>|<br\s*/?>|</li>" "\n\n")
+          (str/replace #"<[^>]*>" "")))
 
 (defn- expected-sha256
   "The emitter tarball's sha256 pinned in toolchain/emitter.edn, else (for
   descriptors releases that predate the pin) the one in the release notes,
-  with a warning."
+  with a warning. A tag's notes come from its release web page, not the API."
   [{:keys [repo] {:keys [sha256 commit]} :emitter} {:keys [tag notes]} asset-name]
   (if sha256
     {:sha256 sha256 :verified-against :emitter-edn}
-    (let [notes (or notes (get (github-api "/repos/" repo "/releases/tags/" tag) "body"))
+    (let [notes (or notes (release-page-notes repo tag))
           from-notes (notes-sha256 notes asset-name)]
       (when-not from-notes
         (fail! anomaly/fault :emitter-unverified
@@ -687,7 +696,9 @@
                       (if build?
                         (build-from-source! dir emitter staged)
                         (fail! anomaly/not-found :no-emitter-release
-                               (str "No release of " (:repo pin) " attaches the emitter for commit " commit
+                               (str "No release of " (:repo pin)
+                                    (when (:tag? pin) (str " tagged " (:ref pin)))
+                                    " attaches the emitter for commit " commit
                                     " (" asset-name "). Use a released :ref, or pass :build-emitter? true"
                                     " to build it from source.")
                                {:cloazure.descriptor/emitter emitter})))]
