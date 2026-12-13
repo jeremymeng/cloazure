@@ -166,6 +166,13 @@
 (deftest rfc7231
   (testing "Encodes IMF-fixdate in GMT, dropping fractional seconds"
     (is (= "Tue, 02 Jan 2024 03:04:05 GMT" (scalar/encode-rfc7231 (Instant/parse "2024-01-02T03:04:05.9Z")))))
+  (testing "Writes the proleptic year, so year 0000 round-trips (issue #93)"
+    (doseq [[s wire] {"0000-05-26T15:11:20Z" "Fri, 26 May 0000 15:11:20 GMT"
+                      "0000-01-01T00:00:00Z" "Sat, 01 Jan 0000 00:00:00 GMT"
+                      "0001-05-26T15:11:20Z" "Sat, 26 May 0001 15:11:20 GMT"
+                      "9999-12-31T23:59:59Z" "Fri, 31 Dec 9999 23:59:59 GMT"}]
+      (is (= wire (scalar/encode-rfc7231 (Instant/parse s))) s)
+      (is (= (Instant/parse s) (scalar/decode-rfc7231 wire)) s)))
   (testing "Decodes RFC 1123 variants"
     (doseq [s ["Tue, 02 Jan 2024 03:04:05 GMT" "02 Jan 2024 03:04:05 GMT" "Tue, 2 Jan 2024 03:04:05 GMT"
                "Tue, 02 Jan 2024 05:04:05 +0200"]]

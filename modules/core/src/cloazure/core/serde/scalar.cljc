@@ -98,8 +98,10 @@
                           (.toInstant (LocalDateTime/parse local) ZoneOffset/UTC)))
                       (invalid "rfc3339" s)))))
 
+     ;; uuuu is the proleptic year, as RFC_1123_DATE_TIME parses it. yyyy
+     ;; (year-of-era) would write year 0000 as 0001.
      (def ^:private ^DateTimeFormatter imf-fixdate
-       (DateTimeFormatter/ofPattern "EEE, dd MMM yyyy HH:mm:ss 'GMT'" Locale/US))
+       (DateTimeFormatter/ofPattern "EEE, dd MMM uuuu HH:mm:ss 'GMT'" Locale/US))
 
      (defn encode-rfc7231
        "Instant -> RFC 7231 IMF-fixdate string in GMT, such as
