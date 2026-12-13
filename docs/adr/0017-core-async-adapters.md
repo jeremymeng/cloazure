@@ -144,7 +144,9 @@ All five choices were accepted as written:
 
 ## Amendment: descriptor-client bridges (2026-12-12)
 
-- Status: **proposed**, for the user's review; the accepted decisions above
+- Status: **accepted** (2026-12-12) by the user: the public `invoke-fn`
+  name/signature, `:cloazure/ctx` cancel-token precedence over `:opts`,
+  and bridging only cancellation. The accepted decisions above
   are unchanged.
 - Scope: complete #44 now that `invoke-async` and `page-fn` have landed.
 - Numbering checked against main: ADRs 0001-0029 exist; this is an amendment
@@ -166,7 +168,7 @@ The six pinned snapshots above were re-inspected for this amendment:
 These are equivalents for composition and cancellation ownership, not claims
 that those SDKs expose a Clojure invocation-map helper.
 
-### Proposed decision
+### Decision
 
 Add `cloazure.client/invoke-fn`, analogous to `page-fn`, returning
 `(fn [request] -> CompletableFuture<decoded-result>)` over `invoke-async`.

@@ -368,7 +368,7 @@ Invocation map: `{:op kw, :request map, :opts map}`. `:opts` is the only place f
 Generated vars are thin wrappers around `invoke`, so there are no semantic differences: `(f request)` and `(f request opts)`. Names are kebab-cased from operation ids. Docstrings come from `:docs`, and `:malli/schema` is attached when `cloazure.malli/operation-schemas` resolves ([ADR 0026](adr/0026-defservice-and-sub-client.md)). The macro can run at AOT time to produce static namespaces for IDE completion, which is a later option.
 
 The optional core.async module integrates through client-side callables
-([ADR 0017's proposed amendment](adr/0017-core-async-adapters.md#amendment-descriptor-client-bridges-2026-12-12)):
+([ADR 0017's amendment](adr/0017-core-async-adapters.md#amendment-descriptor-client-bridges-2026-12-12)):
 `(async/invoke-chan (az/invoke-fn kv) invocation)` and
 `(async/items-chan (az/page-fn kv invocation) request)`. Put the shared cancel
 token at `[:cloazure/ctx :cancel]` on the adapter request; each bridge copies
