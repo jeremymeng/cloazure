@@ -245,6 +245,46 @@
     (is (= "https://myvault.vault.azure.net/secrets/a/"
            (:url (run {:endpoint {:vault-base-url "https://myvault.vault.azure.net"}} {:secret-name "a"}))))))
 
+(deftest with-defaults-binds-client-parameters-without-changing-the-original
+  (let [transport (tt/test-transport (repeat 4 {:status 204 :headers {} :body nil}))
+        original (az/client {:descriptor @arm-golden
+                             :endpoint "https://management.example.test"
+                             :params {:api-version "2025-01-01"}
+                             :credential (fake-credential)
+                             :opts {:return :response}
+                             :pipeline {:transport transport}})
+        bound (az/with-defaults original {:subscription-id "bound"})
+        groups (az/sub-client bound :resource-groups)
+        rebound (az/with-defaults groups {:subscription-id "other"})
+        check-group (fn [client params]
+                      (az/invoke client {:op :resource-groups-check-existence
+                                         :request (assoc params :resource-group-name "pilot")}))]
+    (is (= anomaly/incorrect (category #(check-group original {}))) "The original still needs a subscription")
+    (is (= 204 (:status (check-group groups {}))) "Client options are retained")
+    (check-group groups {:subscription-id "explicit"})
+    (check-group rebound {})
+    (check-group groups {})
+    (is (= ["bound" "explicit" "other" "bound"]
+           (mapv #(second (re-find #"/subscriptions/([^/]+)/" (:url %))) @transport)))
+    (is (every? #(str/starts-with? (:url %) "https://management.example.test/") @transport))
+    (is (= (repeat 4 {"api-version" "2025-01-01"}) (map :query @transport)))
+    (is (= (az/ops groups) (az/ops rebound)))
+    (is (= anomaly/incorrect (category #(az/with-defaults groups {:resource-group-name "pilot"}))))
+    (is (= anomaly/incorrect (category #(az/with-defaults groups [:subscription-id "bound"]))))
+    (is (= anomaly/incorrect (category #(az/with-defaults (az/client {}) {:subscription-id "bound"}))))))
+
+(deftest with-defaults-rebinds-the-endpoint-and-clears-an-optional-binding
+  (let [transport (tt/test-transport (repeat 2 {:status 200 :headers {} :body nil}))
+        original (kv-client transport {:params {:api-version "7.4"}})
+        rebound (az/with-defaults original {:vault-base-url "https://other.vault.azure.net"
+                                            :api-version nil})]
+    (az/request rebound {:method :get :path "/raw"})
+    (az/invoke rebound {:op :get-secret :request {:secret-name "pilot"} :opts {:return :raw}})
+    (is (= ["https://other.vault.azure.net/raw" "https://other.vault.azure.net/secrets/pilot/"]
+           (mapv :url @transport)))
+    (is (= {"api-version" "7.5"} (:query (second @transport))))
+    (is (= anomaly/incorrect (category #(az/with-defaults rebound {:vault-base-url nil}))))))
+
 (deftest construction
   (let [transport (tt/test-transport [])]
     (testing "invalid options are incorrect"
