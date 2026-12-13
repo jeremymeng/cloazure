@@ -1,6 +1,6 @@
 # ADR 0030: Descriptor client defaults
 
-- Status: Proposed (pending user review)
+- Status: accepted (reviewed by the user on 2026-12-12; see "Review outcome")
 - Date: 2026-12-12
 - Work item: [W5.4](https://github.com/jeremymeng/cloazure/issues/40)
 - Contracts: [architecture §7](../architecture.md#7-cloazureclient--the-generic-serviceclient),
@@ -38,7 +38,7 @@ Java's configurator is the closest precedent for deriving subscription scope
 while reusing a pipeline. The comparison does not imply that these SDKs offer
 immutable rebinding or permit arbitrary per-client defaults for method inputs.
 
-## Proposed decisions
+## Decisions
 
 1. **Require a descriptor client and preserve its pipeline.**
    `(az/with-defaults client params)` returns a new client value with the same
@@ -75,13 +75,13 @@ immutable rebinding or permit arbitrary per-client defaults for method inputs.
    it. A required endpoint parameter without a descriptor default cannot
    be cleared.
 
-## Review requested
+## Review outcome (2026-12-12)
 
-Approve or revise decisions 1–4 before treating `with-defaults` as the public
-contract. The separate [ARM recording decision][arm-recording] covers the
-pilot's per-service `AZSDK2003` exception.
+The user accepted all four decisions as written. The separate
+[ARM recording decision][arm-recording] covers the pilot's per-service
+`AZSDK2003` exception.
 
-[arm-recording]: ../../services/arm-resources/ADR.md#proposed-decision-replace-azsdk2003-for-this-pilot
+[arm-recording]: ../../services/arm-resources/ADR.md#decision-replace-azsdk2003-for-this-pilot
 [net-client]: https://github.com/Azure/azure-sdk-for-net/blob/e4526217a579687eec756dd651844792da7e1b2d/sdk/resourcemanager/Azure.ResourceManager/src/ArmClient.cs#L64-L91
 [net-collection]: https://github.com/Azure/azure-sdk-for-net/blob/e4526217a579687eec756dd651844792da7e1b2d/sdk/resourcemanager/Azure.ResourceManager/src/Resources/Generated/SubscriptionResource.cs#L312-L320
 [net-options]: https://github.com/Azure/azure-sdk-for-net/blob/e4526217a579687eec756dd651844792da7e1b2d/sdk/resourcemanager/Azure.ResourceManager/src/ArmClientOptions.cs#L25-L29
