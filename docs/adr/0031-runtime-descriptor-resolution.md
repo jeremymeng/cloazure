@@ -1,7 +1,8 @@
 # ADR 0031: Runtime descriptor resolution and prefetch
 
-- Status: proposed (awaiting user review)
+- Status: accepted
 - Date: 2026-12-12
+- Review outcome: All seven decisions approved without changes on 2026-12-12.
 - Work item: [W3b.2](https://github.com/jeremymeng/cloazure/issues/34)
 - Contracts: [architecture section 6.2](../architecture.md#62-runtime-resolution),
   [ADR 0016](0016-descriptor-loader-index.md),
