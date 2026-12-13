@@ -5,6 +5,7 @@ name: CI
 # part of this workflow.
 on:
   push:
+    branches: [main]
   pull_request:
   workflow_dispatch:
 
