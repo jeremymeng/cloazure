@@ -1,0 +1,544 @@
+{
+  "Entries": [
+    {
+      "RequestUri": "https://Sanitized.azure.com/subscriptions/00000000-0000-0000-0000-000000000000/resourcegroups/cloazure-test-arm-Sanitized-crud?api-version=2025-04-01",
+      "RequestMethod": "PUT",
+      "RequestHeaders": {
+        "Accept": "application/json",
+        "Authorization": "Sanitized",
+        "Connection": "Upgrade",
+        "Content-Length": "85",
+        "Content-Type": "application/json",
+        "HTTP2-Settings": "AAEAAEAAAAIAAAAAAAMAAAAAAAQBAAAAAAUAAEAAAAYABgAA",
+        "Upgrade": "h2c",
+        "User-Agent": "azsdk-clj-arm.resources/dev (Clojure 1.12.0; JVM 21.0.13.1; Windows 11)",
+        "x-ms-client-request-id": "Sanitized"
+      },
+      "RequestBody": {
+        "location": "westus2",
+        "tags": {
+          "cloazurePilot": "Sanitized",
+          "cloazureStage": "created"
+        }
+      },
+      "StatusCode": 201,
+      "ResponseHeaders": {
+        "Cache-Control": "no-cache",
+        "Content-Length": "212",
+        "Content-Type": "application/json; charset=utf-8",
+        "Date": "Sun, 13 Dec 2026 00:25:07 GMT",
+        "Expires": "-1",
+        "Pragma": "no-cache",
+        "Strict-Transport-Security": "max-age=31536000; includeSubDomains",
+        "X-Cache": "CONFIG_NOCACHE",
+        "X-Content-Type-Options": "nosniff",
+        "x-ms-correlation-request-id": "00000000-0000-0000-0000-000000000000",
+        "x-ms-ratelimit-remaining-subscription-global-writes": "2999",
+        "x-ms-ratelimit-remaining-subscription-writes": "199",
+        "x-ms-request-id": "Sanitized",
+        "x-ms-routing-request-id": "SOUTHCENTRALUS-FDWEB:20261213T002507Z:00000000-0000-0000-0000-000000000000",
+        "X-MSEdge-Ref": "Ref A: 1178452F42834873B5E1C72BDE3C14A4 Ref B: SN4AA2022303019 Ref C: 2026-12-13T00:25:05Z"
+      },
+      "ResponseBody": {
+        "id": "Sanitized",
+        "name": "Sanitized",
+        "type": "Microsoft.Resources/resourceGroups",
+        "location": "westus2",
+        "tags": {
+          "cloazurePilot": "Sanitized",
+          "cloazureStage": "created"
+        },
+        "properties": {
+          "provisioningState": "Succeeded"
+        }
+      }
+    },
+    {
+      "RequestUri": "https://Sanitized.azure.com/subscriptions/00000000-0000-0000-0000-000000000000/resourcegroups/cloazure-test-arm-Sanitized-crud?api-version=2025-04-01",
+      "RequestMethod": "PATCH",
+      "RequestHeaders": {
+        "Accept": "application/json",
+        "Authorization": "Sanitized",
+        "Connection": "Upgrade",
+        "Content-Length": "64",
+        "Content-Type": "application/json",
+        "HTTP2-Settings": "AAEAAEAAAAIAAAAAAAMAAAAAAAQBAAAAAAUAAEAAAAYABgAA",
+        "Upgrade": "h2c",
+        "User-Agent": "azsdk-clj-arm.resources/dev (Clojure 1.12.0; JVM 21.0.13.1; Windows 11)",
+        "x-ms-client-request-id": "Sanitized"
+      },
+      "RequestBody": {
+        "tags": {
+          "cloazurePilot": "Sanitized",
+          "cloazureStage": "updated"
+        }
+      },
+      "StatusCode": 200,
+      "ResponseHeaders": {
+        "Cache-Control": "no-cache",
+        "Content-Length": "212",
+        "Content-Type": "application/json; charset=utf-8",
+        "Date": "Sun, 13 Dec 2026 00:25:08 GMT",
+        "Expires": "-1",
+        "Pragma": "no-cache",
+        "Strict-Transport-Security": "max-age=31536000; includeSubDomains",
+        "X-Cache": "CONFIG_NOCACHE",
+        "X-Content-Type-Options": "nosniff",
+        "x-ms-correlation-request-id": "00000000-0000-0000-0000-000000000000",
+        "x-ms-ratelimit-remaining-subscription-global-writes": "2999",
+        "x-ms-ratelimit-remaining-subscription-writes": "199",
+        "x-ms-request-id": "Sanitized",
+        "x-ms-routing-request-id": "WESTUS2-FDWEB:20261213T002508Z:00000000-0000-0000-0000-000000000000",
+        "X-MSEdge-Ref": "Ref A: 9F3C45501CAB4DF88B6556F2EA4FB983 Ref B: SN4AA2022303019 Ref C: 2026-12-13T00:25:07Z"
+      },
+      "ResponseBody": {
+        "id": "Sanitized",
+        "name": "Sanitized",
+        "type": "Microsoft.Resources/resourceGroups",
+        "location": "westus2",
+        "tags": {
+          "cloazurePilot": "Sanitized",
+          "cloazureStage": "updated"
+        },
+        "properties": {
+          "provisioningState": "Succeeded"
+        }
+      }
+    },
+    {
+      "RequestUri": "https://Sanitized.azure.com/subscriptions/00000000-0000-0000-0000-000000000000/resourcegroups/cloazure-test-arm-Sanitized-crud?api-version=2025-04-01",
+      "RequestMethod": "GET",
+      "RequestHeaders": {
+        "Accept": "application/json",
+        "Authorization": "Sanitized",
+        "Connection": "Upgrade",
+        "Content-Length": "0",
+        "HTTP2-Settings": "AAEAAEAAAAIAAAAAAAMAAAAAAAQBAAAAAAUAAEAAAAYABgAA",
+        "Upgrade": "h2c",
+        "User-Agent": "azsdk-clj-arm.resources/dev (Clojure 1.12.0; JVM 21.0.13.1; Windows 11)",
+        "x-ms-client-request-id": "Sanitized"
+      },
+      "RequestBody": null,
+      "StatusCode": 200,
+      "ResponseHeaders": {
+        "Cache-Control": "no-cache",
+        "Content-Length": "212",
+        "Content-Type": "application/json; charset=utf-8",
+        "Date": "Sun, 13 Dec 2026 00:25:08 GMT",
+        "Expires": "-1",
+        "Pragma": "no-cache",
+        "Strict-Transport-Security": "max-age=31536000; includeSubDomains",
+        "X-Cache": "CONFIG_NOCACHE",
+        "X-Content-Type-Options": "nosniff",
+        "x-ms-correlation-request-id": "00000000-0000-0000-0000-000000000000",
+        "x-ms-ratelimit-remaining-subscription-global-reads": "3749",
+        "x-ms-ratelimit-remaining-subscription-reads": "249",
+        "x-ms-request-id": "Sanitized",
+        "x-ms-routing-request-id": "WESTUS2-FDWEB:20261213T002509Z:00000000-0000-0000-0000-000000000000",
+        "X-MSEdge-Ref": "Ref A: 4745103D8AA04E33971EFC185D7CD419 Ref B: SN4AA2022303019 Ref C: 2026-12-13T00:25:09Z"
+      },
+      "ResponseBody": {
+        "id": "Sanitized",
+        "name": "Sanitized",
+        "type": "Microsoft.Resources/resourceGroups",
+        "location": "westus2",
+        "tags": {
+          "cloazurePilot": "Sanitized",
+          "cloazureStage": "updated"
+        },
+        "properties": {
+          "provisioningState": "Succeeded"
+        }
+      }
+    },
+    {
+      "RequestUri": "https://Sanitized.azure.com/subscriptions/00000000-0000-0000-0000-000000000000/resourcegroups?api-version=2025-04-01&%24filter=tagName%20eq%20%27cloazurePilot%27%20and%20tagValue%20eq%20%27Sanitized%27",
+      "RequestMethod": "GET",
+      "RequestHeaders": {
+        "Accept": "application/json",
+        "Authorization": "Sanitized",
+        "Connection": "Upgrade",
+        "Content-Length": "0",
+        "HTTP2-Settings": "AAEAAEAAAAIAAAAAAAMAAAAAAAQBAAAAAAUAAEAAAAYABgAA",
+        "Upgrade": "h2c",
+        "User-Agent": "azsdk-clj-arm.resources/dev (Clojure 1.12.0; JVM 21.0.13.1; Windows 11)",
+        "x-ms-client-request-id": "Sanitized"
+      },
+      "RequestBody": null,
+      "StatusCode": 200,
+      "ResponseHeaders": {
+        "Cache-Control": "no-cache",
+        "Content-Length": "411",
+        "Content-Type": "application/json; charset=utf-8",
+        "Date": "Sun, 13 Dec 2026 00:25:09 GMT",
+        "Expires": "-1",
+        "Pragma": "no-cache",
+        "Strict-Transport-Security": "max-age=31536000; includeSubDomains",
+        "X-Cache": "CONFIG_NOCACHE",
+        "X-Content-Type-Options": "nosniff",
+        "x-ms-correlation-request-id": "00000000-0000-0000-0000-000000000000",
+        "x-ms-ratelimit-remaining-subscription-global-reads": "3749",
+        "x-ms-ratelimit-remaining-subscription-reads": "249",
+        "x-ms-request-id": "Sanitized",
+        "x-ms-routing-request-id": "SOUTHCENTRALUS-FDWEB3:20261213T002509Z:00000000-0000-0000-0000-000000000000",
+        "X-MSEdge-Ref": "Ref A: 33DEFF5A27F14846AE3A2AD3D2BEFEE4 Ref B: SN4AA2022303019 Ref C: 2026-12-13T00:25:09Z"
+      },
+      "ResponseBody": {
+        "value": [
+          {
+            "id": "Sanitized",
+            "name": "Sanitized",
+            "type": "Microsoft.Resources/resourceGroups",
+            "location": "westus2",
+            "tags": {
+              "cloazurePilot": "Sanitized"
+            },
+            "properties": {
+              "provisioningState": "Succeeded"
+            }
+          },
+          {
+            "id": "Sanitized",
+            "name": "Sanitized",
+            "type": "Microsoft.Resources/resourceGroups",
+            "location": "westus2",
+            "tags": {
+              "cloazurePilot": "Sanitized",
+              "cloazureStage": "updated"
+            },
+            "properties": {
+              "provisioningState": "Succeeded"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "RequestUri": "https://Sanitized.azure.com/subscriptions/00000000-0000-0000-0000-000000000000/resourcegroups/cloazure-test-arm-Sanitized-seed/resources?api-version=2025-04-01&%24top=1",
+      "RequestMethod": "GET",
+      "RequestHeaders": {
+        "Accept": "application/json",
+        "Authorization": "Sanitized",
+        "Connection": "Upgrade",
+        "Content-Length": "0",
+        "HTTP2-Settings": "AAEAAEAAAAIAAAAAAAMAAAAAAAQBAAAAAAUAAEAAAAYABgAA",
+        "Upgrade": "h2c",
+        "User-Agent": "azsdk-clj-arm.resources/dev (Clojure 1.12.0; JVM 21.0.13.1; Windows 11)",
+        "x-ms-client-request-id": "Sanitized"
+      },
+      "RequestBody": null,
+      "StatusCode": 200,
+      "ResponseHeaders": {
+        "Cache-Control": "no-cache",
+        "Content-Length": "371",
+        "Content-Type": "application/json; charset=utf-8",
+        "Date": "Sun, 13 Dec 2026 00:25:09 GMT",
+        "Expires": "-1",
+        "Pragma": "no-cache",
+        "Strict-Transport-Security": "max-age=31536000; includeSubDomains",
+        "X-Cache": "CONFIG_NOCACHE",
+        "X-Content-Type-Options": "nosniff",
+        "x-ms-correlation-request-id": "00000000-0000-0000-0000-000000000000",
+        "x-ms-ratelimit-remaining-subscription-global-reads": "3749",
+        "x-ms-ratelimit-remaining-subscription-reads": "249",
+        "x-ms-request-id": "Sanitized",
+        "x-ms-routing-request-id": "SOUTHCENTRALUS-FDWEB4:20261213T002510Z:00000000-0000-0000-0000-000000000000",
+        "X-MSEdge-Ref": "Ref A: 05E53ECF02B446BD9D2AB40C017C3E9C Ref B: SN4AA2022303019 Ref C: 2026-12-13T00:25:10Z"
+      },
+      "ResponseBody": {
+        "value": [
+          {
+            "id": "Sanitized",
+            "name": "Sanitized",
+            "type": "Microsoft.ManagedIdentity/userAssignedIdentities",
+            "location": "westus2",
+            "tags": {
+              "cloazurePilotItem": "alpha"
+            }
+          }
+        ],
+        "nextLink": "https://management.azure.com/subscriptions/00000000-0000-0000-0000-000000000000/resourcegroups/cloazure-test-arm-Sanitized-seed/resources?api-version=2025-04-01&%24top=1&%24skiptoken=Sanitized"
+      }
+    },
+    {
+      "RequestUri": "https://Sanitized.azure.com/subscriptions/00000000-0000-0000-0000-000000000000/resourcegroups/cloazure-test-arm-Sanitized-seed/resources?api-version=2025-04-01&%24top=1&%24skiptoken=Sanitized",
+      "RequestMethod": "GET",
+      "RequestHeaders": {
+        "Accept": "application/json",
+        "Authorization": "Sanitized",
+        "Connection": "Upgrade",
+        "Content-Length": "0",
+        "HTTP2-Settings": "AAEAAEAAAAIAAAAAAAMAAAAAAAQBAAAAAAUAAEAAAAYABgAA",
+        "Upgrade": "h2c",
+        "User-Agent": "azsdk-clj-arm.resources/dev (Clojure 1.12.0; JVM 21.0.13.1; Windows 11)",
+        "x-ms-client-request-id": "Sanitized"
+      },
+      "RequestBody": null,
+      "StatusCode": 200,
+      "ResponseHeaders": {
+        "Cache-Control": "no-cache",
+        "Content-Length": "164",
+        "Content-Type": "application/json; charset=utf-8",
+        "Date": "Sun, 13 Dec 2026 00:25:10 GMT",
+        "Expires": "-1",
+        "Pragma": "no-cache",
+        "Strict-Transport-Security": "max-age=31536000; includeSubDomains",
+        "X-Cache": "CONFIG_NOCACHE",
+        "X-Content-Type-Options": "nosniff",
+        "x-ms-correlation-request-id": "00000000-0000-0000-0000-000000000000",
+        "x-ms-ratelimit-remaining-subscription-global-reads": "3749",
+        "x-ms-ratelimit-remaining-subscription-reads": "249",
+        "x-ms-request-id": "Sanitized",
+        "x-ms-routing-request-id": "WESTUS2-FDWEB2:20261213T002510Z:00000000-0000-0000-0000-000000000000",
+        "X-MSEdge-Ref": "Ref A: 1B443108FD0F480E91E69F0267B092C8 Ref B: SN4AA2022303019 Ref C: 2026-12-13T00:25:10Z"
+      },
+      "ResponseBody": {
+        "value": [
+          {
+            "type": "Microsoft.ManagedIdentity/userAssignedIdentities",
+            "name": "Sanitized",
+            "id": "Sanitized",
+            "location": "westus2",
+            "tags": {
+              "cloazurePilotItem": "beta"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "RequestUri": "https://Sanitized.azure.com/subscriptions/00000000-0000-0000-0000-000000000000/resourcegroups/cloazure-test-arm-Sanitized-seed?api-version=2025-04-01",
+      "RequestMethod": "HEAD",
+      "RequestHeaders": {
+        "Authorization": "Sanitized",
+        "Connection": "Upgrade",
+        "Content-Length": "0",
+        "HTTP2-Settings": "AAEAAEAAAAIAAAAAAAMAAAAAAAQBAAAAAAUAAEAAAAYABgAA",
+        "Upgrade": "h2c",
+        "User-Agent": "azsdk-clj-arm.resources/dev (Clojure 1.12.0; JVM 21.0.13.1; Windows 11)",
+        "x-ms-client-request-id": "Sanitized"
+      },
+      "RequestBody": null,
+      "StatusCode": 204,
+      "ResponseHeaders": {
+        "Cache-Control": "no-cache",
+        "Content-Length": "0",
+        "Date": "Sun, 13 Dec 2026 00:25:10 GMT",
+        "Expires": "-1",
+        "Pragma": "no-cache",
+        "Strict-Transport-Security": "max-age=31536000; includeSubDomains",
+        "X-Cache": "CONFIG_NOCACHE",
+        "X-Content-Type-Options": "nosniff",
+        "x-ms-correlation-request-id": "00000000-0000-0000-0000-000000000000",
+        "x-ms-ratelimit-remaining-subscription-global-reads": "3748",
+        "x-ms-ratelimit-remaining-subscription-reads": "248",
+        "x-ms-request-id": "Sanitized",
+        "x-ms-routing-request-id": "WESTUS2-FDWEB:20261213T002510Z:00000000-0000-0000-0000-000000000000",
+        "X-MSEdge-Ref": "Ref A: 4C446145EDC0493D854B2D859AA62456 Ref B: SN4AA2022303019 Ref C: 2026-12-13T00:25:10Z"
+      },
+      "ResponseBody": null
+    },
+    {
+      "RequestUri": "https://Sanitized.azure.com/subscriptions/00000000-0000-0000-0000-000000000000/resourcegroups/cloazure-test-arm-Sanitized-seed?api-version=2025-04-01",
+      "RequestMethod": "DELETE",
+      "RequestHeaders": {
+        "Authorization": "Sanitized",
+        "Connection": "Upgrade",
+        "Content-Length": "0",
+        "HTTP2-Settings": "AAEAAEAAAAIAAAAAAAMAAAAAAAQBAAAAAAUAAEAAAAYABgAA",
+        "Upgrade": "h2c",
+        "User-Agent": "azsdk-clj-arm.resources/dev (Clojure 1.12.0; JVM 21.0.13.1; Windows 11)",
+        "x-ms-client-request-id": "Sanitized"
+      },
+      "RequestBody": null,
+      "StatusCode": 202,
+      "ResponseHeaders": {
+        "Cache-Control": "no-cache",
+        "Content-Length": "0",
+        "Date": "Sun, 13 Dec 2026 00:25:10 GMT",
+        "Expires": "-1",
+        "Location": "https://management.azure.com/subscriptions/00000000-0000-0000-0000-000000000000/operationresults/arm-pilot-delete?api-version=2025-04-01",
+        "Pragma": "no-cache",
+        "Retry-After": "0",
+        "Strict-Transport-Security": "max-age=31536000; includeSubDomains",
+        "X-Cache": "CONFIG_NOCACHE",
+        "X-Content-Type-Options": "nosniff",
+        "x-ms-correlation-request-id": "00000000-0000-0000-0000-000000000000",
+        "x-ms-ratelimit-remaining-subscription-deletes": "199",
+        "x-ms-ratelimit-remaining-subscription-global-deletes": "2999",
+        "x-ms-request-id": "Sanitized",
+        "x-ms-routing-request-id": "WESTUS2-FDWEB2:20261213T002510Z:00000000-0000-0000-0000-000000000000",
+        "X-MSEdge-Ref": "Ref A: 64D1ACFA7E604ED3B9E28D7369A7872F Ref B: SN4AA2022303019 Ref C: 2026-12-13T00:25:10Z"
+      },
+      "ResponseBody": null
+    },
+    {
+      "RequestUri": "https://management.azure.com/subscriptions/00000000-0000-0000-0000-000000000000/operationresults/arm-pilot-delete?api-version=2025-04-01",
+      "RequestMethod": "GET",
+      "RequestHeaders": {
+        "Authorization": "Sanitized",
+        "Connection": "Upgrade",
+        "Content-Length": "0",
+        "HTTP2-Settings": "AAEAAEAAAAIAAAAAAAMAAAAAAAQBAAAAAAUAAEAAAAYABgAA",
+        "Upgrade": "h2c",
+        "User-Agent": "azsdk-clj-arm.resources/dev (Clojure 1.12.0; JVM 21.0.13.1; Windows 11)",
+        "x-ms-client-request-id": "Sanitized"
+      },
+      "RequestBody": null,
+      "StatusCode": 202,
+      "ResponseHeaders": {
+        "Cache-Control": "no-cache",
+        "Content-Length": "0",
+        "Date": "Sun, 13 Dec 2026 00:25:25 GMT",
+        "Expires": "-1",
+        "Location": "https://management.azure.com/subscriptions/00000000-0000-0000-0000-000000000000/operationresults/arm-pilot-delete?api-version=2025-04-01",
+        "Pragma": "no-cache",
+        "Retry-After": "0",
+        "Strict-Transport-Security": "max-age=31536000; includeSubDomains",
+        "X-Cache": "CONFIG_NOCACHE",
+        "X-Content-Type-Options": "nosniff",
+        "x-ms-correlation-request-id": "00000000-0000-0000-0000-000000000000",
+        "x-ms-ratelimit-remaining-subscription-global-reads": "3749",
+        "x-ms-ratelimit-remaining-subscription-reads": "249",
+        "x-ms-request-id": "Sanitized",
+        "x-ms-routing-request-id": "SOUTHCENTRALUS-FDWEB3:20261213T002526Z:00000000-0000-0000-0000-000000000000",
+        "X-MSEdge-Ref": "Ref A: DA9CD2070A7C46D8A62A95E4257FD728 Ref B: SN4AA2022303019 Ref C: 2026-12-13T00:25:26Z"
+      },
+      "ResponseBody": null
+    },
+    {
+      "RequestUri": "https://management.azure.com/subscriptions/00000000-0000-0000-0000-000000000000/operationresults/arm-pilot-delete?api-version=2025-04-01",
+      "RequestMethod": "GET",
+      "RequestHeaders": {
+        "Authorization": "Sanitized",
+        "Connection": "Upgrade",
+        "Content-Length": "0",
+        "HTTP2-Settings": "AAEAAEAAAAIAAAAAAAMAAAAAAAQBAAAAAAUAAEAAAAYABgAA",
+        "Upgrade": "h2c",
+        "User-Agent": "azsdk-clj-arm.resources/dev (Clojure 1.12.0; JVM 21.0.13.1; Windows 11)",
+        "x-ms-client-request-id": "Sanitized"
+      },
+      "RequestBody": null,
+      "StatusCode": 202,
+      "ResponseHeaders": {
+        "Cache-Control": "no-cache",
+        "Content-Length": "0",
+        "Date": "Sun, 13 Dec 2026 00:25:41 GMT",
+        "Expires": "-1",
+        "Location": "https://management.azure.com/subscriptions/00000000-0000-0000-0000-000000000000/operationresults/arm-pilot-delete?api-version=2025-04-01",
+        "Pragma": "no-cache",
+        "Retry-After": "0",
+        "Strict-Transport-Security": "max-age=31536000; includeSubDomains",
+        "X-Cache": "CONFIG_NOCACHE",
+        "X-Content-Type-Options": "nosniff",
+        "x-ms-correlation-request-id": "00000000-0000-0000-0000-000000000000",
+        "x-ms-ratelimit-remaining-subscription-global-reads": "3749",
+        "x-ms-ratelimit-remaining-subscription-reads": "249",
+        "x-ms-request-id": "Sanitized",
+        "x-ms-routing-request-id": "SOUTHCENTRALUS-FDWEB4:20261213T002541Z:00000000-0000-0000-0000-000000000000",
+        "X-MSEdge-Ref": "Ref A: 44F9BEA4A94046CCA0A1FF3374D82453 Ref B: SN4AA2022303019 Ref C: 2026-12-13T00:25:41Z"
+      },
+      "ResponseBody": null
+    },
+    {
+      "RequestUri": "https://management.azure.com/subscriptions/00000000-0000-0000-0000-000000000000/operationresults/arm-pilot-delete?api-version=2025-04-01",
+      "RequestMethod": "GET",
+      "RequestHeaders": {
+        "Authorization": "Sanitized",
+        "Connection": "Upgrade",
+        "Content-Length": "0",
+        "HTTP2-Settings": "AAEAAEAAAAIAAAAAAAMAAAAAAAQBAAAAAAUAAEAAAAYABgAA",
+        "Upgrade": "h2c",
+        "User-Agent": "azsdk-clj-arm.resources/dev (Clojure 1.12.0; JVM 21.0.13.1; Windows 11)",
+        "x-ms-client-request-id": "Sanitized"
+      },
+      "RequestBody": null,
+      "StatusCode": 202,
+      "ResponseHeaders": {
+        "Cache-Control": "no-cache",
+        "Content-Length": "0",
+        "Date": "Sun, 13 Dec 2026 00:25:56 GMT",
+        "Expires": "-1",
+        "Location": "https://management.azure.com/subscriptions/00000000-0000-0000-0000-000000000000/operationresults/arm-pilot-delete?api-version=2025-04-01",
+        "Pragma": "no-cache",
+        "Retry-After": "0",
+        "Strict-Transport-Security": "max-age=31536000; includeSubDomains",
+        "X-Cache": "CONFIG_NOCACHE",
+        "X-Content-Type-Options": "nosniff",
+        "x-ms-correlation-request-id": "00000000-0000-0000-0000-000000000000",
+        "x-ms-ratelimit-remaining-subscription-global-reads": "3749",
+        "x-ms-ratelimit-remaining-subscription-reads": "249",
+        "x-ms-request-id": "Sanitized",
+        "x-ms-routing-request-id": "SOUTHCENTRALUS-FDWEB:20261213T002557Z:00000000-0000-0000-0000-000000000000",
+        "X-MSEdge-Ref": "Ref A: 4E3FAD7FF7754649A618F4D9971EDA99 Ref B: SN4AA2022303019 Ref C: 2026-12-13T00:25:56Z"
+      },
+      "ResponseBody": null
+    },
+    {
+      "RequestUri": "https://management.azure.com/subscriptions/00000000-0000-0000-0000-000000000000/operationresults/arm-pilot-delete?api-version=2025-04-01",
+      "RequestMethod": "GET",
+      "RequestHeaders": {
+        "Authorization": "Sanitized",
+        "Connection": "Upgrade",
+        "Content-Length": "0",
+        "HTTP2-Settings": "AAEAAEAAAAIAAAAAAAMAAAAAAAQBAAAAAAUAAEAAAAYABgAA",
+        "Upgrade": "h2c",
+        "User-Agent": "azsdk-clj-arm.resources/dev (Clojure 1.12.0; JVM 21.0.13.1; Windows 11)",
+        "x-ms-client-request-id": "Sanitized"
+      },
+      "RequestBody": null,
+      "StatusCode": 200,
+      "ResponseHeaders": {
+        "Cache-Control": "no-cache",
+        "Content-Length": "0",
+        "Date": "Sun, 13 Dec 2026 00:26:12 GMT",
+        "Expires": "-1",
+        "Pragma": "no-cache",
+        "Strict-Transport-Security": "max-age=31536000; includeSubDomains",
+        "X-Cache": "CONFIG_NOCACHE",
+        "X-Content-Type-Options": "nosniff",
+        "x-ms-correlation-request-id": "00000000-0000-0000-0000-000000000000",
+        "x-ms-ratelimit-remaining-subscription-global-reads": "3749",
+        "x-ms-ratelimit-remaining-subscription-reads": "249",
+        "x-ms-request-id": "Sanitized",
+        "x-ms-routing-request-id": "SOUTHCENTRALUS-FDWEB2:20261213T002612Z:00000000-0000-0000-0000-000000000000",
+        "X-MSEdge-Ref": "Ref A: 81B13FD4EC3147E1AAC9952F41BB3109 Ref B: SN4AA2022303019 Ref C: 2026-12-13T00:26:12Z"
+      },
+      "ResponseBody": null
+    },
+    {
+      "RequestUri": "https://Sanitized.azure.com/subscriptions/00000000-0000-0000-0000-000000000000/resourcegroups/cloazure-test-arm-Sanitized-seed?api-version=2025-04-01",
+      "RequestMethod": "HEAD",
+      "RequestHeaders": {
+        "Authorization": "Sanitized",
+        "Connection": "Upgrade",
+        "Content-Length": "0",
+        "HTTP2-Settings": "AAEAAEAAAAIAAAAAAAMAAAAAAAQBAAAAAAUAAEAAAAYABgAA",
+        "Upgrade": "h2c",
+        "User-Agent": "azsdk-clj-arm.resources/dev (Clojure 1.12.0; JVM 21.0.13.1; Windows 11)",
+        "x-ms-client-request-id": "Sanitized"
+      },
+      "RequestBody": null,
+      "StatusCode": 404,
+      "ResponseHeaders": {
+        "Cache-Control": "no-cache",
+        "Content-Length": "0",
+        "Date": "Sun, 13 Dec 2026 00:26:12 GMT",
+        "Expires": "-1",
+        "Pragma": "no-cache",
+        "Strict-Transport-Security": "max-age=31536000; includeSubDomains",
+        "X-Cache": "CONFIG_NOCACHE",
+        "X-Content-Type-Options": "nosniff",
+        "x-ms-correlation-request-id": "00000000-0000-0000-0000-000000000000",
+        "x-ms-failure-cause": "gateway",
+        "x-ms-ratelimit-remaining-subscription-global-reads": "3749",
+        "x-ms-ratelimit-remaining-subscription-reads": "249",
+        "x-ms-request-id": "Sanitized",
+        "x-ms-routing-request-id": "SOUTHCENTRALUS-FDWEB:20261213T002613Z:00000000-0000-0000-0000-000000000000",
+        "X-MSEdge-Ref": "Ref A: E29765953F2C44D1A24F43C74FD08618 Ref B: SN4AA2022303019 Ref C: 2026-12-13T00:26:12Z"
+      },
+      "ResponseBody": null
+    }
+  ],
+  "Variables": {}
+}

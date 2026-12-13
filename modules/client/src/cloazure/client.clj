@@ -34,8 +34,7 @@
   Operations are encoded and decoded by cloazure.descriptor.codec. Error
   responses become ex-info from cloazure.core.errors. Paging uses
   cloazure.core.paging (ADR 0023) and LROs cloazure.core.lro (ADR 0024).
-  defservice lives in cloazure.client.defservice (ADR 0026). with-defaults
-  (W5.4) builds on this namespace."
+  defservice lives in cloazure.client.defservice (ADR 0026)."
   (:require [clojure.java.io :as io]
             [clojure.pprint :as pprint]
             [clojure.string :as str]
@@ -308,7 +307,7 @@
   "Client parameter bindings keyed by parameter name, from :endpoint and
    :params (which also accepts endpoint parameters). :endpoint may be a
    string when the endpoint template has exactly one parameter."
-  [descriptor client-name subtree endpoint params]
+  [descriptor client-name scope existing endpoint params]
   (let [ep-params (endpoint-params descriptor client-name)
         endpoint (cond
                    (nil? endpoint) {}
@@ -321,8 +320,8 @@
                    :else (incorrect! ":endpoint must be a string or a map"))
         _ (when-not (or (nil? params) (map? params))
             (incorrect! ":params must be a map keyed by client parameter name"))
-        known-endpoint (into #{} (comp (mapcat #(endpoint-params descriptor %)) (map :name)) subtree)
-        known-params (into #{} (comp (mapcat #(get-in descriptor [:clients % :params])) (map :name)) subtree)]
+        known-endpoint (into #{} (comp (mapcat #(endpoint-params descriptor %)) (map :name)) scope)
+        known-params (into #{} (comp (mapcat #(get-in descriptor [:clients % :params])) (map :name)) scope)]
     (doseq [k (keys endpoint)]
       (when-not (contains? known-endpoint k)
         (incorrect! (str "Unknown endpoint parameter " (pr-str k))
@@ -331,7 +330,7 @@
       (when-not (or (contains? known-params k) (contains? known-endpoint k))
         (incorrect! (str "Unknown client parameter " (pr-str k))
                     {:cloazure.client/client-params (vec (sort (into known-params known-endpoint)))})))
-    (let [values (merge endpoint params)]
+    (let [values (merge existing endpoint params)]
       (doseq [{:keys [name required] :as param} ep-params]
         (when (and required (nil? (get values name)) (not (contains? param :default)))
           (incorrect! (str "Missing required endpoint parameter " name))))
@@ -360,7 +359,7 @@
     (incorrect! ":descriptor must be a descriptor from cloazure.descriptor.load"))
   (let [client-name (root-client descriptor (:client options))
         subtree (client-subtree descriptor client-name)
-        {:keys [values known-params]} (client-param-values descriptor client-name subtree endpoint params)
+        {:keys [values known-params]} (client-param-values descriptor client-name subtree nil endpoint params)
         values (cond-> values
                  (and (:api-version base) (contains? known-params :api-version)
                       (not (contains? values :api-version)))
@@ -446,6 +445,22 @@
                   (assoc :endpoint (:endpoint client)))]
     (bind-descriptor (assoc client :descriptor nil :client-name nil :operations nil :client-params nil)
                      options)))
+
+(defn with-defaults
+  "Returns a descriptor client with `params` merged over its current client
+   parameter bindings, including endpoint parameters. An explicit nil
+   clears a binding (a required endpoint parameter still needs a value or a
+   descriptor default). Per-request parameters take precedence. The
+   original client, operation scope, pipeline and call options are unchanged."
+  [client params]
+  (check-descriptor-client! client)
+  (let [{:keys [descriptor client-name client-params endpoint]} client
+        ancestors (rest (take-while some? (iterate #(get-in descriptor [:clients % :parent]) client-name)))
+        scope (concat (client-subtree descriptor client-name) ancestors)
+        {:keys [values]} (client-param-values descriptor client-name scope client-params nil params)]
+    (assoc client
+           :client-params values
+           :endpoint (or (expanded-endpoint descriptor client-name values) endpoint))))
 
 (defn sub-client
   "Narrows a descriptor client to one of its sub-clients (a TCGC operation

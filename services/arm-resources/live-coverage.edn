@@ -1,0 +1,7 @@
+#{:resource-groups-check-existence
+  :resource-groups-create-or-update
+  :resource-groups-delete
+  :resource-groups-get
+  :resource-groups-list
+  :resource-groups-update
+  :resources-list-by-resource-group}
