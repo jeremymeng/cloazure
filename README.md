@@ -43,7 +43,9 @@ Other top-level directories:
   recordings. Descriptors live in the separate `jeremymeng/cloazure-descriptors`
   repository.
 - `docs/`: [architecture](docs/architecture.md), [plan](docs/plan.md),
-  [descriptor spec](docs/descriptor-spec.md) and [ADRs](docs/adr/).
+  [descriptor spec](docs/descriptor-spec.md), [ADRs](docs/adr/) and a
+  [REPL demo](docs/demo.clj) of the three pilots against live Azure
+  (`clojure -M:dev -i docs/demo.clj -e "(cloazure.demo/run-all)"`).
 
 ## Development
 
