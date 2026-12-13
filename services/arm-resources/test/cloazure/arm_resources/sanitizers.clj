@@ -1,5 +1,6 @@
 (ns cloazure.arm-resources.sanitizers
-  (:require [clojure.string :as str]))
+  (:require [clojure.string :as str]
+            [cloazure.test :as ct]))
 
 (def ^:private zero-guid "00000000-0000-0000-0000-000000000000")
 
@@ -21,15 +22,11 @@
 (def recording-options
   "Scoped test-proxy configuration for the ARM lifecycle test; see ADR.md."
   {:sanitizers
-   [{:Name "GeneralRegexSanitizer"
-     :Body {:regex live-poll-pattern :value polling-url}}
-    {:Name "HeaderRegexSanitizer"
-     :Body {:key "Location"
-            :regex (str "\\A(?!" (str/escape polling-url {\. "\\." \? "\\?"}) "\\z)[\\s\\S]*\\z")
-            :value "Sanitized"}}
-    {:Name "HeaderRegexSanitizer"
-     :Body {:key "Retry-After" :value "0"}}
-    {:Name "GeneralRegexSanitizer"
-     :Body {:regex continuation-pattern :groupForReplace "token" :value "Sanitized"}}]
+   [(ct/general-regex-sanitizer {:regex live-poll-pattern :value polling-url})
+    (ct/header-regex-sanitizer
+     {:key "Location"
+      :regex (str "\\A(?!" (str/escape polling-url {\. "\\." \? "\\?"}) "\\z)[\\s\\S]*\\z")})
+    (ct/header-regex-sanitizer {:key "Retry-After" :value "0"})
+    (ct/general-regex-sanitizer {:regex continuation-pattern :group-for-replace "token"})]
    ;; Allow only sanitized ARM delete polling URLs in place of example.com.
    :remove-sanitizers ["AZSDK2003"]})

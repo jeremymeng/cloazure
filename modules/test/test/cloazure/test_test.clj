@@ -74,6 +74,31 @@
                           (sut/recording-policy {:mode :record :recording-id "id"
                                                  :proxy {:url url}})))))
 
+(deftest sanitizer-builders-emit-proxy-descriptors
+  (is (= {:Name "BodyKeySanitizer"
+          :Body {:jsonPath "$.value" :value "AA" :groupForReplace "g"
+                 :condition {:uriRegex "/backup"}}}
+         (sut/body-key-sanitizer {:json-path "$.value" :value "AA" :group-for-replace "g"
+                                  :condition {:uri-regex "/backup"}})))
+  (is (= {:Name "HeaderRegexSanitizer" :Body {:key "Location" :value "Sanitized"}}
+         (sut/header-regex-sanitizer {:key "Location"})))
+  (is (= {:Name "RemoveHeaderSanitizer" :Body {:headersForRemoval "a,b"}}
+         (sut/remove-header-sanitizer {:headers ["a" "b"]})))
+  (is (re-matches (re-pattern (sut/allow-only-regex "x")) "not x"))
+  (is (not (re-matches (re-pattern (sut/allow-only-regex "pilot-[a-z]+")) "pilot-a"))))
+
+(deftest sanitizer-builders-reject-invalid-options
+  (doseq [build [#(sut/general-regex-sanitizer {:regex ""})
+                 #(sut/general-regex-sanitizer {:regex "a" :groupForReplace "g"})
+                 #(sut/header-regex-sanitizer {:key "k" :value 1})
+                 #(sut/body-key-sanitizer {:regex "a"})
+                 #(sut/body-key-sanitizer {:json-path "$.a" :condition {:uriRegex "x"}})
+                 #(sut/general-string-sanitizer nil)
+                 #(sut/remove-header-sanitizer {:headers ["a,b"]})
+                 #(sut/remove-header-sanitizer {:headers ["a"] :value "x"})
+                 #(sut/allow-only-regex "")]]
+    (is (thrown? clojure.lang.ExceptionInfo (build)))))
+
 (deftest lifecycle-cleans-up-without-masking-failure
   (let [events (atom [])
         original (ex-info "test failed" {})
