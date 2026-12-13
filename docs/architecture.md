@@ -367,7 +367,6 @@ Invocation map: `{:op kw, :request map, :opts map}`. `:opts` is the only place f
 ```
 Generated vars are thin wrappers around `invoke`, so there are no semantic differences: `(f request)` and `(f request opts)`. Names are kebab-cased from operation ids. Docstrings come from `:docs`, and `:malli/schema` is attached when `cloazure.malli/operation-schemas` resolves ([ADR 0026](adr/0026-defservice-and-sub-client.md)). The macro can run at AOT time to produce static namespaces for IDE completion, which is a later option.
 
-### Client hierarchy
 The optional core.async module integrates through client-side callables
 ([ADR 0017's proposed amendment](adr/0017-core-async-adapters.md#amendment-descriptor-client-bridges-2026-12-12)):
 `(async/invoke-chan (az/invoke-fn kv) invocation)` and
@@ -380,6 +379,7 @@ the async module does not depend on client. Errors remain exception values
 on the channel; closing a channel does not cancel the call. LRO channel
 adapters are not provided.
 
+### Client hierarchy
 TypeSpec services may have sub-clients (operation groups). Each operation records its `client` (descriptor spec §3). `(az/sub-client kv :secret-client)` narrows `ops` to that client's own operations and its sub-clients', sharing the parent's pipeline and client params (ADR 0026). For ARM, client params such as the subscription id can be bound once with `(az/with-defaults client {:subscription-id ...})`.
 
 ### Customization layers
