@@ -1,6 +1,6 @@
 # ADR 0009: Token cache and bearer-token policy
 
-- Status: accepted (see "Review outcome"); HTTP opt-in amendment proposed
+- Status: accepted, including the 2026-12-12 HTTP opt-in amendment
 - Date: 2026-12-11
 - Sources: [W2.1](https://github.com/jeremymeng/cloazure/issues/20),
   [architecture §4.3, §4.5 and §5](../architecture.md),
@@ -95,7 +95,7 @@ The decisions below compare the six Azure SDK cores, read from `main` on
 - **HTTPS only, no opt-out (.NET, Java, JS).** A non-`https` URL fails with an
   `incorrect` anomaly before any token is requested. Python, Go and Rust allow
   opting out for local emulators. Accepted in review: no opt-out for now;
-  revisit if a v0 local target needs one.
+  revisit if a v0 local target needs one. Superseded by the 2026-12-12 amendment.
 - **CAE claims challenge (.NET, Java, JS, Go, Python).** A challenge is a 401
   whose `www-authenticate` has a `Bearer` challenge with
   `error="insufficient_claims"` and a `claims` param. It is parsed with W1.5's
@@ -172,7 +172,7 @@ Reviewed by @jeremymeng on 2026-12-11 (PR #59):
 
 ## Amendment (2026-12-12): Bearer credentials over HTTP
 
-**Status: proposed.** [#62](https://github.com/jeremymeng/cloazure/issues/62)
+**Status: accepted.** [#62](https://github.com/jeremymeng/cloazure/issues/62)
 records the 2026-12-11 decision to allow an explicit opt-in for trusted plain
 HTTP endpoints, such as local emulators and internal development services.
 
@@ -185,15 +185,21 @@ HTTP endpoints, such as local emulators and internal development services.
 | Go | Requires HTTPS by default; [`BearerTokenOptions.InsecureAllowCredentialWithHTTP`](https://github.com/Azure/azure-sdk-for-go/blob/ebcf913f7a0f90c1a3d0e1520c2752041c6c2695/sdk/azcore/policy/policy.go#L146-L157) permits authenticated HTTP at the policy level. |
 | Rust | Requires HTTPS by default; [`allow_insecure_connections`](https://github.com/Azure/azure-sdk-for-rust/blob/fc8cef4207d1e2cbfb04094a102999d5cf3d8000/sdk/core/azure_core/src/http/policies/auth/bearer_token_policy.rs#L30-L38) is gated by the `test` feature and [only permits HTTP to `localhost` or `127.0.0.1`](https://github.com/Azure/azure-sdk-for-rust/blob/fc8cef4207d1e2cbfb04094a102999d5cf3d8000/sdk/core/azure_core/src/http/policies/auth/bearer_token_policy.rs#L85-L97). |
 
-**Proposed option:** `:insecure-allow-credential-with-http?` on
+**Option:** `:insecure-allow-credential-with-http?` on
 `bearer-token-policy`, following Go's policy-level name in Clojure boolean
 style. Unlike a negated HTTPS setting, the name makes the action and risk
 explicit: `true` sends bearer tokens in clear text over HTTP. The option is off
 by default; an HTTP request that would otherwise be authorized fails with
-`incorrect` before token acquisition. Setting it to `true` allows HTTP only
-in addition to HTTPS, and does not change descriptor-client options.
+`incorrect` before token acquisition. Setting it to `true` also permits HTTP
+to any host, subject to the per-call origin rules below. Descriptor-client
+options are unchanged.
 
 Redirect rules are unchanged. Authorization remains tied to the first
 origin (scheme, host and effective port) in the call. A different origin
 receives no authorization header and its challenges are ignored. The
 redirect policy still rejects HTTPS-to-HTTP downgrades.
+
+### Review outcome (2026-12-12)
+
+@jeremymeng approved the amendment as proposed without changes for
+[PR #102](https://github.com/jeremymeng/cloazure/pull/102).
