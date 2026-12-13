@@ -71,8 +71,8 @@
    CompletableFuture to a one-result channel. Synchronous failures also become
    exception values. request is passed intact, including :cloazure/ctx :cancel.
 
-   This is a function-based adapter, NOT a ServiceClient API. Until W3.5 lands,
-   use a pipeline send function; later a closure over invoke-async can plug in."
+   This is a function-based adapter, NOT a ServiceClient API. Use a pipeline
+   send function or cloazure.client/invoke-fn for a descriptor client."
   [invoke-fn request]
   (let [result (CompletableFuture.)]
     (try

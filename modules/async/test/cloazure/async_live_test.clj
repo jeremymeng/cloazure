@@ -1,12 +1,17 @@
 (ns cloazure.async-live-test
-  "Live ARM acceptance through the existing pipeline; no generic client needed."
+  "Live ARM acceptance through pipeline and descriptor-client adapters.
+   Descriptor acceptance is read-only and requires AZURE_SUBSCRIPTION_ID
+   with at least two resource groups to prove a real page boundary."
   (:require [clojure.core.async :as async]
+            [clojure.java.io :as io]
             [clojure.test :refer [deftest is]]
             [cloazure.async :as adapter]
+            [cloazure.client :as az]
             [cloazure.core.cancel :as cancel]
             [cloazure.core.pipeline :as pipeline]
             [cloazure.core.policies.bearer-token :as bearer]
             [cloazure.core.serde.json :as json]
+            [cloazure.descriptor.load :as load]
             [cloazure.http.jdk :as http]
             [cloazure.identity.cli :as cli])
   (:import (java.io InputStream)
@@ -48,6 +53,54 @@
         (let [[value closed-port] (async/alts!! [out (async/timeout 3000)] :priority true)]
           (is (= out closed-port) "Result channel must close")
           (is (nil? value))))
+      (finally (cancel/cancel! token)))))
+
+(deftest ^:live arm-descriptor-client-channels
+  (let [subscription (or (System/getenv "AZURE_SUBSCRIPTION_ID")
+                         (throw (ex-info "Set AZURE_SUBSCRIPTION_ID for descriptor-channel acceptance" {})))
+        client (az/client
+                {:descriptor (load/from-file (io/file "emitter" "test" "goldens" "descriptors"
+                                                      "arm.resources" "2025-04-01.json"))
+                 :params {:subscription-id subscription}
+                 :credential (cli/azure-cli-credential
+                              (if-let [tenant (System/getenv "AZURE_TENANT_ID")] {:tenant-id tenant} {}))
+                 :opts {:timeout-ms 60000 :validate :both}})
+        token (cancel/token)
+        pages-seen (atom 0)
+        supply (az/page-fn client {:op :resource-groups-list :request {:top 1}})
+        out (adapter/items-chan
+             (fn [request]
+               (.thenApply ^CompletableFuture (supply request)
+                           (reify Function
+                             (apply [_ page]
+                               (swap! pages-seen inc)
+                               page))))
+             {:cloazure/ctx {:cancel token}})
+        deadline (async/timeout 120000)]
+    (try
+      (let [groups (loop [groups []]
+                     (let [[value port] (async/alts!! [out deadline] :priority true)]
+                       (cond
+                         (= port deadline) (throw (ex-info "Descriptor item stream timed out" {}))
+                         (instance? Throwable value) (throw value)
+                         (nil? value) groups
+                         :else (recur (conj groups value)))))]
+        (is (< 1 @pages-seen) "Must fetch at least two real Azure pages")
+        (is (< 1 (count groups)) "Subscription must have at least two resource groups")
+        (when-let [group (first groups)]
+          (let [result-out (adapter/invoke-chan
+                            (az/invoke-fn client)
+                            {:op :resource-groups-get
+                             :request {:resource-group-name (:name group)}
+                             :cloazure/ctx {:cancel token}})
+                [result port] (async/alts!! [result-out deadline] :priority true)]
+            (is (= result-out port) "Descriptor invocation must finish before the deadline")
+            (when (instance? Throwable result) (throw result))
+            (is (true? (= (:id group) (:id result))) "Invocation must decode the same resource group")
+            (is (= 200 (get-in (meta result) [:cloazure/response :status])))
+            (let [[value closed-port] (async/alts!! [result-out (async/timeout 3000)] :priority true)]
+              (is (= result-out closed-port))
+              (is (nil? value))))))
       (finally (cancel/cancel! token)))))
 
 (deftest ^:live arm-items-through-supplier
