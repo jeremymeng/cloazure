@@ -6,17 +6,19 @@ This module depends only on core and core.async, not on the generic client.
 ```clojure
 (require '[clojure.core.async :as a]
          '[cloazure.async :as az-async]
+         '[cloazure.client :as az]
          '[cloazure.core.cancel :as cancel])
 
-;; send is an existing pipeline function: request -> CompletableFuture.
+;; kv is a descriptor-backed Key Vault client from az/client.
 (def token (cancel/token))
 (def response
   (a/<!! (az-async/invoke-chan
-          send {:method :get :url "https://management.azure.com/metadata/endpoints"
-                :query {"api-version" "2022-09-01"}
-                :cloazure/ctx {:cancel token :timeout-ms 30000}})))
+          (az/invoke-fn kv)
+          {:op :get-secret :request {:secret-name "example"}
+           :opts {:timeout-ms 30000}
+           :cloazure/ctx {:cancel token}})))
 (when (instance? Throwable response) (throw response))
-;; A raw response's body stream is still owned by the caller: close it.
+;; response is the decoded secret bundle.
 ```
 
 `future->chan` adapts an already-started future. `invoke-chan` calls a supplied
@@ -29,16 +31,17 @@ result is an `incorrect` exception, since a channel cannot contain nil.
 ## Supplier-based item streams
 
 ```clojure
-;; page-fn receives request plus :continuation, initially nil unless provided.
-;; It returns CompletableFuture<{:items sequential :continuation opaque-or-nil}>.
 (def items
-  (az-async/items-chan page-fn {:cloazure/ctx {:cancel token}}
+  (az-async/items-chan (az/page-fn kv {:op :get-secrets :request {:maxresults 1}})
+                       {:cloazure/ctx {:cancel token}}
                        {:buffer-size 0}))
-(loop []
-  (when-some [item (a/<!! items)]
-    (if (instance? Throwable item)
-      (throw item)
-      (do (consume item) (recur)))))
+(try
+  (loop []
+    (when-some [item (a/<!! items)]
+      (if (instance? Throwable item)
+        (throw item)
+        (do (consume item) (recur)))))
+  (finally (cancel/cancel! token)))
 ```
 
 Page suppliers own fetching, decoding and continuation interpretation. Every
@@ -75,9 +78,20 @@ before returning its future. Output channels are for taking values; callers
 must not put their own values on them. Raw response stream ownership remains
 with the caller/supplier.
 
-W3.5 (`invoke-async`) and W4.1 (descriptor-driven paging) are not implemented.
-These functions deliberately accept callables rather than inventing client
-APIs. A future W3.5 closure can call `invoke-async`; W4.1 can supply decoded
-pages in the shape above. Direct client overloads and end-to-end
-descriptor/client paging acceptance remain deferred. See accepted
+The client provides `az/invoke-fn` over `invoke-async` and `az/page-fn` over
+`page-async`. Both copy the adapter request's non-nil
+`[:cloazure/ctx :cancel]` token into `:opts :cancel`, overriding an invocation
+option token, so the channel and I/O share one cancellation signal. Without
+a context token, existing invocation/client options remain in effect, but
+channel-side cancellation requires a token in the context. Other context
+entries are not forwarded: put timeouts and other client options in `:opts`
+(in the invocation passed to `page-fn` for paging).
+
+The async module still accepts callables and has no client dependency.
+Pipeline send functions and custom page suppliers remain supported.
+Descriptor-client live acceptance uses read-only ARM resource groups with
+`AZURE_SUBSCRIPTION_ID` and at least two existing groups; `$top=1` must cross
+a real page boundary. ARM has no recording harness here; the Key Vault
+pilot's recordings are separate. LRO channel adapters are out of scope.
+See accepted
 [ADR 0017](../../docs/adr/0017-core-async-adapters.md).

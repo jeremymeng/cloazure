@@ -141,3 +141,60 @@ All five choices were accepted as written:
 5. The callable/page-supplier boundary is the integration point; direct
    client overloads and descriptor-driven paging remain deferred to W3.5 and
    W4.1. No new third-party dependency is added.
+
+## Amendment: descriptor-client bridges (2026-12-12)
+
+- Status: **proposed**, for the user's review; the accepted decisions above
+  are unchanged.
+- Scope: complete #44 now that `invoke-async` and `page-fn` have landed.
+- Numbering checked against main: ADRs 0001-0029 exist; this is an amendment
+  to the existing adapter boundary, not a new ADR.
+
+### SDK comparison for the bridge
+
+The six pinned snapshots above were re-inspected for this amendment:
+
+| SDK | Equivalent boundary and implication |
+|---|---|
+| [.NET](https://github.com/Azure/azure-sdk-for-net/blob/e4526217a579687eec756dd651844792da7e1b2d/sdk/core/Azure.Core/src/AsyncPageable.cs) | Pageable/enumerator cancellation is an explicit argument. Preserve one caller-owned token rather than derive cancellation from channel closure. |
+| [Java](https://github.com/Azure/azure-sdk-for-java/blob/706d0c8d43a513f1a19d07f3dd40b580afbd2d65/sdk/core/azure-core/src/main/java/com/azure/core/http/rest/PagedFluxBase.java) | `PagedFluxBase` accepts suppliers/functions returning `Mono` pages. A callable bridge composes with an existing client without making the generic adapter depend on it; Reactor subscription cancellation is not our channel protocol. |
+| [Python](https://github.com/Azure/azure-sdk-for-python/blob/e5345c9da5382ac718401360bd48bda350e3e3c3/sdk/core/azure-core/azure/core/async_paging.py) | Async paging invokes `get_next`/`extract_data` callbacks and propagates `AzureError`. Keep fetching/decoding client-owned; retain the channel adapter's existing error-as-value convention. |
+| [JS](https://github.com/Azure/azure-sdk-for-js/blob/52eb93e0e8bebf8b90e12c5ce6d59aa925291e6f/sdk/core/core-paging/src/models.ts) | Generic paging uses Promise-returning page callbacks; transport cancellation is not a generic iterator option. The bridge explicitly maps cancellation to client options. |
+| [Go](https://github.com/Azure/azure-sdk-for-go/blob/ebcf913f7a0f90c1a3d0e1520c2752041c6c2695/sdk/azcore/runtime/pager.go) | `NextPage(ctx)` forwards the caller's context to its fetcher. Pass the same token through to the actual client call. |
+| [Rust](https://github.com/Azure/azure-sdk-for-rust/blob/fc8cef4207d1e2cbfb04094a102999d5cf3d8000/sdk/core/azure_core/src/http/pager.rs) | The pager composes page-fetch futures and yields `Result` items. The callable remains the boundary; stream drop is not explicit cancellation of an externally owned token. |
+
+These are equivalents for composition and cancellation ownership, not claims
+that those SDKs expose a Clojure invocation-map helper.
+
+### Proposed decision
+
+Add `cloazure.client/invoke-fn`, analogous to `page-fn`, returning
+`(fn [request] -> CompletableFuture<decoded-result>)` over `invoke-async`.
+The request is the normal invocation map plus optional `:cloazure/ctx`.
+Remove that context before client invocation validation; copy only its
+non-nil `:cancel` into `:opts :cancel`. This token wins over an invocation
+option token, matching `page-fn`, so channel cancellation reaches the
+underlying call. Without a context token, retain existing invocation/client
+options. Put timeouts/headers/return options in `:opts`; this bridge does not
+reinterpret other context entries or expand the invocation contract.
+
+Validate the descriptor client when creating the callable, as `page-fn`
+does. Invalid invocation/service failures use `invoke-async`'s failed future
+and become exception values through `invoke-chan`. There is no direct client
+overload in async and no new module dependency, buffering, scheduling,
+cancellation-on-close or LRO behavior.
+
+### Acceptance
+
+Unit integration covers decoded success, retained options, a service
+`ExceptionInfo` value, terminal closure, token precedence and cancellation
+of the pending transport, plus absent/nil context tokens.
+
+Read-only live acceptance uses the existing ARM resources golden descriptor:
+`resource-groups-get` via `invoke-fn` and `resource-groups-list` via `page-fn`
+and `items-chan`, with `$top=1` and at least two fetched Azure pages.
+It requires `AZURE_SUBSCRIPTION_ID` (and optionally `AZURE_TENANT_ID`) from
+the environment and at least two existing resource groups. It creates no
+resources and explicitly cancels in `finally`. ARM has no recording harness
+in this repository, so there is no ARM playback to extend; Key Vault's
+separate pilot recordings are not substituted for this acceptance.

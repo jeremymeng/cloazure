@@ -864,6 +864,23 @@
     (catch Exception error
       (future/failed error))))
 
+(defn invoke-fn
+  "An invocation function for cloazure.async/invoke-chan (ADR 0017):
+   (fn [request] -> CompletableFuture<result>). request is an invocation map
+   plus optional :cloazure/ctx. Its non-nil :cancel token overrides :opts
+   :cancel; other context entries are not forwarded. Without a context token,
+   invocation/client :opts apply unchanged.
+
+     (async/invoke-chan (az/invoke-fn kv)
+                       {:op :get-secret :request {:secret-name \"a\"}
+                        :cloazure/ctx {:cancel token}})"
+  [client]
+  (check-descriptor-client! client)
+  (fn [request]
+    (let [cancel (get-in request [:cloazure/ctx :cancel])]
+      (invoke-async client (cond-> (dissoc request :cloazure/ctx)
+                             cancel (assoc-in [:opts :cancel] cancel))))))
+
 (defn invoke
   "Invokes a descriptor operation and waits for its result. Takes the same
    invocation map as `invoke-async` and throws its ex-info failures
