@@ -204,7 +204,7 @@ Design: `cloazure-architecture.md` (cited as **A§n**). Descriptor contract: `cl
 | ID | Item | Owner | Deps | Owns |
 |---|---|---|---|---|
 | W3b.1 | Descriptors repo + generation CI | Agent+U | W3.2, H1 | repo `jeremymeng/cloazure-descriptors` |
-| W3b.2 | Runtime resolution + `prefetch` tool | Agent | W3.3 | `descriptor/.../{resolve,cache,fetch}.clj`, `modules/descriptor/build/prefetch.clj` |
+| W3b.2 | Runtime resolution + `prefetch` tool | Agent | W3.3 | `descriptor/.../{resolve,cache,fetch,prefetch}.clj` (prefetch ships in the jar; ADR 0031) |
 
 - **W3b.1**
   - `manifest.edn` for the three pilots; one overlay `<id>/client.tsp` per service (the compile entrypoint, ADR 0014); a root `tspconfig.yaml`; a root `package.json` + `package-lock.json` pinning the TypeSpec toolchain; `toolchain/emitter.edn` (cloazure commit); `descriptors/**`; `index.json` with sha256.
