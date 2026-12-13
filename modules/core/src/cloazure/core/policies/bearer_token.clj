@@ -106,11 +106,15 @@
      :scopes        required non-empty vector of scope strings
      :tenant-id     optional tenant passed to get-token
      :cache-options options for cloazure.core.credential.cache/token-cache
+     :insecure-allow-credential-with-http? optional boolean, defaults to false
 
    credential is wrapped in a token cache once, when this function is called,
    unless it already is one (so clients can share a cache).
 
-   Only HTTPS requests are authorized; any other scheme fails with incorrect.
+   Only HTTPS requests are authorized by default. Setting
+   :insecure-allow-credential-with-http? to true also allows HTTP and sends
+   the bearer token in clear text. Use it only for trusted HTTP endpoints.
+   Other schemes fail with incorrect when authorization would apply.
    The policy records the scheme, host and port it first authorized for each
    call (keyed by the call's [:cloazure/ctx :cancel] token). A request with a
    different origin, such as a followed cross-origin redirect, is sent with no
@@ -126,12 +130,14 @@
    Waiting for a token stops when the call's cancel token is cancelled
    (by the caller or the overall :timeout-ms) and fails with its reason.
    Tokens are never logged or put in exception messages or ex-data."
-  [credential {:keys [scopes tenant-id cache-options] :as options}]
+  [credential {:keys [scopes tenant-id cache-options insecure-allow-credential-with-http?] :as options}]
   (when-not (and (map? options)
                  (vector? scopes) (seq scopes) (every? #(and (string? %) (seq %)) scopes)
                  (or (nil? tenant-id) (string? tenant-id)))
     (throw (failure anomaly/incorrect
                     "bearer-token-policy needs :scopes, a non-empty vector of non-blank strings, and an optional :tenant-id string")))
+  (when-not (or (nil? insecure-allow-credential-with-http?) (boolean? insecure-allow-credential-with-http?))
+    (throw (failure anomaly/incorrect ":insecure-allow-credential-with-http? must be a boolean")))
   (let [cache (if (cache/token-cache? credential)
                 credential
                 (cache/token-cache credential (or cache-options {})))
@@ -141,7 +147,7 @@
       (fn [request]
         (try
           (let [call (get-in request [:cloazure/ctx :cancel])
-                current (origin (:url request))
+                [scheme :as current] (origin (:url request))
                 authorized (if call (or (.putIfAbsent origins call current) current) current)]
             (cond
               (not= authorized current)
@@ -149,9 +155,12 @@
                       (contains? (:headers request) "authorization")
                       (update :headers dissoc "authorization")))
 
-              (not= "https" (first current))
+              (not (or (= "https" scheme)
+                       (and insecure-allow-credential-with-http? (= "http" scheme))))
               (throw (failure anomaly/incorrect
-                              "Bearer token authentication requires an HTTPS URL"))
+                              (if insecure-allow-credential-with-http?
+                                "Bearer token authentication requires an HTTP or HTTPS URL"
+                                "Bearer token authentication requires an HTTPS URL")))
 
               :else
               (future/then (authorized-send next cache request token-request)

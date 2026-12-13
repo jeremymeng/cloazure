@@ -113,7 +113,7 @@ Assembled order (a slot is skipped while its policy doesn't exist yet):
 4. `retry` (W1.3; exponential/fixed, `retry-after` / `retry-after-ms` / `x-ms-retry-after-ms` capped at `:max-delay-ms`, replays byte[]/String/function bodies; a plain InputStream body isn't retried and the last outcome carries `:cloazure/retry-skipped :non-replayable-body`; ADR 0005)
 5. `redirect` (opt-in)
 6. *per-retry user policies* (`:per-retry`)
-7. `auth` (W2.1; bearer token over HTTPS only, CAE claims challenge answered once, no token for a different origin after a redirect; ADR 0009. App Configuration HMAC, key and SAS credentials post-v0)
+7. `auth` (W2.1; HTTPS only by default, explicit HTTP opt-in on the bearer policy; CAE claims challenge answered once and no token for a different origin after a redirect; ADR 0009. App Configuration HMAC, key and SAS credentials post-v0)
 8. `tracing` (W6.2, optional `otel` module via the client's `:pipeline :tracing`; one span per HTTP attempt; its operation-span policy leads the `:per-call` slot as `:tracing-operation`; ADR 0027)
 9. `logging` (W1.4; one record per attempt at debug; header/query values outside the Azure allow-lists become `REDACTED`; bodies are never read; ADR 0006)
 10. *before-transport user policies* (`:before-transport`)

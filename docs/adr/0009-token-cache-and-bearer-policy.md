@@ -1,6 +1,6 @@
 # ADR 0009: Token cache and bearer-token policy
 
-- Status: accepted (see "Review outcome")
+- Status: accepted, including the 2026-12-12 HTTP opt-in amendment
 - Date: 2026-12-11
 - Sources: [W2.1](https://github.com/jeremymeng/cloazure/issues/20),
   [architecture §4.3, §4.5 and §5](../architecture.md),
@@ -95,7 +95,7 @@ The decisions below compare the six Azure SDK cores, read from `main` on
 - **HTTPS only, no opt-out (.NET, Java, JS).** A non-`https` URL fails with an
   `incorrect` anomaly before any token is requested. Python, Go and Rust allow
   opting out for local emulators. Accepted in review: no opt-out for now;
-  revisit if a v0 local target needs one.
+  revisit if a v0 local target needs one. Superseded by the 2026-12-12 amendment.
 - **CAE claims challenge (.NET, Java, JS, Go, Python).** A challenge is a 401
   whose `www-authenticate` has a `Bearer` challenge with
   `error="insufficient_claims"` and a `claims` param. It is parsed with W1.5's
@@ -169,3 +169,37 @@ Reviewed by @jeremymeng on 2026-12-11 (PR #59):
 2. **HTTPS:** no opt-out. Accepted.
 3. **Cancellation:** cancelling a call stops its wait but doesn't abort the
    shared token request; no `TokenCredential` contract change. Accepted.
+
+## Amendment (2026-12-12): Bearer credentials over HTTP
+
+**Status: accepted.** [#62](https://github.com/jeremymeng/cloazure/issues/62)
+records the 2026-12-11 decision to allow an explicit opt-in for trusted plain
+HTTP endpoints, such as local emulators and internal development services.
+
+| SDK | Bearer policy behavior |
+|---|---|
+| .NET | [Requires HTTPS](https://github.com/Azure/azure-sdk-for-net/blob/e4526217a579687eec756dd651844792da7e1b2d/sdk/core/Azure.Core/src/Pipeline/BearerTokenAuthenticationPolicy.cs#L189-L195); no option. |
+| Java | [Requires HTTPS in both sync and async paths](https://github.com/Azure/azure-sdk-for-java/blob/706d0c8d43a513f1a19d07f3dd40b580afbd2d65/sdk/core/azure-core/src/main/java/com/azure/core/http/policy/BearerTokenAuthenticationPolicy.java#L142-L171); no option. |
+| Python | Requires HTTPS by default; [`enforce_https=False` is a pipeline call option](https://github.com/Azure/azure-sdk-for-python/blob/e5345c9da5382ac718401360bd48bda350e3e3c3/sdk/core/azure-core/tests/test_authentication.py#L222-L244), not a policy constructor option. |
+| JS | [Requires HTTPS](https://github.com/Azure/azure-sdk-for-js/blob/52eb93e0e8bebf8b90e12c5ce6d59aa925291e6f/sdk/core/core-rest-pipeline/src/policies/bearerTokenAuthenticationPolicy.ts#L222-L227); no bearer policy option. |
+| Go | Requires HTTPS by default; [`BearerTokenOptions.InsecureAllowCredentialWithHTTP`](https://github.com/Azure/azure-sdk-for-go/blob/ebcf913f7a0f90c1a3d0e1520c2752041c6c2695/sdk/azcore/policy/policy.go#L146-L157) permits authenticated HTTP at the policy level. |
+| Rust | Requires HTTPS by default; [`allow_insecure_connections`](https://github.com/Azure/azure-sdk-for-rust/blob/fc8cef4207d1e2cbfb04094a102999d5cf3d8000/sdk/core/azure_core/src/http/policies/auth/bearer_token_policy.rs#L30-L38) is gated by the `test` feature and [only permits HTTP to `localhost` or `127.0.0.1`](https://github.com/Azure/azure-sdk-for-rust/blob/fc8cef4207d1e2cbfb04094a102999d5cf3d8000/sdk/core/azure_core/src/http/policies/auth/bearer_token_policy.rs#L85-L97). |
+
+**Option:** `:insecure-allow-credential-with-http?` on
+`bearer-token-policy`, following Go's policy-level name in Clojure boolean
+style. Unlike a negated HTTPS setting, the name makes the action and risk
+explicit: `true` sends bearer tokens in clear text over HTTP. The option is off
+by default; an HTTP request that would otherwise be authorized fails with
+`incorrect` before token acquisition. Setting it to `true` also permits HTTP
+to any host, subject to the per-call origin rules below. Descriptor-client
+options are unchanged.
+
+Redirect rules are unchanged. Authorization remains tied to the first
+origin (scheme, host and effective port) in the call. A different origin
+receives no authorization header and its challenges are ignored. The
+redirect policy still rejects HTTPS-to-HTTP downgrades.
+
+### Review outcome (2026-12-12)
+
+@jeremymeng approved the amendment as proposed without changes for
+[PR #102](https://github.com/jeremymeng/cloazure/pull/102).

@@ -49,10 +49,11 @@
 
 (defn- send-fn
   ([credential stub] (send-fn credential stub false))
-  ([credential stub redirect?]
+  ([credential stub redirect?] (send-fn credential stub redirect? {}))
+  ([credential stub redirect? options]
    (pipeline/build-pipeline
     (pipeline/assemble (cond-> {:auth {:name :auth
-                                       :policy (bearer/bearer-token-policy credential {:scopes scopes})}}
+                                       :policy (bearer/bearer-token-policy credential (assoc options :scopes scopes))}}
                          redirect? (assoc :redirect {:name :redirect :policy (redirect/redirect-policy)}))
                        [])
     stub)))
@@ -160,13 +161,41 @@
   (is (nil? (bearer/claims-challenge (challenge "insufficient_claims" ""))))
   (is (nil? (bearer/claims-challenge {:status 200 :headers (:headers (challenge))}))))
 
-(deftest https-only
+(deftest http-requires-explicit-opt-in
+  (let [http-request (assoc request :url "http://emulator.example/x")]
+    (testing "omitted or false rejects HTTP before requesting a token or sending"
+      (doseq [options [{} {:insecure-allow-credential-with-http? false}]]
+        (let [{:keys [calls credential]} (fake-credential)
+              stub (transport/test-transport [{:status 200}])
+              error (error-of ((send-fn credential stub false options) http-request))]
+          (is (= :cognitect.anomalies/incorrect (category error)))
+          (is (empty? @stub))
+          (is (empty? @calls)))))
+    (testing "true authorizes an HTTP request"
+      (let [{:keys [calls credential]} (fake-credential)
+            stub (transport/test-transport [{:status 200}])
+            send (send-fn credential stub false {:insecure-allow-credential-with-http? true})]
+        (is (= 200 (:status (await (send http-request)))))
+        (is (= ["Bearer t0"] (authorizations stub)))
+        (is (= [{:scopes scopes}] @calls))))))
+
+(deftest http-opt-in-does-not-authorize-other-schemes
   (let [{:keys [calls credential]} (fake-credential)
-        stub (transport/test-transport [{:status 200}])
-        error (error-of ((send-fn credential stub) (assoc request :url "http://management.azure.com/x")))]
+        send ((bearer/bearer-token-policy credential {:scopes scopes :insecure-allow-credential-with-http? true})
+              (fn [_] (future/completed {:status 200})))
+        error (error-of (send (assoc request :url "ftp://emulator.example/x")))]
     (is (= :cognitect.anomalies/incorrect (category error)))
-    (is (empty? @stub))
     (is (empty? @calls))))
+
+(deftest http-opt-in-keeps-the-first-authorized-origin
+  (let [{:keys [calls credential]} (fake-credential)
+        stub (transport/test-transport [{:status 307 :headers {"location" "/next"}}
+                                        {:status 307 :headers {"location" "http://emulator.example:8080/x"}}
+                                        (challenge)])
+        send (send-fn credential stub true {:insecure-allow-credential-with-http? true})]
+    (is (= 401 (:status (await (send (assoc request :url "http://emulator.example/x"))))))
+    (is (= ["Bearer t0" "Bearer t0" nil] (authorizations stub)))
+    (is (= [{:scopes scopes}] @calls))))
 
 (deftest redirects-keep-the-first-authorized-origin
   (testing "a same-origin redirect is authorized"
@@ -245,5 +274,6 @@
       (is (= :cognitect.anomalies/fault (category error)))
       (is (not (re-find #"secret-token" (pr-str [(ex-message error) (ex-data error)]))))))
   (let [{:keys [credential]} (fake-credential)]
-    (doseq [options [nil {} {:scopes []} {:scopes "x"} {:scopes scopes :tenant-id 1}]]
+    (doseq [options [nil {} {:scopes []} {:scopes "x"} {:scopes scopes :tenant-id 1}
+                     {:scopes scopes :insecure-allow-credential-with-http? "false"}]]
       (is (thrown? ExceptionInfo (bearer/bearer-token-policy credential options))))))
