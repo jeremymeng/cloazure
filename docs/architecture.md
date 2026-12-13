@@ -291,14 +291,14 @@ So descriptors are as static as you expect: they change only when we bump a spec
 `cloazure.descriptor/load` (re-exported as `az/descriptor`) takes **one map argument**:
 ```clojure
 (az/descriptor {:service "keyvault.secrets" :api-version "7.5"
-                :ref "2026.12.0"})       ; tag or SHA of cloazure-descriptors; default = ref pinned in the cloazure-descriptor module's resources
+                :ref "2026.12.0"})       ; tag, branch or SHA of cloazure-descriptors; default = cloazure.descriptor.typespec/default-ref
 ```
 First hit wins:
-1. **Classpath** `cloazure/descriptors/<service>/<api-version>.json`: from a descriptor jar or `prefetch` into `resources/`. Production path.
-2. **Local cache** `~/.cloazure/cache/<ref>/...`: immutable for SHAs; tags are resolved to a SHA once.
-3. **Fetch** raw from `cloazure-descriptors` at the ref (`GITHUB_TOKEN` and mirror URL honored); verified against `index.json` hashes. `{:fetch? false}` / `CLOAZURE_OFFLINE=1` turns a miss into an error.
+1. **Classpath** `cloazure/descriptors/<service>/<api-version>.json`: from a descriptor jar or `prefetch` into `resources/`. Production path. It wins whatever `:ref` says.
+2. **Local cache** `~/.cloazure/cache/descriptors/<owner>_<repo>/<commit>/...`: immutable per commit. Tags are resolved to a SHA once and recorded; branches are re-resolved on every load while fetching is allowed. Refs are resolved from git's smart-HTTP ref advertisement, so neither git nor the GitHub REST API is needed.
+3. **Fetch** raw from `cloazure-descriptors` at the commit (`GITHUB_TOKEN` honored for GitHub; a mirror from `:mirror-url` or `CLOAZURE_DESCRIPTORS_MIRROR` serves `<mirror>/<commit>/<path>` and never receives the token). Cached and fetched files are verified against `index.json` hashes on every read. `{:fetch? false}` / `CLOAZURE_OFFLINE=1` turns a miss into an error.
 
-`clj -T:cloazure prefetch` reads a project `cloazure.edn` (services + ref) and bakes them into `resources/`.
+The result carries `:cloazure.descriptor/resolution` (`:from`, `:ref`, `:commit`, `:sha256`). `clj -T:cloazure prefetch` (`cloazure.descriptor.prefetch`) reads a project `cloazure.edn` (services + ref) and bakes them into `resources/`. See [ADR 0031](adr/0031-runtime-descriptor-resolution.md).
 
 ### 6.3 Direct `.tsp` loading (dev / unreleased specs)
 For specs not in the descriptor repo yet (a spec PR branch, a private spec, local edits), load TypeSpec directly. The same emitter and pipeline run locally; this path needs Node:
