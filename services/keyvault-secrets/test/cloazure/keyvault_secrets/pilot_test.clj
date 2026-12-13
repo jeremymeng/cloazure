@@ -7,6 +7,7 @@
             [cloazure.core.future :as future]
             [cloazure.descriptor.load :as load]
             [cloazure.keyvault-secrets.fixture :as fixture]
+            [cloazure.keyvault-secrets.sanitizers :as sanitizers]
             [cloazure.test :as ct])
   (:import (java.time Instant)))
 
@@ -16,13 +17,6 @@
 (def ^:private test-value "cloazure-pilot-synthetic-secret")
 (def ^:private playback-endpoint "https://sanitized-vault.vault.azure.net")
 (def ^:dynamic ^:private *playback?* false)
-
-;; The backup and restore wire field is "value", but its TypeRef is base64url.
-;; Keep the defaults and replace that already-redacted field with one zero byte.
-(def ^:private backup-sanitizer
-  {:Name "BodyKeySanitizer"
-   :Body {:jsonPath "$.value" :value "AA"
-          :condition {:uriRegex "/secrets/(?:[^/?]+/backup|restore)(?:\\?|$)"}}})
 
 (defn- playback-credential []
   (reify credential/TokenCredential
@@ -51,12 +45,9 @@
    (fn [proxy]
      (ct/call-with-recording
       proxy
-      {:mode mode :recording-file recording-file
-       :sanitizer-profile :key-vault-secrets
-       :secrets (cond-> [test-value] vault (conj vault))
-       :sanitizers [backup-sanitizer
-                    {:Name "RemoveHeaderSanitizer"
-                     :Body {:headersForRemoval "x-ms-keyvault-network-info"}}]}
+      (assoc sanitizers/recording-options
+             :mode mode :recording-file recording-file
+             :secrets (cond-> [test-value] vault (conj vault)))
       (fn [session]
         (let [client (az/client
                       {:descriptor (load/from-file (io/file "emitter" "test" "goldens" "descriptors"

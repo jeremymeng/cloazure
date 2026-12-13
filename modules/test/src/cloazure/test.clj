@@ -166,7 +166,86 @@
            (throw (failure anomaly/unavailable "Timed out starting test-proxy"))
            (throw error)))))))
 
-(defn- sanitizer [type body] {:Name type :Body body})
+(defn- nonblank? [s] (and (string? s) (not (str/blank? s))))
+
+(def ^:private wire-keys
+  {:regex :regex :value :value :key :key :target :target :json-path :jsonPath
+   :group-for-replace :groupForReplace :headers-for-removal :headersForRemoval})
+
+(defn- sanitizer
+  "Builds a proxy descriptor from kebab-case opts. Required keys must be
+   nonblank strings, optional keys strings; :condition is {:uri-regex ...}.
+   Unknown keys are rejected so a misspelled option cannot silently widen or
+   disable a sanitizer."
+  [type opts required optional]
+  (when-not (map? opts)
+    (throw (failure anomaly/incorrect (str type " options must be a map"))))
+  (let [{:keys [condition]} opts
+        fields (dissoc opts :condition)]
+    (when-let [unknown (seq (remove (set (concat required optional)) (keys fields)))]
+      (throw (failure anomaly/incorrect (str type " does not accept " (str/join ", " unknown)))))
+    (doseq [k required]
+      (when-not (nonblank? (get opts k))
+        (throw (failure anomaly/incorrect (str type " requires a nonblank " k)))))
+    (doseq [k optional]
+      (when (and (contains? opts k) (not (string? (get opts k))))
+        (throw (failure anomaly/incorrect (str type " " k " must be a string")))))
+    (when-not (or (not (contains? opts :condition))
+                  (and (map? condition) (= #{:uri-regex} (set (keys condition)))
+                       (nonblank? (:uri-regex condition))))
+      (throw (failure anomaly/incorrect (str type " :condition must be {:uri-regex \"...\"}"))))
+    {:Name type
+     :Body (cond-> (into {} (map (fn [[k v]] [(wire-keys k) v])) fields)
+             condition (assoc :condition {:uriRegex (:uri-regex condition)}))}))
+
+(defn general-regex-sanitizer
+  "GeneralRegexSanitizer over URIs, headers and bodies. Options: :regex
+   (required), :value (default \"Sanitized\"), :group-for-replace and
+   :condition {:uri-regex \"...\"}."
+  [opts]
+  (sanitizer "GeneralRegexSanitizer" (merge {:value "Sanitized"} opts)
+             [:regex] [:value :group-for-replace]))
+
+(defn header-regex-sanitizer
+  "HeaderRegexSanitizer for one header. Options: :key (required), :regex (the
+   whole value when omitted), :value (default \"Sanitized\"),
+   :group-for-replace and :condition."
+  [opts]
+  (sanitizer "HeaderRegexSanitizer" (merge {:value "Sanitized"} opts)
+             [:key] [:regex :value :group-for-replace]))
+
+(defn body-key-sanitizer
+  "BodyKeySanitizer for a JSONPath. Options: :json-path (required), :regex
+   (the whole value when omitted), :value (default \"Sanitized\"),
+   :group-for-replace and :condition."
+  [opts]
+  (sanitizer "BodyKeySanitizer" (merge {:value "Sanitized"} opts)
+             [:json-path] [:regex :value :group-for-replace]))
+
+(defn general-string-sanitizer
+  "GeneralStringSanitizer replacing a literal. Options: :target (required),
+   :value (default \"Sanitized\") and :condition."
+  [opts]
+  (sanitizer "GeneralStringSanitizer" (merge {:value "Sanitized"} opts) [:target] [:value]))
+
+(defn remove-header-sanitizer
+  "RemoveHeaderSanitizer dropping headers. Options: :headers [\"name\" ...]
+   (required) and :condition."
+  [{:keys [headers] :as opts}]
+  (when-not (and (sequential? headers) (seq headers) (every? nonblank? headers)
+                 (not-any? #(str/includes? % ",") headers))
+    (throw (failure anomaly/incorrect "RemoveHeaderSanitizer requires :headers [\"name\" ...]")))
+  (sanitizer "RemoveHeaderSanitizer"
+             (-> opts (dissoc :headers) (assoc :headers-for-removal (str/join "," headers)))
+             [:headers-for-removal] []))
+
+(defn allow-only-regex
+  "Returns a :regex for header/body-key sanitizers that matches the whole value
+   unless all of it matches pattern, so only allowed (synthetic) values survive."
+  [pattern]
+  (when-not (nonblank? pattern)
+    (throw (failure anomaly/incorrect "allow-only-regex requires a nonblank pattern")))
+  (str "(?s)\\A(?!" pattern "\\z).*\\z"))
 
 (def default-sanitizers
   "Recording-scoped additions to the proxy defaults. Covers credential headers,
@@ -178,23 +257,22 @@
     (for [header ["authorization" "proxy-authorization" "cookie" "set-cookie"
                   "x-api-key" "api-key" "ocp-apim-subscription-key" "x-ms-encryption-key"
                   "x-ms-keyvault-name"]]
-      (sanitizer "HeaderRegexSanitizer" {:key header :value "Sanitized"}))
-    [(sanitizer "GeneralRegexSanitizer"
-                {:regex "(?i)[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
-                 :value "00000000-0000-0000-0000-000000000000"})
-     (sanitizer "GeneralRegexSanitizer"
-                {:regex "(?i)[a-z0-9-]+(?=\\.vault(?:core)?\\.(?:azure\\.net|azure\\.cn|usgovcloudapi\\.net))"
-                 :value "sanitized-vault"})
-     (sanitizer "GeneralRegexSanitizer"
-                {:regex "(?i)Bearer\\s+(?<secret>[^\\s\"'<>\\\\,;]+)"
-                 :groupForReplace "secret" :value "Sanitized"})
-     (sanitizer "GeneralRegexSanitizer"
-                {:regex "(?i)(?:[?&]|^)(?:sig|token|access_token|refresh_token|client_secret|secret|password|api[-_]?key)=(?<secret>[^&\\s\"'<>]*)"
-                 :groupForReplace "secret" :value "Sanitized"})]
+      (header-regex-sanitizer {:key header}))
+    [(general-regex-sanitizer
+      {:regex "(?i)[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
+       :value "00000000-0000-0000-0000-000000000000"})
+     (general-regex-sanitizer
+      {:regex "(?i)[a-z0-9-]+(?=\\.vault(?:core)?\\.(?:azure\\.net|azure\\.cn|usgovcloudapi\\.net))"
+       :value "sanitized-vault"})
+     (general-regex-sanitizer
+      {:regex "(?i)Bearer\\s+(?<secret>[^\\s\"'<>\\\\,;]+)" :group-for-replace "secret"})
+     (general-regex-sanitizer
+      {:regex "(?i)(?:[?&]|^)(?:sig|token|access_token|refresh_token|client_secret|secret|password|api[-_]?key)=(?<secret>[^&\\s\"'<>]*)"
+       :group-for-replace "secret"})]
     (for [key ["value" "access_token" "refresh_token" "id_token" "client_secret"
                "secret" "password" "token" "accessToken" "refreshToken" "clientSecret"
                "vaultName" "vault_name"]]
-      (sanitizer "BodyKeySanitizer" {:jsonPath (str "$.." key) :value "Sanitized"})))))
+      (body-key-sanitizer {:json-path (str "$.." key)})))))
 
 (defn- secret-sanitizers [secrets]
   (when-not (and (sequential? secrets) (every? #(and (string? %) (not (str/blank? %))) secrets))
@@ -208,7 +286,7 @@
                                (str/replace (URLEncoder/encode secret "UTF-8") "+" "%20")]))
                     distinct
                     (sort-by count >))]
-    (sanitizer "GeneralStringSanitizer" {:target secret :value "Sanitized"})))
+    (general-string-sanitizer {:target secret})))
 
 (defn- recording-path [path]
   (when-not (and (string? path) (not (str/blank? path))
@@ -218,17 +296,6 @@
                  (not-any? #{".." "." ""} (str/split path #"/" -1)))
     (throw (failure anomaly/incorrect "Recording file must be a relative slash-separated path without traversal")))
   path)
-
-(def ^:private key-vault-id-sanitizer
-  (sanitizer "BodyKeySanitizer"
-             {:jsonPath "$..id"
-              :regex "(?s)\\A(?!https://sanitized-vault\\.vault\\.azure\\.net(?::443)?/secrets/pilot-[a-z0-9-]+(?:/[a-f0-9]{32})?\\z).*\\z"
-              :value "Sanitized"}))
-
-(def ^:private sanitizer-profiles
-  "The Key Vault replacement approved before per-service :remove-sanitizers
-   existed (ADR 0020 amendment). New services declare their own removals."
-  {:key-vault-secrets {:remove ["AZSDK3430"] :sanitizers [key-vault-id-sanitizer]}})
 
 (defn- central-sanitizer-ids? [ids]
   (and (sequential? ids)
@@ -253,24 +320,20 @@
    :remove-sanitizers [\"AZSDKnnnn\" ...] removes those central sanitizers for
    this session only, after :sanitizers installs narrower replacements; the
    proxy must confirm every removal or the session is discarded. Each removal
-   must be justified in the service's ADR (ADR 0020 amendment). The legacy
-   :sanitizer-profile :key-vault-secrets permits host-redacted synthetic pilot
-   secret IDs. Use the same options for record and playback.
+   must be justified in the service's ADR (ADR 0020 amendment). Build
+   descriptors with the *-sanitizer functions. Use the same options for record
+   and playback.
    Live mode needs no proxy or recording file and makes no admin calls."
-  [proxy {:keys [mode recording-file secrets sanitizers sanitizer-profile remove-sanitizers]
+  [proxy {:keys [mode recording-file secrets sanitizers remove-sanitizers]
           :or {secrets [] sanitizers [] remove-sanitizers []}}]
-  (when-not (or (nil? sanitizer-profile) (contains? sanitizer-profiles sanitizer-profile))
-    (throw (failure anomaly/incorrect "Unknown test-proxy sanitizer profile")))
   (when-not (central-sanitizer-ids? remove-sanitizers)
     (throw (failure anomaly/incorrect ":remove-sanitizers must be a sequence of central sanitizer IDs")))
   (let [mode (if (nil? mode) (test-mode) (test-mode mode))]
     (if (= :live mode)
       {:mode mode}
       (let [file (recording-path recording-file)
-            profile (get sanitizer-profiles sanitizer-profile)
-            sanitizers (vec (concat default-sanitizers (secret-sanitizers secrets) sanitizers
-                                    (:sanitizers profile)))
-            removed (vec (distinct (concat (:remove profile) remove-sanitizers)))
+            sanitizers (vec (concat default-sanitizers (secret-sanitizers secrets) sanitizers))
+            removed (vec (distinct remove-sanitizers))
             response (admin! proxy (str "/" (name mode) "/start") {} {"x-recording-file" file})
             id (.orElse (.firstValue (.headers ^HttpResponse response) "x-recording-id") nil)
             session {:mode mode :proxy proxy :recording-id id}]

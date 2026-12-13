@@ -27,8 +27,7 @@
   (some (fn [[k v]] (when (= "operation-location" (str/lower-case k)) v)) (get entry "ResponseHeaders")))
 
 (defn- allow-only [json-path pattern]
-  {:Name "BodyKeySanitizer"
-   :Body {:jsonPath json-path :regex (str "(?s)\\A(?!" pattern "\\z).*\\z") :value "Sanitized"}})
+  (sut/body-key-sanitizer {:json-path json-path :regex (sut/allow-only-regex pattern)}))
 
 (deftest ^:integration record-sanitize-and-replay-with-upstream-offline
   (let [directory (.toFile (Files/createTempDirectory "cloazure-proxy-" (make-array FileAttribute 0)))
@@ -91,7 +90,10 @@
          (let [opts {:recording-file "roundtrip.json" :secrets [opaque]}]
            (sut/call-with-recording
             proxy (assoc opts :mode :record :recording-file "key-vault.json"
-                         :sanitizer-profile :key-vault-secrets)
+                         :sanitizers
+                         [(allow-only "$..id" (str "https://sanitized-vault\\.vault\\.azure\\.net(?::443)?"
+                                                   "/secrets/pilot-[a-z0-9-]+(?:/[a-f0-9]{32})?"))]
+                         :remove-sanitizers ["AZSDK3430"])
             #(send! % request))
            (let [body (get-in (json/decode (slurp (io/file directory "key-vault.json")))
                               ["Entries" 0 "ResponseBody"])]
@@ -104,10 +106,10 @@
                          [(allow-only "$.key" "pilot/[a-z0-9/-]+")
                           (allow-only "$..name" "pilot[a-z0-9/-]*")
                           (allow-only "$..etag" "[A-Za-z0-9_-]{1,64}")
-                          {:Name "HeaderRegexSanitizer"
-                           :Body {:key "Operation-Location"
-                                  :regex "(?s)\\A(?!https://private-store\\.azconfig\\.io/operations\\?snapshot=pilot-[a-z0-9-]+&api-version=[a-z0-9-]+\\z).*\\z"
-                                  :value "Sanitized"}}]
+                          (sut/header-regex-sanitizer
+                           {:key "Operation-Location"
+                            :regex (sut/allow-only-regex
+                                    "https://private-store\\.azconfig\\.io/operations\\?snapshot=pilot-[a-z0-9-]+&api-version=[a-z0-9-]+")})]
                          :remove-sanitizers ["AZSDK2030" "AZSDK3447" "AZSDK3490" "AZSDK3493"])
             #(send! % (update request :url str/replace "/secrets/demo" "/app-config/demo")))
            (let [entry (get-in (json/decode (slurp (io/file directory "app-config.json"))) ["Entries" 0])

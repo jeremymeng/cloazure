@@ -17,7 +17,8 @@ and the approved Key Vault amendment to [ADR 0020](../../docs/adr/0020-test-prox
   tokens to the same value. The deleted list must still return both secrets.
 - Use W5.1's mandatory sanitizers in both record and playback. Key Vault's
   versioned IDs are preserved only under the sanitized hostname and with
-  synthetic `pilot-` names by the Key Vault sanitizer profile. The
+  synthetic `pilot-` names by the per-service options in
+  `cloazure.keyvault-secrets.sanitizers`, which replace the central `AZSDK3430`. The
   encrypted backup is a secret even though it is generated from synthetic
   data. For backup and restore only, the `value` replacement must be valid
   base64url so playback can decode and then send it through the same codec.

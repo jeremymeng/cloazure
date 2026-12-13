@@ -130,6 +130,8 @@ versioned reads and listing impossible to replay. Azure's
 [JavaScript][kv-js] and [Python][kv-py] tests both remove this rule for Key
 Vault and sanitize the hostname separately.
 
+(The profile was later replaced by per-service options; see the last amendment.)
+
 The explicit `:sanitizer-profile :key-vault-secrets` installs a replacement
 `$..id` sanitizer after the mandatory defaults. It preserves only IDs under
 `https://sanitized-vault.vault.azure.net` (optionally port 443) for synthetic
@@ -173,9 +175,9 @@ Guardrails:
 - Ordinary sessions and all other defaults are unchanged. JSON `value`, IDs,
   GUIDs and credentials stay redacted unless an approved ADR says otherwise.
 
-The Key Vault `:sanitizer-profile :key-vault-secrets` stays as approved; moving
-it to these options is tracked in
-[#94](https://github.com/jeremymeng/cloazure/issues/94).
+The Key Vault replacement moved to these options in
+[#94](https://github.com/jeremymeng/cloazure/issues/94); see the follow-up
+below.
 
 ### First use: App Configuration
 
@@ -202,3 +204,17 @@ narrower replacements:
 [ac-py]: https://github.com/Azure/azure-sdk-for-python/blob/e5345c9da5382ac718401360bd48bda350e3e3c3/sdk/appconfiguration/azure-appconfiguration/tests/conftest.py#L98-L105
 [ac-java]: https://github.com/Azure/azure-sdk-for-java/blob/706d0c8d43a513f1a19d07f3dd40b580afbd2d65/sdk/appconfiguration/azure-data-appconfiguration/src/test/java/com/azure/data/appconfiguration/ConfigurationClientTestBase.java#L53-L54
 [ac-go]: https://github.com/Azure/azure-sdk-for-go/blob/ebcf913f7a0f90c1a3d0e1520c2752041c6c2695/sdk/data/azappconfig/utils_test.go#L53-L65
+
+## Amendment (2026-12-12): Key Vault per-service options and typed builders
+
+Chosen by the user in review of [#91](https://github.com/jeremymeng/cloazure/pull/91); implemented for [#94](https://github.com/jeremymeng/cloazure/issues/94).
+`:sanitizer-profile` is removed from `cloazure.test`. The Key Vault Secrets
+pilot declares the same replacement in its own test code
+(`cloazure.keyvault-secrets.sanitizers`) as `:sanitizers` plus
+`:remove-sanitizers ["AZSDK3430"]`, with the same `$..id` allow-list,
+installation order and confirmed removal, so its committed recording replays
+unchanged. `cloazure.test` exposes typed builders for the proxy sanitizer
+types service tests need (general regex, header regex, body key, general
+string and header removal) plus `allow-only-regex`. They validate their
+kebab-case options and reject unknown keys, so services no longer construct
+raw `{:Name :Body}` descriptors or duplicate helpers.

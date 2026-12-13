@@ -103,11 +103,20 @@ especially when they occur in unrelated JSON fields, URLs or text.
 Literal replacement also covers JSON-escaped and URL/form-encoded variants.
 Use the same sanitizer configuration for recording and playback.
 
-Additional proxy descriptors can be supplied through `:sanitizers`, for example:
+Additional proxy descriptors can be supplied through `:sanitizers`. Build them
+with the typed `cloazure.test` builders rather than raw `{:Name :Body}` maps:
+`general-regex-sanitizer`, `header-regex-sanitizer`, `body-key-sanitizer`,
+`general-string-sanitizer` and `remove-header-sanitizer`. Each takes a map of
+kebab-case options (`:regex`, `:key`, `:json-path`, `:target`, `:headers`,
+`:value` defaulting to `"Sanitized"`, `:group-for-replace` and
+`:condition {:uri-regex "..."}`) and rejects unknown or mistyped options.
+`allow-only-regex` builds a `:regex` that redacts any value not wholly matching
+an allowed (synthetic) pattern. For example:
 
 ```clojure
-{:sanitizers [{:Name "HeaderRegexSanitizer"
-               :Body {:key "x-custom-token" :value "Sanitized"}}]}
+{:sanitizers [(ct/header-regex-sanitizer {:key "x-custom-token"})
+              (ct/body-key-sanitizer {:json-path "$..id"
+                                      :regex (ct/allow-only-regex "pilot-[a-z0-9-]+")})]}
 ```
 
 This is not a general-purpose data-loss-prevention system. Binary bodies,
@@ -119,14 +128,12 @@ Exceptions are explicit and per session, each justified by an ADR 0020
 amendment. Use the same options for recording and playback.
 
 - `:remove-sanitizers ["AZSDKnnnn" ...]` removes those central sanitizers
-  removes those central sanitizers for that session after `:sanitizers`
+  for that session after `:sanitizers`
   installs narrower replacements, and requires the proxy to confirm each
   removal. Each service declares its own removals, justifies each ID in its
-  ADR and commits a sanitizer test over its recordings. App Configuration's
-  options live in `cloazure.appconfig.sanitizers`.
-- `:sanitizer-profile :key-vault-secrets` replaces the central `AZSDK3430`
-  rule for that session with one that preserves host-redacted `pilot-` secret
-  IDs and versions. All other IDs are redacted.
+  ADR and commits a sanitizer test over its recordings. For example, Key
+  Vault's options live in `cloazure.keyvault-secrets.sanitizers` and App
+  Configuration's in `cloazure.appconfig.sanitizers`.
 
 Sanitizers run inside the proxy before persistence and during playback
 matching; recordings are never hand-edited or post-processed.
