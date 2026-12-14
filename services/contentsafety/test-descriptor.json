@@ -1,0 +1,389 @@
+{
+  "auth": [
+    {
+      "in": "header",
+      "name": "Ocp-Apim-Subscription-Key",
+      "type": "api-key"
+    },
+    {
+      "scopes": [
+        "https://cognitiveservices.azure.com/.default"
+      ],
+      "type": "oauth2"
+    }
+  ],
+  "clients": {
+    "content-safety-client": {
+      "docs": "Analyze harmful content",
+      "endpoint": {
+        "params": [
+          {
+            "client-param": true,
+            "docs": "Supported Cognitive Services endpoints (protocol and hostname, for example:\nhttps://<resource-name>.cognitiveservices.azure.com).",
+            "in": "endpoint",
+            "name": "endpoint",
+            "required": true,
+            "style": null,
+            "type": {
+              "format": "url",
+              "kind": "string"
+            },
+            "wire": "endpoint"
+          }
+        ],
+        "template": "{endpoint}/contentsafety"
+      },
+      "name": "content-safety-client",
+      "operations": [
+        "analyze-text"
+      ],
+      "params": [
+        {
+          "client-param": true,
+          "default": "2024-09-01",
+          "docs": "The API version to use for this operation.",
+          "in": "query",
+          "name": "api-version",
+          "required": true,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "api-version"
+        }
+      ],
+      "parent": null
+    }
+  },
+  "descriptor-version": 1,
+  "operations": {
+    "analyze-text": {
+      "body": {
+        "content-types": [
+          "application/json"
+        ],
+        "mode": "param",
+        "param": {
+          "name": "body",
+          "required": true,
+          "type": {
+            "kind": "ref",
+            "name": "AnalyzeTextOptions"
+          }
+        }
+      },
+      "client": "content-safety-client",
+      "deprecated": false,
+      "docs": "A synchronous API for the analysis of potentially harmful text content. Currently, it supports four categories: Hate, SelfHarm, Sexual, and Violence.",
+      "error": null,
+      "http": {
+        "method": "post",
+        "path": "/text:analyze"
+      },
+      "kind": "basic",
+      "lro": null,
+      "name": "analyze-text",
+      "paging": null,
+      "params": [
+        {
+          "client-param": true,
+          "name": "api-version"
+        },
+        {
+          "client-param": false,
+          "constant": "application/json",
+          "in": "header",
+          "name": "content-type",
+          "required": true,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "Content-Type"
+        },
+        {
+          "client-param": false,
+          "constant": "application/json",
+          "in": "header",
+          "name": "accept",
+          "required": true,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "Accept"
+        }
+      ],
+      "responses": [
+        {
+          "content-types": [
+            "application/json"
+          ],
+          "headers": [],
+          "status": [
+            200
+          ],
+          "type": {
+            "kind": "ref",
+            "name": "AnalyzeTextResult"
+          }
+        }
+      ],
+      "wire": "analyzeText"
+    }
+  },
+  "provenance": {
+    "emitter": "handwritten-v1",
+    "spec-commit": "8513d2f7c2be555109b859088648d16db59b5a6d",
+    "spec-directory": "specification/cognitiveservices/data-plane/ContentSafety",
+    "spec-repo": "Azure/azure-rest-api-specs",
+    "tcgc": "not-generated",
+    "typespec-compiler": "not-generated"
+  },
+  "service": {
+    "api-version": "2024-09-01",
+    "api-versions": [
+      "2023-10-01",
+      "2024-09-01"
+    ],
+    "docs": "Test-only subset (analyzeText) of the Azure AI Content Safety data plane, written by hand for the API-key live test. Not a published cloazure-descriptors entry.",
+    "id": "contentsafety",
+    "resource-provider-namespace": "Microsoft.CognitiveServices",
+    "title": "ContentSafety Service"
+  },
+  "types": {
+    "AnalyzeTextOptions": {
+      "additional-properties": null,
+      "base": null,
+      "discriminator": null,
+      "discriminator-value": null,
+      "docs": "The text analysis request.",
+      "kind": "model",
+      "name": "AnalyzeTextOptions",
+      "properties": [
+        {
+          "docs": "The text to be analyzed. We support a maximum of 10k Unicode characters (Unicode code points) in the text of one request.",
+          "name": "text",
+          "read-only": false,
+          "required": true,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "text"
+        },
+        {
+          "docs": "The categories will be analyzed. If they are not assigned, a default set of analysis results for the categories will be returned.",
+          "name": "categories",
+          "read-only": false,
+          "required": false,
+          "type": {
+            "items": {
+              "kind": "ref",
+              "name": "TextCategory"
+            },
+            "kind": "array"
+          },
+          "wire": "categories"
+        },
+        {
+          "docs": "The names of blocklists.",
+          "name": "blocklist-names",
+          "read-only": false,
+          "required": false,
+          "type": {
+            "items": {
+              "kind": "string"
+            },
+            "kind": "array"
+          },
+          "wire": "blocklistNames"
+        },
+        {
+          "docs": "When set to true, further analyses of harmful content will not be performed in cases where blocklists are hit. When set to false, all analyses of harmful content will be performed, whether or not blocklists are hit.",
+          "name": "halt-on-blocklist-hit",
+          "read-only": false,
+          "required": false,
+          "type": {
+            "kind": "boolean"
+          },
+          "wire": "haltOnBlocklistHit"
+        },
+        {
+          "docs": "This refers to the type of text analysis output. If no value is assigned, the default value will be \"FourSeverityLevels\".",
+          "name": "output-type",
+          "read-only": false,
+          "required": false,
+          "type": {
+            "kind": "ref",
+            "name": "AnalyzeTextOutputType"
+          },
+          "wire": "outputType"
+        }
+      ],
+      "subtypes": {}
+    },
+    "AnalyzeTextOutputType": {
+      "docs": "The type of text analysis output.",
+      "extensible": true,
+      "kind": "enum",
+      "name": "AnalyzeTextOutputType",
+      "value-type": "string",
+      "values": [
+        {
+          "docs": "Output severities in four levels, the value could be 0,2,4,6.",
+          "name": "four-severity-levels",
+          "value": "FourSeverityLevels"
+        },
+        {
+          "docs": "Output severities in eight levels, the value could be 0,1,2,3,4,5,6,7.",
+          "name": "eight-severity-levels",
+          "value": "EightSeverityLevels"
+        }
+      ]
+    },
+    "AnalyzeTextResult": {
+      "additional-properties": null,
+      "base": null,
+      "discriminator": null,
+      "discriminator-value": null,
+      "docs": "The text analysis response.",
+      "kind": "model",
+      "name": "AnalyzeTextResult",
+      "properties": [
+        {
+          "docs": "The blocklist match details.",
+          "name": "blocklists-match",
+          "read-only": false,
+          "required": false,
+          "type": {
+            "items": {
+              "kind": "ref",
+              "name": "TextBlocklistMatch"
+            },
+            "kind": "array"
+          },
+          "wire": "blocklistsMatch"
+        },
+        {
+          "docs": "Analysis result for categories.",
+          "name": "categories-analysis",
+          "read-only": false,
+          "required": true,
+          "type": {
+            "items": {
+              "kind": "ref",
+              "name": "TextCategoriesAnalysis"
+            },
+            "kind": "array"
+          },
+          "wire": "categoriesAnalysis"
+        }
+      ],
+      "subtypes": {}
+    },
+    "TextBlocklistMatch": {
+      "additional-properties": null,
+      "base": null,
+      "discriminator": null,
+      "discriminator-value": null,
+      "docs": "The result of blocklist match.",
+      "kind": "model",
+      "name": "TextBlocklistMatch",
+      "properties": [
+        {
+          "docs": "The name of the matched blocklist.",
+          "name": "blocklist-name",
+          "read-only": false,
+          "required": true,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "blocklistName"
+        },
+        {
+          "docs": "The ID of the matched item.",
+          "name": "blocklist-item-id",
+          "read-only": false,
+          "required": true,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "blocklistItemId"
+        },
+        {
+          "docs": "The content of the matched item.",
+          "name": "blocklist-item-text",
+          "read-only": false,
+          "required": true,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "blocklistItemText"
+        }
+      ],
+      "subtypes": {}
+    },
+    "TextCategoriesAnalysis": {
+      "additional-properties": null,
+      "base": null,
+      "discriminator": null,
+      "discriminator-value": null,
+      "docs": "Text analysis result.",
+      "kind": "model",
+      "name": "TextCategoriesAnalysis",
+      "properties": [
+        {
+          "docs": "The text analysis category.",
+          "name": "category",
+          "read-only": false,
+          "required": true,
+          "type": {
+            "kind": "ref",
+            "name": "TextCategory"
+          },
+          "wire": "category"
+        },
+        {
+          "docs": "The value increases with the severity of the input content. The value of this field is determined by the output type specified in the request. The output type could be 'FourSeverityLevels' or 'EightSeverity Levels', and the output value can be 0, 2, 4, 6 or 0, 1, 2, 3, 4, 5, 6, or 7.",
+          "name": "severity",
+          "read-only": false,
+          "required": false,
+          "type": {
+            "kind": "int32"
+          },
+          "wire": "severity"
+        }
+      ],
+      "subtypes": {}
+    },
+    "TextCategory": {
+      "docs": "The harm category supported in Text content analysis.",
+      "extensible": true,
+      "kind": "enum",
+      "name": "TextCategory",
+      "value-type": "string",
+      "values": [
+        {
+          "docs": "The harm category for Text - Hate.",
+          "name": "hate",
+          "value": "Hate"
+        },
+        {
+          "docs": "The harm category for Text - SelfHarm.",
+          "name": "self-harm",
+          "value": "SelfHarm"
+        },
+        {
+          "docs": "The harm category for Text - Sexual.",
+          "name": "sexual",
+          "value": "Sexual"
+        },
+        {
+          "docs": "The harm category for Text - Violence.",
+          "name": "violence",
+          "value": "Violence"
+        }
+      ]
+    }
+  }
+}

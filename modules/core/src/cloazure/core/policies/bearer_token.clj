@@ -6,12 +6,12 @@
             [cloazure.core.credential.cache :as cache]
             [cloazure.core.errors :as errors]
             [cloazure.core.future :as future]
+            [cloazure.core.policies.auth :as auth]
             [clojure.string :as str])
   (:import (java.io InputStream)
-           (java.net URI URISyntaxException)
            (java.nio.charset CharacterCodingException CodingErrorAction StandardCharsets)
            (java.nio ByteBuffer)
-           (java.util Base64 Base64$Decoder Collections Map WeakHashMap)
+           (java.util Base64 Base64$Decoder)
            (java.util.concurrent CompletableFuture CompletionException ExecutionException)
            (java.util.function BiConsumer)))
 
@@ -30,18 +30,6 @@
 (defn- close-body [response]
   (when (instance? InputStream (:body response))
     (.close ^InputStream (:body response))))
-
-(defn- origin
-  "[scheme host port] of url, lower-cased, with the scheme's default port."
-  [url]
-  (try
-    (let [uri (URI. ^String url)
-          scheme (str/lower-case (or (.getScheme uri) ""))]
-      [scheme
-       (str/lower-case (or (.getHost uri) ""))
-       (if (= -1 (.getPort uri)) (if (= "https" scheme) 443 80) (.getPort uri))])
-    (catch URISyntaxException _
-      (throw (failure anomaly/incorrect "Invalid request URL")))))
 
 (defn- decode-claims
   "Decodes a base64 (standard or URL-safe, padding optional) claims value to
@@ -142,15 +130,13 @@
                 credential
                 (cache/token-cache credential (or cache-options {})))
         token-request (cond-> {:scopes scopes} tenant-id (assoc :tenant-id tenant-id))
-        ^Map origins (Collections/synchronizedMap (WeakHashMap.))]
+        check-origin (auth/origin-check)]
     (fn [next]
       (fn [request]
         (try
-          (let [call (get-in request [:cloazure/ctx :cancel])
-                [scheme :as current] (origin (:url request))
-                authorized (if call (or (.putIfAbsent origins call current) current) current)]
+          (let [[scheme same-origin?] (check-origin request)]
             (cond
-              (not= authorized current)
+              (not same-origin?)
               (next (cond-> request
                       (contains? (:headers request) "authorization")
                       (update :headers dissoc "authorization")))

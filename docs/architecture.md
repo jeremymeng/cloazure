@@ -113,7 +113,7 @@ Assembled order (a slot is skipped while its policy doesn't exist yet):
 4. `retry` (W1.3; exponential/fixed, `retry-after` / `retry-after-ms` / `x-ms-retry-after-ms` capped at `:max-delay-ms`, replays byte[]/String/function bodies; a plain InputStream body isn't retried and the last outcome carries `:cloazure/retry-skipped :non-replayable-body`; ADR 0005)
 5. `redirect` (opt-in)
 6. *per-retry user policies* (`:per-retry`)
-7. `auth` (W2.1; HTTPS only by default, explicit HTTP opt-in on the bearer policy; CAE claims challenge answered once and no token for a different origin after a redirect; ADR 0009. App Configuration HMAC, key and SAS credentials post-v0)
+7. `auth` (W2.1; HTTPS only by default, explicit HTTP opt-in on the bearer and API-key policies; CAE claims challenge answered once and no token or key for a different origin after a redirect; ADR 0009, ADR 0034. App Configuration HMAC and SAS credentials post-v0)
 8. `tracing` (W6.2, optional `otel` module via the client's `:pipeline :tracing`; one span per HTTP attempt; its operation-span policy leads the `:per-call` slot as `:tracing-operation`; ADR 0027)
 9. `logging` (W1.4; one record per attempt at debug; header/query values outside the Azure allow-lists become `REDACTED`; bodies are never read; ADR 0006)
 10. *before-transport user policies* (`:before-transport`)
@@ -190,6 +190,7 @@ The protocol lives in **core** (`cloazure.core.credential`), as in azure-core, s
 - **Token cache** in core (`cloazure.core.credential.cache`), keyed by scopes, tenant and claims. It refreshes proactively at `refresh-on`, or 5 minutes before expiry without one, in the background while the token is still valid. It is single-flight, to avoid a thundering herd (ADR 0009).
 - `identity-java` lets you use any `com.azure.core.credential.TokenCredential` (for example Java's full `DefaultAzureCredential`) as a cloazure credential.
 - `bearer-token-policy` lives in core (`cloazure.core.policies.bearer-token`).
+- **API keys** (ADR 0034): `cloazure.core.credential/key-credential` is a rotatable key (`update-key!`) that never prints. `cloazure.core.policies.api-key/api-key-policy` fills the `:auth` slot. It sets the named header on every attempt, follows the bearer policy's HTTPS-only rule and `:insecure-allow-credential-with-http?` opt-in, and never sends the key to a different origin. It also keeps the key out of logs, errors and the response's request copy. Only header keys are supported.
 
 ## 6. Service descriptor (the heart of the design)
 
@@ -348,7 +349,7 @@ A request is `{:method :path|:url :query :headers :body :opts}`. `:path` (sent a
     az/wait deref)                                                   ; LRO (W4.2, ADR 0024)
 (az/invoke kv {:op :get-secret :request {...} :opts {:return :response}})
 ```
-An operation succeeds only on a status its descriptor declares; any other status, including an undeclared 2xx, throws. Client parameters come from the request map, then `:params`/`:endpoint` (or `:api-version`), then the descriptor default. There is no implicit credential: an oauth2-only descriptor needs `:credential`, and the base layer needs `:scopes` with a credential. Pipeline defaults are retry and logging on, redirects and tracing off, and a shared JDK transport.
+An operation succeeds only on a status its descriptor declares; any other status, including an undeclared 2xx, throws. Client parameters come from the request map, then `:params`/`:endpoint` (or `:api-version`), then the descriptor default. There is no implicit credential: an oauth2-only descriptor needs `:credential`, and the base layer needs `:scopes` with a credential. For a descriptor that declares a header API key, `:credential` may be a `cloazure.core.credential/key-credential`. The credential type selects the scheme when both are declared, and `:api-key-header` overrides the descriptor's header name (ADR 0034). Pipeline defaults are retry and logging on, redirects and tracing off, and a shared JDK transport.
 
 Invocation map: `{:op kw, :request map, :opts map}`. `:opts` is the only place for per-call options, and client-level defaults use the same keys under `(az/client {... :opts {...}})`. Raw requests take the same `:opts`, except `:keys` and `:validate`.
 

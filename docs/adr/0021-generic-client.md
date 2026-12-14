@@ -123,7 +123,9 @@ Generated operations, the descriptor layer's analogue:
 9. **Defaults versus explicit options.** No implicit credential, as in
    every SDK: an oauth2-only descriptor needs `:credential`, and the base
    layer needs `:scopes` with a credential. Descriptor scopes are used
-   when present. api-key-only descriptors are `unsupported` for now. The
+   when present. api-key-only descriptors are `unsupported` for now
+   (superseded by [ADR 0034](0034-api-key-auth-policy.md): a key credential
+   selects header API-key auth). The
    pipeline has defaults like every SDK: user agent
    (`azsdk-clj-<service-id or client>/<version>`), request id, retry and
    logging on, redirects off (A§4.3), and one lazily created JDK

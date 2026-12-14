@@ -48,6 +48,7 @@
             [cloazure.core.lro :as core-lro]
             [cloazure.core.paging :as core-paging]
             [cloazure.core.pipeline :as pipeline]
+            [cloazure.core.policies.api-key :as api-key]
             [cloazure.core.policies.bearer-token :as bearer]
             [cloazure.core.policies.logging :as logging]
             [cloazure.core.policies.redirect :as redirect]
@@ -83,7 +84,8 @@
 ;; Options ---------------------------------------------------------------------
 
 (def ^:private client-keys
-  #{:descriptor :client :endpoint :params :api-version :credential :scopes :tenant-id :pipeline :opts})
+  #{:descriptor :client :endpoint :params :api-version :credential :scopes :tenant-id
+    :api-key-header :insecure-allow-credential-with-http? :pipeline :opts})
 
 (def ^:private descriptor-keys
   #{:descriptor :client :endpoint :params})
@@ -212,33 +214,68 @@
            (boolean (and (re-matches #"(?i)https?" (or (.getScheme uri) "")) (.getHost uri))))
          (catch Exception _ false))))
 
+(defn- unsupported-key-location!
+  []
+  (fail! anomaly/unsupported "Only header API-key authentication is supported" nil))
+
 (defn- auth-entry
-  [descriptor {:keys [credential scopes tenant-id]}]
-  (let [auth (:auth descriptor)
-        types (set (map :type auth))
-        scopes (or scopes (some #(when (= :oauth2 (:type %)) (:scopes %)) auth))]
+  [descriptor {:keys [credential scopes tenant-id api-key-header insecure-allow-credential-with-http?]}]
+  (let [{keys-auth :api-key oauth :oauth2 :as schemes} (group-by :type (:auth descriptor))
+        header-auth (filter #(= :header (:in %)) keys-auth)
+        anonymous? (or (empty? schemes) (contains? schemes :none))
+        key? (credential/key-credential? credential)
+        policy-options {:insecure-allow-credential-with-http? insecure-allow-credential-with-http?}]
     (when-not (or (nil? tenant-id) (string? tenant-id))
       (incorrect! ":tenant-id must be a string"))
+    (when-not (or (nil? insecure-allow-credential-with-http?) (boolean? insecure-allow-credential-with-http?))
+      (incorrect! ":insecure-allow-credential-with-http? must be a boolean"))
+    (when (and (some? api-key-header) (not key?))
+      (incorrect! ":api-key-header requires an API-key :credential"))
     (cond
-      credential
-      (do (when-not (satisfies? credential/TokenCredential credential)
-            (incorrect! ":credential must implement cloazure.core.credential/TokenCredential"))
-          (when-not (and (sequential? scopes) (seq scopes))
-            (incorrect! (if descriptor
-                          "The descriptor declares no oauth2 scopes; pass :scopes"
-                          "A :credential needs :scopes, e.g. [\"https://management.azure.com/.default\"]")))
-          {:name :auth
-           :policy (bearer/bearer-token-policy credential (cond-> {:scopes (vec scopes)}
-                                                            tenant-id (assoc :tenant-id tenant-id)))})
+      key?
+      (do
+        (when-not (seq keys-auth)
+          (incorrect! "An API-key :credential needs an API-key descriptor"))
+        (when-not (seq header-auth)
+          (unsupported-key-location!))
+        (when (or (some? scopes) (some? tenant-id))
+          (incorrect! ":scopes and :tenant-id are only for a token :credential"))
+        (when (and (nil? api-key-header) (> (count header-auth) 1))
+          (incorrect! "The descriptor declares multiple API-key headers; pass :api-key-header"))
+        {:name :auth
+         :policy (api-key/api-key-policy credential
+                                         (assoc policy-options :header (if (nil? api-key-header)
+                                                                         (:name (first header-auth))
+                                                                         api-key-header)))})
 
-      (or (nil? descriptor) (empty? auth) (contains? types :none)) nil
+      (satisfies? credential/TokenCredential credential)
+      (let [scopes (or scopes (:scopes (first oauth)))]
+        (when (and (seq keys-auth) (empty? oauth) (not anonymous?))
+          (incorrect! "This service needs an API-key :credential, not a token credential"))
+        (when-not (and (sequential? scopes) (seq scopes))
+          (incorrect! (if descriptor
+                        "The descriptor declares no oauth2 scopes; pass :scopes"
+                        "A :credential needs :scopes, e.g. [\"https://management.azure.com/.default\"]")))
+        {:name :auth
+         :policy (bearer/bearer-token-policy credential (assoc policy-options :scopes (vec scopes) :tenant-id tenant-id))})
 
-      (contains? types :oauth2)
+      (some? credential)
+      (incorrect! ":credential must be a TokenCredential or a KeyCredential")
+
+      anonymous? nil
+
+      (and (seq oauth) (seq header-auth))
+      (incorrect! "This service needs a token or API-key :credential")
+
+      (seq oauth)
       (incorrect! "This service needs a :credential (for example cloazure.identity/default-credential)")
 
-      :else (fail! anomaly/unsupported
-                   (str "Unsupported auth " (pr-str (vec (sort types))) "; only oauth2 is supported")
-                   nil))))
+      (seq header-auth)
+      (incorrect! "This service needs an API-key :credential (cloazure.core.credential/key-credential)")
+
+      (seq keys-auth) (unsupported-key-location!)
+
+      :else (fail! anomaly/unsupported "Unsupported descriptor authentication scheme" nil))))
 
 (defn- assemble-pipeline
   [descriptor pipeline-opts auth]
@@ -380,9 +417,13 @@
      :api-version  added as the api-version query parameter of `request`s
                    that don't set it, and the default for a descriptor's
                    :api-version client parameter
-     :credential   a cloazure.core.credential/TokenCredential; there is no
-                   implicit default credential
-     :scopes       token scopes; required with a credential unless the
+     :credential   a TokenCredential or a key-credential from
+                   cloazure.core.credential; its type selects the scheme
+                   when a descriptor supports both. No implicit default.
+     :api-key-header overrides a descriptor's API-key header name
+     :insecure-allow-credential-with-http? allow clear-text credentials on HTTP
+                   (false by default; use only with trusted endpoints)
+     :scopes       token scopes; required with a token credential unless the
                    descriptor declares oauth2 scopes
      :tenant-id    tenant passed to the credential
      :pipeline     {:retry     retry-policy options, or false to disable
@@ -400,7 +441,7 @@
    Descriptor layer (optional):
      :descriptor   a descriptor from cloazure.descriptor.load; enables `ops`,
                    `doc`, `invoke` and `invoke-async`. A credential is then
-                   required when the descriptor's auth is oauth2 only.
+                   required when the descriptor declares auth but not :none.
      :client       the descriptor client (keyword); defaults to the only root
      :params       client parameters keyed by name, e.g. :subscription-id
                    (endpoint parameters are accepted here too). Each request
@@ -581,10 +622,11 @@
    been thrown under :cloazure/error."
   [response decode-error]
   (let [bytes (body/->bytes (:body response))
-        data (ex-data (errors/response->ex-info (assoc response :body bytes)))]
+        data (ex-data (errors/response->ex-info (assoc response :body bytes)))
+        safe-bytes (get-in data [:cloazure/response :body])]
     {:status (:status response)
      :headers (:headers response)
-     :body (or (decode-error bytes data) (:body data))
+     :body (or (decode-error safe-bytes data) (:body data))
      :cloazure/error (dissoc data :cloazure/response)}))
 
 (defn- handle

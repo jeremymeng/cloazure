@@ -178,6 +178,12 @@
                                              (catch Exception _ text))
              :else text))))
 
+     (defn ^:no-doc with-error-body-redactor
+       "Attaches `redact` (string -> string) to `response`. response->ex-info
+       applies it to the error body and message."
+       [response redact]
+       (vary-meta response assoc ::redact-error-body redact))
+
      (defn response->ex-info
        "Turns a non-success wire response into an ex-info (architecture 4.4,
         ADR 0007). Reads and closes an InputStream body. ex-data has:
@@ -203,7 +209,14 @@
         exception."
        [response]
        (let [{:keys [status headers body]} response
+             redact (::redact-error-body (meta response))
              [bytes read-error] (read-body body)
+             bytes (if (and redact bytes)
+                     (let [encoding (charset headers)
+                           text (String. ^bytes bytes encoding)
+                           ^String sanitized (redact text)]
+                       (if (= text sanitized) bytes (.getBytes sanitized encoding)))
+                     bytes)
              decoded (decode-body bytes headers)
              {:keys [error code message]} (parse-error decoded)
              error-code (or (not-empty (get headers "x-ms-error-code")) code)
@@ -213,7 +226,8 @@
                            :cognitect.anomalies/message message
                            :status status
                            :headers headers
-                           :cloazure/response (assoc response :body bytes)}
+                           :cloazure/response (with-meta (assoc response :body bytes)
+                                                (dissoc (meta response) ::redact-error-body))}
                     (some? decoded) (assoc :body decoded)
                     error-code (assoc :error-code error-code)
                     error (assoc :error error)
@@ -223,5 +237,8 @@
                     (:cloazure/retry-skipped (meta response))
                     (assoc :cloazure/retry-skipped (:cloazure/retry-skipped (meta response))))
              ^Throwable ex (ex-info (str "HTTP " status (when error-code (str " " error-code)) ": " message) data)]
-         (when read-error (.addSuppressed ex read-error))
+         (when read-error
+           (.addSuppressed ex (if redact
+                                (ex-info (redact (or (ex-message read-error) "Could not read error response")) {})
+                                read-error)))
          ex))))
