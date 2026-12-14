@@ -1,6 +1,12 @@
-// Azure Load Testing resource for cloazure live tests (docs/architecture.md section 10).
-// The pilot deploys this into a dedicated cloazure-test-loadtesting-<id> group
-// and deletes the group afterwards. Load Testing resources have no soft delete.
+// Disposable resources for the cloazure Load Testing live test
+// (docs/architecture.md section 10). A subscription-scope deployment creates
+// the dedicated cloazure-test-loadtesting-<id> group, then deploys the Load
+// Testing resource and its role assignment into it. The pilot deletes the
+// group and this deployment record afterwards.
+targetScope = 'subscription'
+
+@description('Name of the new resource group; the pilot refuses to reuse an existing group.')
+param groupName string
 
 @description('Object ID of the principal that runs the live tests; granted Load Test Contributor on the resource.')
 param testPrincipalId string
@@ -8,29 +14,24 @@ param testPrincipalId string
 @description('Known before deployment so the pilot can name it in diagnostics.')
 param resourceName string
 
-param location string = resourceGroup().location
+param location string = deployment().location
 
-// Load Test Contributor (built-in role): create, update and delete tests.
-var contributorRoleId = '749a398d-560b-491b-bb21-08924219302e'
-
-resource loadTest 'Microsoft.LoadTestService/loadTests@2022-12-01' = {
-  name: resourceName
+resource group 'Microsoft.Resources/resourceGroups@2024-03-01' = {
+  name: groupName
   location: location
   tags: {
     purpose: 'cloazure-live-test'
   }
-  properties: {
-    description: 'cloazure live test resource'
+}
+
+module loadTest 'load-test.bicep' = {
+  name: 'cloazure-loadtesting'
+  scope: group
+  params: {
+    testPrincipalId: testPrincipalId
+    resourceName: resourceName
+    location: location
   }
 }
 
-resource contributor 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
-  scope: loadTest
-  name: guid(loadTest.id, testPrincipalId, contributorRoleId)
-  properties: {
-    roleDefinitionId: subscriptionResourceId('Microsoft.Authorization/roleDefinitions', contributorRoleId)
-    principalId: testPrincipalId
-  }
-}
-
-output dataPlaneUri string = loadTest.properties.dataPlaneURI
+output dataPlaneUri string = loadTest.outputs.dataPlaneUri

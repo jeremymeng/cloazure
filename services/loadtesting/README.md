@@ -40,12 +40,14 @@ The fixture requires `AZURE_TENANT_ID` and `AZURE_SUBSCRIPTION_ID` in the
 environment; it has no fallback. `CLOAZURE_TEST_LOCATION` defaults to
 `westus2`.
 
-The fixture always deploys a new resource group and Load Testing resource from
-`test-resources.bicep`, and gives the test principal Load Test Contributor on
-the resource. It then waits up to 15 minutes for data-plane access before the
-scenario starts. Cleanup runs in `finally`, deletes the group and verifies it
-no longer exists. Load Testing has no soft delete. A cleanup failure fails the
-run and names the test group.
+The fixture always creates a new resource group and Load Testing resource with
+the subscription-scope `test-resources.bicep`, which declares the group and
+deploys `load-test.bicep` into it. That module gives the test principal Load
+Test Contributor on the resource. The fixture then waits up to 15 minutes for
+data-plane access before the scenario starts. Cleanup runs in `finally`: it
+deletes the group and the subscription deployment record and verifies both are
+gone. Load Testing has no soft delete. A cleanup failure fails the run and
+names the test group.
 
 Recording and playback use `cloazure.loadtesting.sanitizers/recording-options`.
 These add to the central sanitizers and remove none. They sanitize the

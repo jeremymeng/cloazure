@@ -74,11 +74,19 @@
 (defn- group-exists? [subscription group]
   (= "true" (az-cli "group" "exists" "--subscription" subscription "--name" group)))
 
-(defn- cleanup! [subscription group]
+(defn- deployment-exists? [subscription deployment]
+  (not (str/blank? (az-cli "deployment" "sub" "list" "--subscription" subscription
+                           "--query" (str "[?name=='" deployment "'].name | [0]") "--output" "tsv"))))
+
+(defn- cleanup! [subscription group deployment]
   (when (group-exists? subscription group)
     (az-cli "group" "delete" "--subscription" subscription "--name" group "--yes" "--output" "none"))
+  (when (deployment-exists? subscription deployment)
+    (az-cli "deployment" "sub" "delete" "--subscription" subscription "--name" deployment))
   (when (group-exists? subscription group)
-    (throw (ex-info "The test resource group still exists after deletion" {}))))
+    (throw (ex-info "The test resource group still exists after deletion" {})))
+  (when (deployment-exists? subscription deployment)
+    (throw (ex-info "The subscription deployment record still exists after deletion" {}))))
 
 (defn- await-data-access!
   "Waits for the data-plane role assignment to propagate, outside any recording.
@@ -99,9 +107,10 @@
           :else (throw (ex-info "Load Testing data-plane access was not granted" {:status status})))))))
 
 (defn with-resource
-  "Deploys an isolated Azure Load Testing resource into a new resource group,
-   waits for its data-plane role assignment, calls f with its endpoint and
-   credential, then deletes the group and verifies it is gone. The tenant and
+  "Deploys a new resource group and an isolated Azure Load Testing resource
+   with a subscription-scope Bicep deployment, waits for its data-plane role
+   assignment, calls f with its endpoint and credential, then deletes the group
+   and the deployment record and verifies both are gone. The tenant and
    subscription come from AZURE_TENANT_ID and AZURE_SUBSCRIPTION_ID only."
   [f]
   (let [tenant (required-env "AZURE_TENANT_ID")
@@ -111,6 +120,7 @@
             (throw (ex-info "CLOAZURE_TEST_LOCATION must be an Azure region name" {})))
         id (str/replace (str (UUID/randomUUID)) "-" "")
         group (str "cloazure-test-loadtesting-" (subs id 0 16))
+        deployment group
         resource (str "cloazurelt" (subs id 0 14))
         credential (identity/azure-cli-credential {:tenant-id tenant :process-timeout-ms 30000})
         principal (principal-id credential)
@@ -118,12 +128,11 @@
     (when (group-exists? subscription group)
       (throw (ex-info "Refusing to use an existing resource group for the pilot" {})))
     (try
-      (az-cli "group" "create" "--subscription" subscription "--name" group "--location" location
-              "--tags" "purpose=cloazure-live-test" "--output" "none")
-      (let [host (az-cli "deployment" "group" "create" "--subscription" subscription
-                         "--resource-group" group "--name" "cloazure-loadtesting"
+      (let [host (az-cli "deployment" "sub" "create" "--subscription" subscription
+                         "--location" location "--name" deployment
                          "--template-file" (str (io/file "services" "loadtesting" "test-resources.bicep"))
-                         "--parameters" (str "testPrincipalId=" principal) (str "resourceName=" resource)
+                         "--parameters" (str "groupName=" group) (str "testPrincipalId=" principal)
+                         (str "resourceName=" resource) (str "location=" location)
                          "--query" "properties.outputs.dataPlaneUri.value" "--output" "tsv")
             endpoint (-> host (str/replace #"^https://" "") (str/replace #"/$" ""))]
         (when-not (re-matches #"(?i)[a-z0-9.-]+\.cnt-prod\.loadtesting\.azure\.com" endpoint)
@@ -135,7 +144,7 @@
         (throw error))
       (finally
         (try
-          (cleanup! subscription group)
+          (cleanup! subscription group deployment)
           (println "Load Testing pilot cleanup verified for" group)
           (catch Throwable error
             (let [cleanup-error (ex-info (str "Load Testing cleanup failed for " group) {} error)]
