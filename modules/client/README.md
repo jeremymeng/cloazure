@@ -29,3 +29,33 @@ validates the map and checks encoding locally. It does not call Azure or
 produce a result example. Replace the synthetic values with real ones before
 using the map in `az/invoke`; valid Clojure data may still fail Azure service
 rules. See [ADR 0032](../../docs/adr/0032-request-examples.md).
+
+## API-key authentication
+
+For a descriptor that declares a header API key
+(`{"type":"api-key","in":"header","name":"…"}`), pass a key credential:
+
+```clojure
+(require '[cloazure.core.credential :as credential])
+
+(def key (credential/key-credential (System/getenv "CONTENT_SAFETY_KEY")))
+(def cs (az/client {:descriptor descriptor
+                    :endpoint "https://<account>.cognitiveservices.azure.com"
+                    :credential key}))
+
+(credential/update-key! key new-key) ; rotate in place; the next attempt uses it
+```
+
+- The credential type selects the scheme. When a descriptor declares both
+  oauth2 and an API key, pass either a `TokenCredential` or a key credential.
+- `:api-key-header` overrides the header name. It's required when a
+  descriptor declares more than one API-key header.
+- Keys are only sent over HTTPS. `:insecure-allow-credential-with-http? true`
+  allows HTTP for trusted endpoints, such as local emulators; the key is then
+  sent in clear text.
+- The key is never sent to a different origin after a redirect.
+- The key is redacted from logs, error messages and data, and from the
+  response's request copy. Its credential never prints.
+- Query and cookie API keys are `unsupported`.
+
+See [ADR 0034](../../docs/adr/0034-api-key-auth-policy.md).

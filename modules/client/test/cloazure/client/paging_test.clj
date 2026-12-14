@@ -45,7 +45,7 @@
 (defn- sent
   [request]
   (-> (select-keys request [:method :url :query :headers])
-      (update :headers #(dissoc % "authorization" "user-agent" "x-ms-client-request-id"))))
+      (update :headers #(dissoc % "authorization" "x-api-key" "user-agent" "x-ms-client-request-id"))))
 
 (defn- failure
   [f]
@@ -93,7 +93,7 @@
              (mapv sent @transport))))))
 
 (deftest continuation-fixture
-  (let [auth {:credential fake-credential :scopes ["https://example.test/.default"]}]
+  (let [auth {:credential (credential/key-credential "paging-test-key")}]
     (testing "header continuation token"
       (let [transport (tt/test-transport [(json-response {"value" [1 2]} {"x-ms-continuation" "page-2"})
                                           (json-response {"value" [3]})])

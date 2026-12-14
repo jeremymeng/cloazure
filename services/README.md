@@ -8,5 +8,7 @@ One directory per service, for example `services/keyvault-secrets/`:
 - `recordings/`: test-proxy recordings, produced only from live runs.
 
 Descriptors are not stored here; they live in `jeremymeng/cloazure-descriptors`.
+The one exception is `contentsafety/test-descriptor.json`, a hand-written,
+test-only descriptor for the API-key live test (see its README).
 See [`docs/architecture.md`](../docs/architecture.md) §3 and §10. The pilot
 directories are added by work items W5.2–W5.4 in [`docs/plan.md`](../docs/plan.md).

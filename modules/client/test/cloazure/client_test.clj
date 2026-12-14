@@ -37,6 +37,7 @@
 (def ^:private kv-golden (delay (load/from-file (io/file goldens "keyvault.secrets" "7.6.json"))))
 (def ^:private appconfig-golden (delay (load/from-file (io/file goldens "appconfig" "2024-09-01.json"))))
 (def ^:private arm-golden (delay (load/from-file (io/file goldens "arm.resources" "2025-04-01.json"))))
+(def ^:private key-descriptor (delay (load/from-file (io/file fixtures "paging-continuation.json"))))
 
 (defn- fake-credential
   ([] (fake-credential (atom [])))
@@ -67,7 +68,7 @@
     (vector? x) (mapv comparable x)
     :else x))
 
-(def ^:private pipeline-headers #{"authorization" "user-agent" "x-ms-client-request-id"})
+(def ^:private pipeline-headers #{"authorization" "x-api-key" "user-agent" "x-ms-client-request-id"})
 
 (defn- sent
   "The wire request as the codec examples state it: before auth, telemetry
@@ -106,8 +107,11 @@
               client (az/client (cond-> {:descriptor descriptor
                                          :params client-params
                                          :pipeline {:transport transport}}
-                                  (not (contains? auth-types :none))
-                                  (assoc :credential (fake-credential) :scopes ["https://example.test/.default"])))
+                                  (contains? auth-types :oauth2)
+                                  (assoc :credential (fake-credential) :scopes ["https://example.test/.default"])
+
+                                  (= #{:api-key} auth-types)
+                                  (assoc :credential (credential/key-credential "fixture-test-key"))))
               decoded (az/invoke client {:op (keyword operation) :request request})
               [actual] @transport]
           (is (= (comparable wire-request) (comparable (sent actual))))
@@ -306,9 +310,8 @@
       (let [e (failure #(az/client {:descriptor @kv-mini :endpoint "x"}))]
         (is (= anomaly/incorrect (:cognitect.anomalies/category e)))
         (is (re-find #":credential" (:cognitect.anomalies/message e)))))
-    (testing "api-key-only services are unsupported without a credential and scopes"
-      (is (= anomaly/unsupported
-             (category #(az/client {:descriptor (load/from-file (io/file fixtures "paging-continuation.json"))})))))
+    (testing "api-key services need an explicit key credential"
+      (is (= anomaly/incorrect (category #(az/client {:descriptor @key-descriptor})))))
     (testing "defaults: endpoint parameter default, retry, logging, no redirect"
       (let [c (az/client {:descriptor @arm-golden :credential (fake-credential) :pipeline {:transport transport}})]
         (is (= [:user-agent :request-id :retry :auth :logging] (mapv :name (:pipeline c))))
@@ -319,6 +322,70 @@
                           :pipeline {:transport transport :retry false :logging false :redirect true
                                      :policies [policy]}})]
         (is (= [:user-agent :request-id :redirect :mine :auth] (mapv :name (:pipeline c))))))))
+
+(deftest descriptor-api-key-auth-and-rotation
+  (let [key (credential/key-credential "first-test-key")
+        transport (tt/test-transport (repeat 2 {:status 200 :headers {} :body nil}))
+        client (az/client {:descriptor @key-descriptor :credential key
+                           :pipeline {:transport transport}})
+        call #(az/invoke client {:op :list-items :opts {:return :raw}})]
+    (call)
+    (credential/update-key! key "second-test-key")
+    (call)
+    (is (= ["first-test-key" "second-test-key"]
+           (mapv #(get-in % [:headers "x-api-key"]) @transport)))
+    (is (not-any? #(contains? (:headers %) "authorization") @transport))))
+
+(deftest descriptor-auth-selection
+  (let [both (load/from-file (io/file "services" "contentsafety" "test-descriptor.json"))
+        ok (fn [] (tt/test-transport [{:status 200 :headers {"content-type" "application/json"}
+                                       :body "{\"categoriesAnalysis\":[]}"}]))
+        send (fn [options]
+               (let [transport (ok)]
+                 (az/invoke (az/client (merge {:descriptor both :endpoint "https://cs.example.test"
+                                               :pipeline {:transport transport}}
+                                              options))
+                            {:op :analyze-text :request {:body {:text "x"}}})
+                 (first @transport)))]
+    (testing "with oauth2 and api-key declared, the credential type selects the scheme"
+      (let [keyed (send {:credential (credential/key-credential "k1")})
+            seen (atom [])
+            bearer (send {:credential (fake-credential seen)})]
+        (is (= "k1" (get-in keyed [:headers "ocp-apim-subscription-key"])))
+        (is (not (contains? (:headers keyed) "authorization")))
+        (is (= "Bearer fake-token" (get-in bearer [:headers "authorization"])))
+        (is (not (contains? (:headers bearer) "ocp-apim-subscription-key")))
+        (is (= [{:scopes ["https://cognitiveservices.azure.com/.default"]}] @seen))))
+    (testing ":api-key-header overrides the descriptor's header name"
+      (let [sent (send {:credential (credential/key-credential "k2") :api-key-header "X-Custom-Key"})]
+        (is (= "k2" (get-in sent [:headers "x-custom-key"])))
+        (is (not (contains? (:headers sent) "ocp-apim-subscription-key")))))
+    (testing "invalid combinations are incorrect"
+      (doseq [options [{:credential (fake-credential) :api-key-header "x"}
+                       {:credential (credential/key-credential "k") :scopes ["s"]}
+                       {:credential (credential/key-credential "k") :insecure-allow-credential-with-http? "yes"}]]
+        (is (= anomaly/incorrect (category #(send options))) (pr-str (dissoc options :credential))))
+      (is (= anomaly/incorrect (category #(az/client {:descriptor both}))))
+      (is (= anomaly/incorrect (category #(az/client {:descriptor @kv-mini :endpoint "x"
+                                                      :credential (credential/key-credential "k")})))
+          "An oauth2-only service rejects an API key")
+      (is (= anomaly/incorrect
+             (category #(az/client {:descriptor (update @key-descriptor :auth conj
+                                                        {:type :api-key :in :header :name "x-other"})
+                                    :credential (credential/key-credential "k")})))
+          "Several API-key headers need :api-key-header"))
+    (testing "query and cookie API keys are unsupported"
+      (doseq [location [:query :cookie]
+              :let [descriptor (assoc @key-descriptor :auth [{:type :api-key :in location :name "key"}])]]
+        (is (= anomaly/unsupported (category #(az/client {:descriptor descriptor}))))
+        (is (= anomaly/unsupported
+               (category #(az/client {:descriptor descriptor :credential (credential/key-credential "k")}))))))
+    (testing "HTTP endpoints need the explicit opt-in"
+      (is (= anomaly/incorrect
+             (category #(send {:credential (credential/key-credential "k") :endpoint "http://localhost:5000"}))))
+      (is (= "k" (get-in (send {:credential (credential/key-credential "k") :endpoint "http://localhost:5000"
+                                :insecure-allow-credential-with-http? true})
+                         [:headers "ocp-apim-subscription-key"]))))))
 
 (deftest auth-policy
   (let [seen (atom [])
