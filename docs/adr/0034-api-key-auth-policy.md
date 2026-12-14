@@ -1,6 +1,6 @@
 # ADR 0034: API-key credential and policy
 
-- Status: proposed (for the user's review)
+- Status: accepted (reviewed by the user on 2026-12-14; see "Review outcome")
 - Date: 2026-12-14
 - Work item: [#109](https://github.com/jeremymeng/cloazure/issues/109), split
   out of [#81](https://github.com/jeremymeng/cloazure/issues/81)
@@ -153,6 +153,19 @@ Search is used as the example client because every language ships one with both 
    (decision 6, a behavior change), or still build a bearer pipeline?
 5. Can a test-only descriptor live under `services/contentsafety/` until a
    published descriptor exists (decision 8)?
+
+## Review outcome (2026-12-14)
+
+The user accepted this ADR as written, with no changes:
+
+1. The credential type selects the scheme; `:api-key-header` overrides the
+   header name: accepted.
+2. Cross-origin key stripping stays: accepted.
+3. No prefix option until a descriptor needs one: accepted.
+4. A token credential on an api-key-only descriptor fails as `incorrect`
+   (behavior change): accepted.
+5. The test-only Content Safety descriptor lives under
+   `services/contentsafety/` until a published descriptor exists: accepted.
 
 [net-cred]: https://github.com/Azure/azure-sdk-for-net/blob/7b0f239bce1d91cbb6056c99c13bfe7fee10584b/sdk/core/Azure.Core/src/AzureKeyCredential.cs#L13-L43
 [net-policy]: https://github.com/Azure/azure-sdk-for-net/blob/7b0f239bce1d91cbb6056c99c13bfe7fee10584b/sdk/core/Azure.Core/src/Shared/AzureKeyCredentialPolicy.cs#L44-L48

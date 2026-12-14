@@ -190,7 +190,7 @@ The protocol lives in **core** (`cloazure.core.credential`), as in azure-core, s
 - **Token cache** in core (`cloazure.core.credential.cache`), keyed by scopes, tenant and claims. It refreshes proactively at `refresh-on`, or 5 minutes before expiry without one, in the background while the token is still valid. It is single-flight, to avoid a thundering herd (ADR 0009).
 - `identity-java` lets you use any `com.azure.core.credential.TokenCredential` (for example Java's full `DefaultAzureCredential`) as a cloazure credential.
 - `bearer-token-policy` lives in core (`cloazure.core.policies.bearer-token`).
-- **API keys** (ADR 0034, proposed): `cloazure.core.credential/key-credential` is a rotatable key (`update-key!`) that never prints. `cloazure.core.policies.api-key/api-key-policy` fills the `:auth` slot. It sets the named header on every attempt, follows the bearer policy's HTTPS-only rule and `:insecure-allow-credential-with-http?` opt-in, and never sends the key to a different origin. It also keeps the key out of logs, errors and the response's request copy. Only header keys are supported.
+- **API keys** (ADR 0034): `cloazure.core.credential/key-credential` is a rotatable key (`update-key!`) that never prints. `cloazure.core.policies.api-key/api-key-policy` fills the `:auth` slot. It sets the named header on every attempt, follows the bearer policy's HTTPS-only rule and `:insecure-allow-credential-with-http?` opt-in, and never sends the key to a different origin. It also keeps the key out of logs, errors and the response's request copy. Only header keys are supported.
 
 ## 6. Service descriptor (the heart of the design)
 
