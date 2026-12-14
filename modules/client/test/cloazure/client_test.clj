@@ -11,7 +11,10 @@
             [cloazure.core.serde.body :as body]
             [cloazure.core.serde.json :as json]
             [cloazure.core.test-transport :as tt]
-            [cloazure.descriptor.load :as load])
+            [cloazure.descriptor.codec :as codec]
+            [cloazure.descriptor.load :as load]
+            [cloazure.malli :as cm]
+            [malli.core :as m])
   (:import (clojure.lang ExceptionInfo)
            (java.io ByteArrayInputStream File InputStream)
            (java.nio.charset StandardCharsets)
@@ -32,6 +35,7 @@
 
 (def ^:private kv-mini (delay (load/from-file (io/file fixtures "kv-secrets-mini.json"))))
 (def ^:private kv-golden (delay (load/from-file (io/file goldens "keyvault.secrets" "7.6.json"))))
+(def ^:private appconfig-golden (delay (load/from-file (io/file goldens "appconfig" "2024-09-01.json"))))
 (def ^:private arm-golden (delay (load/from-file (io/file goldens "arm.resources" "2025-04-01.json"))))
 
 (defn- fake-credential
@@ -360,6 +364,58 @@
         (is (not (contains? (az/doc client :get-secret) :malli)))))
     (is (= anomaly/incorrect (category #(az/doc client :nope))))
     (is (= anomaly/incorrect (category #(az/doc sub :get-secret))) "sub-clients narrow operations")))
+
+(deftest request-examples
+  (let [transport (tt/test-transport [])]
+    (doseq [[descriptor config sub op path-key]
+            [[@kv-golden {:endpoint "https://myvault.vault.azure.net"} nil :set-secret (constantly :secret-name)]
+             [@appconfig-golden {:endpoint "https://example.azconfig.io"} nil :put-key-value (constantly :key)]
+             [@arm-golden {:params {:subscription-id "bound"}} :resources :resources-create-or-update
+              {:kebab :resource-group-name :wire :resourceGroupName}]]
+            key-style [:kebab :wire]]
+      (testing (str op " in " key-style " style")
+        (let [opts {:keys key-style}
+              root (az/client (merge {:descriptor descriptor
+                                      :credential (fake-credential)
+                                      :pipeline {:transport transport}
+                                      :opts opts}
+                                     config))
+              client (if sub (az/sub-client root sub) root)
+              sample (az/example client op)
+              other (az/example client op {:seed 19 :size 4})]
+          (is (= sample (az/example client (name op) {:seed 42 :size 6})))
+          (is (not= sample other))
+          (is (some map? (map (if (= op :put-key-value) :entity :parameters) [sample other])))
+          (doseq [request [sample other]]
+            (is (string? (get request (path-key key-style))))
+            (is (m/validate (:request (cm/operation-schemas descriptor op opts)) request))
+            (let [encoded (codec/encode-request descriptor op (:client-params client) request opts)]
+              (is (= :put (:method encoded)))
+              (when-let [endpoint (:endpoint config)]
+                (is (= endpoint (:endpoint encoded))))
+              (when sub
+                (is (str/starts-with? (:path encoded) "/subscriptions/bound/"))
+                (is (not (contains? request (if (= :wire key-style) :subscriptionId :subscription-id))))))))))
+    (is (empty? @transport) "example generation never sends a request")))
+
+(deftest request-example-errors
+  (let [client (kv-client (tt/test-transport []))
+        sub (az/sub-client client :deleted-secrets)
+        resolve! requiring-resolve
+        missing (fn [sym f]
+                  (with-redefs [requiring-resolve (fn [requested]
+                                                    (if (= sym requested)
+                                                      (throw (java.io.FileNotFoundException. "absent"))
+                                                      (resolve! requested)))]
+                    (failure f)))]
+    (doseq [[sym dependency] [['cloazure.malli/request-example "cloazure-malli"]
+                              ['clojure.test.check.generators/generate "org.clojure/test.check"]]]
+      (let [data (missing sym #(az/example client :set-secret))]
+        (is (= anomaly/incorrect (:cognitect.anomalies/category data)))
+        (is (str/includes? (:cognitect.anomalies/message data) dependency))))
+    (doseq [[c op] [[client :no-such-op] [sub :set-secret]]]
+      (is (= (az/ops c) (:cloazure.client/ops (failure #(az/example c op))))))
+    (is (= anomaly/incorrect (category #(az/example client :set-secret {:size -1}))))))
 
 (deftest per-call-options
   (let [transport (tt/test-transport (repeat 3 {:status 200 :headers {"content-type" "application/json"} :body "{\"value\":\"v\",\"contentType\":\"c\"}"}))

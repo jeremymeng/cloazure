@@ -339,6 +339,7 @@ A request is `{:method :path|:url :query :headers :body :opts}`. `:path` (sent a
 
 (az/ops kv)                                   ; => [:get-secret :set-secret ...]
 (az/doc kv :get-secret)                        ; docs + param/result types as data, plus :malli request/result forms with cloazure.malli
+(az/example kv :set-secret)                   ; synthetic request map, with cloazure.malli and test.check
 (az/invoke kv {:op :get-secret :request {:secret-name "foo"}})       ; sync, throws on error
 (az/invoke-async kv {:op :get-secret :request {...}})              ; CompletableFuture
 (az/items kv {:op :get-secrets})                                     ; lazy seq via paging (W4.1)
@@ -389,6 +390,7 @@ Shared API-surface fixes (names, access, client layout) are TCGC decorators in t
 - Malli schemas are derived from descriptor `:types` ([ADR 0025](adr/0025-malli-schemas.md)). Each operation gets a closed `[:map ...]` request schema, keyed as the codec keys requests, and a result schema for its decoded body. `(cloazure.malli/operation-schemas descriptor op {:keys :kebab})` returns `{:request <Schema> :result <Schema>}`; it is the provider for `doc` and `defservice`'s `:malli/schema` metadata.
 - Schemas describe the Clojure values of descriptor spec §8. Descriptor types sit in a local registry keyed `:<service-id>/<TypeName>`, and scalars are `:cloazure/*` value schemas (`cloazure.malli/registry`), so `m/form` is plain data. Request schemas make read-only and required constant properties optional and accept string or unqualified keyword keys in dictionaries and `unknown` data, as the encoder does; result schemas require every required property and take string keys only.
 - `:validate :request | :response | :both | nil` (default `nil`). Invalid requests throw `incorrect`, invalid results `fault`; the ex-data lists `{:in :message}` errors without values. With `cloazure.malli` on the classpath, `doc` shows the schema forms. Malli generators (with `org.clojure/test.check`) make test data that round-trips through the codec.
+- `az/example` resolves an optional Malli provider and generates a request map from the operation's request schema in the client's key style and sub-client scope. It validates and encodes the map without sending it. `{:seed 42 :size 6}` are the defaults; optional fields may appear, while bound parameters and descriptor defaults are left to the client and codec. Missing `cloazure.malli` or `org.clojure/test.check` throws `incorrect`. See [ADR 0032](adr/0032-request-examples.md) for the generation and request-only decisions.
 
 ## 9. Observability
 - **Logging** via `clojure.tools.logging`. Headers and query params use an allow-list (others are redacted); bodies are off by default. Records include the retry attempt number (`[:cloazure/ctx :attempt]`, 1-based, set by retry). Creating a logging policy also installs a handler that logs `on-cancel` callback exceptions at warning level, unless a handler is already set (ADR 0006).
