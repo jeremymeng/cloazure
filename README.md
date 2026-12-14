@@ -95,6 +95,25 @@ vault's URL.
 ;; => true
 ```
 
+### Named functions
+
+`invoke` is all you need, but `az/defservice` interns one function per
+operation, with docstrings, and `az/sub-client` narrows a client to one
+operation group:
+
+```clojure
+(az/defservice kv-ops kv)
+
+(:value (kv-ops/get-secret {:secret-name "greeting"}))
+;; => "hello"
+
+(def arm (az/client {:descriptor (descriptor/load {:service "arm.resources" :api-version "2025-04-01"})
+                     :credential credential}))
+
+(az/ops (az/sub-client arm :resource-groups))
+;; => [:resource-groups-check-existence :resource-groups-create-or-update :resource-groups-delete :resource-groups-export-template :resource-groups-get :resource-groups-list :resource-groups-update]
+```
+
 The [service guides](#supported-services) continue from here.
 
 ## Supported services
@@ -168,10 +187,8 @@ The descriptor is documentation you can query at the REPL:
 
 `az/doc` also lists each parameter with its docs. With `cloazure-malli` and
 `org.clojure/test.check`, `(az/example kv :set-secret)` generates a sample
-request map. `(az/defservice kv-ops kv)` interns one function per
-operation, so `(kv-ops/get-secret {:secret-name "greeting"})` works with
-docstrings and arity, and `az/sub-client` narrows a client to one operation
-group.
+request map, and `(clojure.repl/doc kv-ops/get-secret)` shows the docstring
+of a [named function](#named-functions).
 
 ### Data in, data out
 

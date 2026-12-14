@@ -31,12 +31,20 @@
   (let [ok (temp-guide (str fence "clojure\n(def a 41)\n(inc a)\n;; => 42\n" fence "\n"))
         wrong (temp-guide (str fence "clojure\n(inc 1)\n;; => 3\n" fence "\n"))
         side-effect (temp-guide (str fence "clojure\n(throw (ex-info \"ran\" {}))\n" fence "\n"))
-        unresolved (temp-guide (str fence "clojure\n(no-such-fn 1)\n" fence "\n"))]
+        unresolved (temp-guide (str fence "clojure\n(no-such-fn 1)\n" fence "\n"))
+        service (temp-guide (str fence "clojure\n(require '[cloazure.client :as az] '[cloazure.core.credential :as credential] '[cloazure.descriptor.load :as load])\n"
+                                 "(def kv (az/client {:descriptor (load/from-file \"emitter/test/goldens/descriptors/keyvault.secrets/7.6.json\")\n"
+                                 "                    :endpoint \"https://example.vault.azure.net\"\n"
+                                 "                    :credential (reify credential/TokenCredential (get-token [_ _]))}))\n"
+                                 "(az/defservice guide-test-ops kv)\n"
+                                 "(:arglists (meta #'guide-test-ops/get-secret))\n;; => ([request] [request opts])\n" fence "\n"))]
     (is (= 41 @(ns-resolve (guide/run (str ok)) 'a)))
     (is (thrown-with-msg? clojure.lang.ExceptionInfo #"unexpected value" (guide/run (str wrong))))
     (is (guide/check (str side-effect)) "check compiles without evaluating")
     (is (thrown-with-msg? clojure.lang.ExceptionInfo #"line 2 \(block 1\) failed: .*no-such-fn"
-                          (guide/check (str unresolved))))))
+                          (guide/check (str unresolved))))
+    (is (guide/check (str service)) "check skips calls into a defservice namespace")
+    (is (guide/run (str service)))))
 
 (def ^:private guides
   "Each guide and the golden descriptor its operations come from, when the

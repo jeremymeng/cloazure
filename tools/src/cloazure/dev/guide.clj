@@ -61,6 +61,16 @@
 (defn- directive? [form]
   (and (seq? form) (contains? '#{require import ns} (first form))))
 
+(defn- service-ns
+  "The namespace symbol a (defservice ns-sym client) form creates, if form is one."
+  [form]
+  (when (and (seq? form) (symbol? (first form)) (= "defservice" (name (first form))))
+    (second form)))
+
+(defn- calls-into? [form namespaces]
+  (some #(and (qualified-symbol? %) (contains? namespaces (symbol (namespace %))))
+        (tree-seq coll? seq form)))
+
 (defn- safe-failure
   "Keeps the status, error code and anomaly category of a failure: client
   anomalies can hold request and response headers and bodies."
@@ -85,23 +95,31 @@
   (let [target (create-ns (gensym "cloazure.guide-"))]
     (binding [*ns* target]
       (eval '(clojure.core/refer-clojure))
-      (doseq [{:keys [form] :as step} (steps markdown replace)]
-        (let [value (try
-                      (if (and compile-only? (not (directive? form)))
-                        (eval (list 'fn [] form))
-                        (eval form))
-                      (catch Throwable e (throw (safe-failure step e))))]
-          (when (and (not compile-only?) (contains? step :expect) (not= (:expect step) value))
-            (throw (ex-info (str "Guide line " (:line step) " (block " (:block step)
-                                 ") returned an unexpected value")
-                            {:expected (:expect step)
-                             :actual (let [s (pr-str value)] (subs s 0 (min 300 (count s))))}))))))
+      (reduce
+       (fn [services {:keys [form] :as step}]
+         (let [value (try
+                       (cond
+                         (not compile-only?) (eval form)
+                         (directive? form) (eval form)
+                         ;; defservice namespaces exist only once it runs.
+                         (calls-into? form services) nil
+                         :else (eval (list 'fn [] form)))
+                       (catch Throwable e (throw (safe-failure step e))))]
+           (when (and (not compile-only?) (contains? step :expect) (not= (:expect step) value))
+             (throw (ex-info (str "Guide line " (:line step) " (block " (:block step)
+                                  ") returned an unexpected value")
+                             {:expected (:expect step)
+                              :actual (let [s (pr-str value)] (subs s 0 (min 300 (count s))))})))
+           (cond-> services (service-ns form) (conj (service-ns form)))))
+       #{}
+       (steps markdown replace)))
     target))
 
 (defn check
   "Compiles every form of the guide at path without running it, except
   require, import and ns forms. Catches unresolvable vars, namespaces and
   classes, arity-free syntax errors and malformed expectations offline.
+  Calls into a namespace that a defservice form creates are only read.
   Returns the namespace the forms were compiled in."
   [path]
   (evaluate (slurp path) {:compile-only? true}))
