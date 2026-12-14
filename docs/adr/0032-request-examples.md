@@ -1,10 +1,15 @@
 # ADR 0032: Synthetic operation request examples
 
-- Status: proposed
+- Status: accepted
 - Date: 2026-12-14
 - Work item: [#104](https://github.com/jeremymeng/cloazure/issues/104)
 - Contracts: [ADR 0025](0025-malli-schemas.md),
   [architecture section 8](../architecture.md#8-validation-cloazuremalli)
+
+## Review outcome (2026-12-14)
+
+All three decisions were approved without changes. The review also requested
+a display-only `az/example` call in the ARM section of the REPL demo.
 
 ## Context
 
@@ -30,7 +35,7 @@ The Azure samples demonstrate real usage with curated values. Preserve that
 distinction: the helper is for discovering request shape, not for teaching
 an end-to-end Azure scenario.
 
-## Proposed decisions
+## Decisions
 
 1. **Request only.** `(az/example client op)` returns an invocation
    `:request` map, not wire parameters, a full invocation, or a result.
