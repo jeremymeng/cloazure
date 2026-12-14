@@ -77,3 +77,14 @@ a live check before merging: a real Azure operation that declares
 descriptor client sends an explicit `nil`, and a read-back must show the
 removal and an unchanged omitted sibling. The App Configuration snapshot
 rejection does not meet that requirement.
+
+On 2026-12-14 the Azure Load Testing pilot (`services/loadtesting`) met that
+requirement. It calls `createOrUpdateTest` (2026-04-01, declared
+`application/merge-patch+json`), seeded with `environmentVariables` `KEEP`
+and `REMOVE`. Sending `{:environment-variables {"REMOVE" nil}}` produced the
+wire body `{"environmentVariables":{"REMOVE":null}}`. The read-back returned
+only `KEEP`, with `displayName` unchanged. The run is recorded for playback.
+
+The service also clears `description` on any PATCH that omits it, which
+departs from RFC 7396 on the service side. The client sent no
+`description` member, and the test records this as an observation.
