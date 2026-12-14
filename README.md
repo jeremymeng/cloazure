@@ -1,72 +1,275 @@
 # cloazure
 
-An Azure SDK for Clojure. cloazure provides a generic, data-driven
-ServiceClient with an Azure-style request pipeline. Services are described by
-TypeSpec, compiled ahead of time into descriptor JSON and loaded at runtime, so
-there is no per-service code generation.
+An Azure SDK for Clojure, driven by data.
 
-> **Status:** Phase 0 scaffold. The modules below contain placeholder
-> namespaces only. See [`docs/plan.md`](docs/plan.md) for the work items.
+cloazure has one generic client instead of a library per service. Each Azure
+service is described by its TypeSpec, compiled ahead of time into a
+*descriptor* (JSON) and loaded at runtime. The client reads the descriptor to
+build requests, decode responses, page through lists and poll long-running
+operations. Adding a service or an API version means loading another
+descriptor, not upgrading a generated SDK.
 
-- Clojure 1.12+, JDK 17+ (CI runs JDK 17 and 21).
-- `java.net.http` transport behind a pluggable `HttpClient` protocol.
-- `CompletableFuture` at the core, with an optional core.async adapter.
-- Kebab-case keyword keys, mapped to wire names by the service descriptor.
-- Errors are `ex-info` with Cognitect anomaly categories in `ex-data`.
-- Pilot services: Key Vault Secrets, App Configuration (Microsoft Entra ID
-  only) and ARM Resources.
+Requests and results are plain Clojure maps with kebab-case keys. Errors are
+`ex-info`s with [Cognitect anomaly](https://github.com/cognitect-labs/anomalies)
+categories. Every call has a `CompletableFuture` variant, with optional
+core.async adapters.
+
+> **Status: pre-alpha.** The core, identity, the generic client, paging,
+> long-running operations, validation, tracing and core.async are in place and
+> tested live against Azure, but the API may still change. Nothing is on
+> Clojars yet: [W7.1 (#46)](https://github.com/jeremymeng/cloazure/issues/46)
+> publishes the first alpha. Until then, use a git dependency.
+
+- [Install](#install)
+- [Quickstart](#quickstart)
+- [Supported services](#supported-services)
+- [Modules](#modules)
+- [Core concepts](#core-concepts)
+- [Documentation](#documentation)
+- [Contributing](#contributing)
+
+## Install
+
+You need JDK 17+ and the [Clojure CLI](https://clojure.org/guides/install_clojure).
+
+Until the first release, depend on a commit of this repository. Each module
+lives in a subdirectory, and the modules refer to each other by relative path,
+so list every module you use together with the modules it depends on, at the
+same `:git/sha`:
+
+```edn
+{:deps {io.github.jeremymeng/cloazure-core       {:git/url "https://github.com/jeremymeng/cloazure.git"
+                                                  :git/sha "<commit-sha>" :deps/root "modules/core"}
+        io.github.jeremymeng/cloazure-http-jdk   {:git/url "https://github.com/jeremymeng/cloazure.git"
+                                                  :git/sha "<commit-sha>" :deps/root "modules/http-jdk"}
+        io.github.jeremymeng/cloazure-descriptor {:git/url "https://github.com/jeremymeng/cloazure.git"
+                                                  :git/sha "<commit-sha>" :deps/root "modules/descriptor"}
+        io.github.jeremymeng/cloazure-client     {:git/url "https://github.com/jeremymeng/cloazure.git"
+                                                  :git/sha "<commit-sha>" :deps/root "modules/client"}
+        io.github.jeremymeng/cloazure-identity   {:git/url "https://github.com/jeremymeng/cloazure.git"
+                                                  :git/sha "<commit-sha>" :deps/root "modules/identity"}}}
+```
+
+Add `cloazure-async`, `cloazure-malli` or `cloazure-otel` the same way when
+you need them (see [Modules](#modules)).
+
+Coming soon, once [#46](https://github.com/jeremymeng/cloazure/issues/46)
+ships: Maven coordinates on Clojars, where one module pulls in its own
+dependencies.
+
+```edn
+;; Not published yet.
+{:deps {io.github.jeremymeng/cloazure-client   {:mvn/version "0.1.0-alpha1"}
+        io.github.jeremymeng/cloazure-identity {:mvn/version "0.1.0-alpha1"}}}
+```
+
+## Quickstart
+
+This reads and writes a secret in Azure Key Vault. Sign in with `az login` as
+a user with the **Key Vault Secrets Officer** role on a vault, and use the
+vault's URL.
+
+```clojure
+(require '[cloazure.client :as az]
+         '[cloazure.descriptor :as descriptor]
+         '[cloazure.identity :as identity])
+
+;; 1. A credential: managed identity, then the Azure CLI or Azure Developer CLI.
+(def credential (identity/default-credential))
+
+;; 2. A client for a service, from its published descriptor. The first load
+;;    downloads the descriptor; later loads read it from ~/.cloazure/cache.
+(def kv (az/client {:descriptor (descriptor/load {:service "keyvault.secrets" :api-version "7.6"})
+                    :endpoint "https://my-vault.vault.azure.net"
+                    :credential credential}))
+
+;; 3. Call an operation with a request map.
+(az/invoke kv {:op :set-secret
+               :request {:secret-name "greeting" :parameters {:value "hello"}}})
+
+(:value (az/invoke kv {:op :get-secret :request {:secret-name "greeting"}}))
+;; => "hello"
+
+;; 4. List operations return a lazy seq across pages.
+(some #(clojure.string/ends-with? (:id %) "/greeting") (az/items kv {:op :get-secrets}))
+;; => true
+```
+
+The [service guides](#supported-services) continue from here.
+
+## Supported services
+
+Any TypeSpec-described service can be compiled into a descriptor. These are
+published in [cloazure-descriptors](https://github.com/jeremymeng/cloazure-descriptors)
+releases and tested live against Azure:
+
+| Service | `:service` | API versions | Guide |
+|---|---|---|---|
+| Key Vault Secrets | `keyvault.secrets` | 7.5, 7.6, 2025-07-01, 2026-04-01 and previews | [docs/services/keyvault-secrets.md](docs/services/keyvault-secrets.md) |
+| App Configuration (Microsoft Entra ID auth) | `appconfig` | 2023-11-01, 2024-09-01, 2026-04-01 and 2026-05-01-preview | [docs/services/appconfig.md](docs/services/appconfig.md) |
+| Resource Manager: Resources | `arm.resources` | 2025-04-01 | [docs/services/arm-resources.md](docs/services/arm-resources.md) |
+| Load Testing (data plane) | `loadtesting` | 2022-11-01, 2026-04-01 (release 2026.12.3 or later) | [docs/services/loadtesting.md](docs/services/loadtesting.md) |
+
+`descriptor/load` uses the release that this version of cloazure pins
+(currently `2026.12.2`). Pass `:ref` to use another release tag, branch or
+commit, for example `{:service "loadtesting" :api-version "2026-04-01"
+:ref "2026.12.3"}`.
+
+Each guide covers setup and 3–5 common scenarios, chosen to match the other
+Azure SDKs' READMEs, plus error handling and an async example. Every code
+block in this README and the guides runs in the live test suite, so the
+examples stay in step with the API.
 
 ## Modules
 
-Each module is published to Clojars separately, so heavy dependencies stay
-opt-in ([`docs/architecture.md`](docs/architecture.md) §3).
+Each module is a separate artifact, so heavier dependencies stay opt-in.
 
-| Module | Coordinate | Namespaces | Depends on |
-|---|---|---|---|
-| `modules/core` | `io.github.jeremymeng/cloazure-core` | `cloazure.core.*` | — |
-| `modules/http-jdk` | `io.github.jeremymeng/cloazure-http-jdk` | `cloazure.http.jdk` | core |
-| `modules/identity` | `io.github.jeremymeng/cloazure-identity` | `cloazure.identity.*` | core, http-jdk |
-| `modules/identity-java` | `io.github.jeremymeng/cloazure-identity-java` | `cloazure.identity.java` | core, identity |
-| `modules/descriptor` | `io.github.jeremymeng/cloazure-descriptor` | `cloazure.descriptor.*` | core |
-| [`modules/client`](modules/client/README.md) | `io.github.jeremymeng/cloazure-client` | `cloazure.client` | core, descriptor, http-jdk |
-| `modules/malli` | `io.github.jeremymeng/cloazure-malli` | `cloazure.malli` | descriptor |
-| `modules/otel` | `io.github.jeremymeng/cloazure-otel` | `cloazure.otel` | core |
-| `modules/async` | `io.github.jeremymeng/cloazure-async` | `cloazure.async` | core |
-| `modules/test` | `io.github.jeremymeng/cloazure-test` | `cloazure.test` | core, client |
+| Module | Add it when you want | Namespaces |
+|---|---|---|
+| `cloazure-client` | the descriptor-driven client: `invoke`, `items`, `begin`, `doc` (brings in core, descriptor, http-jdk) | `cloazure.client` |
+| `cloazure-identity` | Microsoft Entra ID credentials: default chain, Azure CLI, Azure Developer CLI, managed identity | `cloazure.identity` |
+| `cloazure-identity-java` | any credential from the Java `azure-identity` library, such as a client secret or certificate | `cloazure.identity.java` |
+| `cloazure-async` | core.async channels for results and list items | `cloazure.async` |
+| `cloazure-malli` | request and response validation (`:validate`), Malli schemas in `az/doc`, and `az/example` | `cloazure.malli` |
+| `cloazure-otel` | OpenTelemetry tracing spans for operations and HTTP attempts | `cloazure.otel` |
+| `cloazure-descriptor` | descriptor loading and `prefetch` on their own; included by `cloazure-client` | `cloazure.descriptor` |
+| `cloazure-core` | the HTTP pipeline, policies, errors and futures; included by `cloazure-client` | `cloazure.core.*` |
+| `cloazure-http-jdk` | the default `java.net.http` transport; included by `cloazure-client` | `cloazure.http.jdk` |
+| `cloazure-test` | recording and playback with the Azure SDK test proxy, for testing your own code | `cloazure.test` |
 
-Other top-level directories:
+The Maven group is `io.github.jeremymeng`, for example
+`io.github.jeremymeng/cloazure-client`.
 
-- `emitter/`: the TypeSpec emitter (`@cloazure/typespec-emitter`, TypeScript,
-  not published to npm in v0).
-- `spec/descriptor/`: the descriptor JSON Schema and fixtures.
-- `services/<svc>/`: per-service test resources, live and recorded tests and
-  recordings. Descriptors live in the separate `jeremymeng/cloazure-descriptors`
-  repository.
-- `docs/`: [architecture](docs/architecture.md), [plan](docs/plan.md),
-  [descriptor spec](docs/descriptor-spec.md), [ADRs](docs/adr/) and a
-  [REPL demo](docs/demo.clj) of the three pilots against live Azure
-  (`clojure -M:dev -i docs/demo.clj -e "(cloazure.demo/run-all)"`).
+## Core concepts
 
-## Development
+### Descriptors and refs
 
-Requires JDK 17+ and the [Clojure CLI](https://clojure.org/guides/install_clojure).
-Development in this repository (the emitter and the descriptor contract
-checks) uses Node.js 24+. At runtime, loading local `.tsp` through
-`cloazure.descriptor.typespec` needs Node.js 22+ on the user's machine.
+A descriptor is the JSON form of one API version of a service: its clients,
+operations, parameters, models, paging and long-running behavior, and auth
+scopes. `descriptor/load` resolves one by `:service` and `:api-version`,
+first from the classpath, then the local cache, then the
+cloazure-descriptors release at `:ref`, checking its SHA-256. For offline or
+locked-down deployments, bake descriptors into your `resources/` with the
+[`prefetch` tool](modules/descriptor/src/cloazure/descriptor/prefetch.clj)
+and set `CLOAZURE_OFFLINE=1`. During development, `{:source :typespec ...}`
+compiles a local or GitHub `.tsp` directly (needs Node.js 22+).
 
-```sh
-clojure -M:test                          # unit + recorded tests (kaocha)
-clojure -M:test --focus-meta :live       # live tests against Azure
-clojure -M:lint                          # clj-kondo, reflection warnings, cljfmt
-clojure -M:lint fix                      # apply cljfmt formatting
-clojure -T:build jar :module core        # target/core/cloazure-core-<version>.jar
-clojure -T:build jar-all                 # every module
-clojure -M:dev                           # REPL with every module
+### Discovery
 
-cd emitter && npm ci && npm run lint && npm test
+The descriptor is documentation you can query at the REPL:
+
+```clojure
+(az/ops kv)
+;; => [:backup-secret :delete-secret :get-deleted-secret :get-deleted-secrets :get-secret :get-secret-versions :get-secrets :purge-deleted-secret :recover-deleted-secret :restore-secret :set-secret :update-secret]
+
+(:http (az/doc kv :get-secret))
+;; => {:method :get, :path "/secrets/{secret-name}/{secret-version}"}
 ```
 
-See [CONTRIBUTING.md](CONTRIBUTING.md) for conventions and test tiers.
+`az/doc` also lists each parameter with its docs. With `cloazure-malli` and
+`org.clojure/test.check`, `(az/example kv :set-secret)` generates a sample
+request map. `(az/defservice kv-ops kv)` interns one function per
+operation, so `(kv-ops/get-secret {:secret-name "greeting"})` works with
+docstrings and arity, and `az/sub-client` narrows a client to one operation
+group.
+
+### Data in, data out
+
+Request maps hold path, query, header and body parameters by kebab-case name;
+the descriptor maps them to wire names, so `:secret-name` becomes the
+`{secret-name}` path segment and `:content-type` the `contentType` JSON
+property. Dates are `java.time.Instant`s and bytes are byte arrays. A map
+result carries the response as metadata, and `:opts {:return :response}`
+returns `{:status :headers :body}` instead.
+
+### Errors
+
+Any status the operation doesn't declare throws an `ex-info`. Its `ex-data`
+has the anomaly category, `:status`, `:error-code` and `:request-id`:
+
+```clojure
+(try
+  (az/invoke kv {:op :get-secret :request {:secret-name "no-such-secret"}})
+  (catch clojure.lang.ExceptionInfo e
+    (let [{:keys [status error-code] :cognitect.anomalies/keys [category]} (ex-data e)]
+      [status error-code category])))
+;; => [404 "SecretNotFound" :cognitect.anomalies/not-found]
+```
+
+Pass `:opts {:throw? false}` to get errors back as data. Invalid requests and
+client options fail with the `:cognitect.anomalies/incorrect` category before
+anything is sent.
+
+### Sync, async and core.async
+
+`invoke`, `begin` and `items` block. `invoke-async`, `begin-async` and
+`page-async` return `CompletableFuture`s, and cancelling one cancels the
+HTTP request. `cloazure.async` adapts both to core.async channels.
+
+```clojure
+(:value @(az/invoke-async kv {:op :get-secret :request {:secret-name "greeting"}}))
+;; => "hello"
+```
+
+### Paging
+
+`az/items` is a lazy seq of items across pages, and `az/pages` a lazy seq of
+pages with their `:continuation`, so you can stop and resume later. Pages are
+fetched only as you consume them.
+
+### Long-running operations
+
+`az/begin` starts an operation and returns a poller; `az/wait` polls it to
+completion and returns a future of the result. `az/status` reads its state,
+and `az/resume-token` saves it, so another process can pick it up with
+`(az/begin client {:resume-token token})`. Operations that the service
+doesn't model as long-running, such as Key Vault deletion, can poll another
+operation with `:poll`:
+
+```clojure
+(def deletion
+  (az/begin kv {:op :delete-secret
+                :request {:secret-name "greeting"}
+                :poll {:op :get-deleted-secret :request {:secret-name "greeting"}}}))
+
+(:recovery-id @(az/wait deletion))
+
+(az/status deletion)
+;; => :succeeded
+```
+
+### Clients and the pipeline
+
+Clients are immutable values. `az/with-defaults` binds client parameters
+such as an ARM `:subscription-id` once. Every request goes through a pipeline
+of retry (exponential backoff, `Retry-After`), bearer-token auth with a token
+cache, logging with redaction and optional tracing; `:pipeline` in
+`az/client` configures it or adds your own policies. `:opts {:validate :both}`
+checks requests and results against the descriptor's Malli schemas. Without
+a descriptor, `az/request` sends raw requests through the same pipeline.
+
+## Documentation
+
+- Service guides: [Key Vault Secrets](docs/services/keyvault-secrets.md),
+  [App Configuration](docs/services/appconfig.md),
+  [ARM Resources](docs/services/arm-resources.md),
+  [Load Testing](docs/services/loadtesting.md).
+- [`docs/demo.clj`](docs/demo.clj): a REPL walkthrough of three services on
+  disposable resources.
+- Module READMEs: [client](modules/client/README.md),
+  [identity](modules/identity/README.md),
+  [identity-java](modules/identity-java/README.md),
+  [async](modules/async/README.md), [malli](modules/malli/README.md),
+  [http-jdk](modules/http-jdk/README.md), [test](modules/test/README.md).
+- [Architecture](docs/architecture.md), the [descriptor
+  spec](docs/descriptor-spec.md) and the [decision records](docs/adr/).
+- The [TypeSpec emitter](emitter/README.md) that produces descriptors.
+
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) for building, testing, linting, the
+test tiers and the repository layout. The work plan is in
+[`docs/plan.md`](docs/plan.md).
 
 ## License
 

@@ -1,5 +1,9 @@
 # ARM Resources pilot
 
+> Looking for how to use this service from Clojure? See the usage guide,
+> [`docs/services/arm-resources.md`](../../docs/services/arm-resources.md). This README is for
+> contributors: live and recorded tests and their Azure resources.
+
 The pilot uses the pinned `arm.resources` 2025-04-01 descriptor with Entra ID
 and binds the subscription once with `cloazure.client/with-defaults`.
 `live-coverage.edn` declares the resource group CRUD, check and list

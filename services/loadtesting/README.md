@@ -1,5 +1,9 @@
 # Azure Load Testing pilot
 
+> Looking for how to use this service from Clojure? See the usage guide,
+> [`docs/services/loadtesting.md`](../../docs/services/loadtesting.md). This README is for
+> contributors: live and recorded tests and their Azure resources.
+
 The pilot is the live acceptance test for JSON Merge Patch (issue #106,
 [ADR 0033](../../docs/adr/0033-json-merge-patch.md)). Through the generic client
 with Malli validation (`:validate :both`) and Entra ID only, it:

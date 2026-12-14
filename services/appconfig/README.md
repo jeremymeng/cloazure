@@ -1,5 +1,9 @@
 # App Configuration pilot
 
+> Looking for how to use this service from Clojure? See the usage guide,
+> [`docs/services/appconfig.md`](../../docs/services/appconfig.md). This README is for
+> contributors: live and recorded tests and their Azure resources.
+
 The pilot exercises all 21 operations in the pinned 2026-04-01 golden
 descriptor through the generic client with Malli validation, using Entra ID
 only. It covers key-value create, read, update and delete with etag

@@ -1,5 +1,9 @@
 # Key Vault Secrets pilot
 
+> Looking for how to use this service from Clojure? See the usage guide,
+> [`docs/services/keyvault-secrets.md`](../../docs/services/keyvault-secrets.md). This README is for
+> contributors: live and recorded tests and their Azure resources.
+
 The pilot exercises all 12 operations in the pinned 7.6 golden descriptor
 through the generic client with Malli validation. It covers secret creation,
 versioned reads and updates, paging over active, versioned and deleted secrets,
