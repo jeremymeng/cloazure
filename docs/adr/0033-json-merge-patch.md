@@ -1,6 +1,7 @@
 # ADR 0033: Explicit null in JSON Merge Patch requests
 
-Status: **Proposed** — 2026-12-14. Extends [ADR 0019](0019-model-codec.md)
+Status: **Accepted** — reviewed by the user on 2026-12-14 and approved as
+proposed (see "Review outcome"). Extends [ADR 0019](0019-model-codec.md)
 and [ADR 0025](0025-malli-schemas.md) for [#106](https://github.com/jeremymeng/cloazure/issues/106).
 
 ## Decision
@@ -67,3 +68,12 @@ Clojure maps already track presence, so a sentinel, setter tracking or a
 separate patch model is unnecessary. Making all `nil` values encode as null
 would break ordinary request behavior; requiring nullable TypeRefs would
 miss untransformed models such as the pilot snapshot request.
+
+## Review outcome
+
+On 2026-12-14 the user approved this ADR as proposed. The user also required
+a live check before merging: a real Azure operation that declares
+`application/merge-patch+json` must remove a seeded member when the
+descriptor client sends an explicit `nil`, and a read-back must show the
+removal and an unchanged omitted sibling. The App Configuration snapshot
+rejection does not meet that requirement.
