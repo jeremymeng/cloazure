@@ -16,9 +16,8 @@
 (def ^:private guid #"(?i)[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}")
 
 (def descriptor-ref
-  "cloazure-descriptors commit (jeremymeng/cloazure-descriptors#4) that publishes
-   loadtesting 2026-04-01. Switch to a release tag once that PR is released."
-  "7d54992b716a39f944fd87594270acae4d55c870314c2d1b4eac3c83e441b5de")
+  "cloazure-descriptors release that publishes loadtesting 2026-04-01."
+  "2026.12.3")
 
 (def ^:private cached-descriptor
   (delay (descriptor/load {:service "loadtesting" :api-version "2026-04-01" :ref descriptor-ref})))

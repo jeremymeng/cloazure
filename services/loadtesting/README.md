@@ -19,9 +19,9 @@ treat it as part of the gate.
 `live-coverage.edn` declares the operations used; the unit guard checks them
 against the descriptor and the `^:live` test.
 
-The descriptor, Load Testing 2026-04-01, is loaded at runtime from a
-cloazure-descriptors commit (`fixture/descriptor-ref`). It is pinned to the
-head of jeremymeng/cloazure-descriptors#4 until a release includes it.
+The descriptor, Load Testing 2026-04-01, is loaded at runtime from the
+cloazure-descriptors release `2026.12.3` (`fixture/descriptor-ref`). The
+project's global default descriptor ref is unchanged.
 
 Run from the repository root with JDK 17+ and Clojure CLI:
 
