@@ -118,6 +118,38 @@
     (testing "a response without a body is :nil"
       (is (= :nil (m/form (cm/result-schema edge :search)))))))
 
+(deftest merge-patch-request-schemas
+  (let [media "application/merge-patch+json"
+        appconfig (load/from-file (io/file goldens "appconfig" "2026-04-01.json"))
+        patch {:name "s" :content-type media :entity {:status nil}}
+        schema (cm/request-schema appconfig :update-snapshot)
+        valid? (m/validator (edn/read-string (pr-str (m/form schema))) {:registry cm/registry})]
+    (is (valid? patch))
+    (is (not (valid? (assoc patch :content-type "application/json"))))
+    (is (not (valid? (assoc-in patch [:entity :status] 5))))
+    (is (= patch (cm/validate! appconfig :update-snapshot :request patch)))
+    (is (m/validate (cm/request-schema appconfig :update-snapshot {:keys :wire})
+                    (-> patch (dissoc :content-type) (assoc :Content-Type media))))
+    (let [d (assoc-in appconfig [:cloazure/index :operation-params :update-snapshot :by-name :content-type :client-param] true)
+          request (dissoc patch :content-type)]
+      (is (= request (cm/validate! d :update-snapshot :request request {:client-params {:content-type media}})))
+      (is (failure #(cm/validate! d :update-snapshot :request request
+                                  {:client-params {:content-type "application/json"}}))))
+    (let [example (cm/request-example appconfig :update-snapshot {} :kebab {:seed 42})]
+      (is (valid? example))))
+  (let [edge (load/from-file (io/file fixtures "codec-edge-cases.json"))
+        patch (-> edge
+                  (assoc-in [:operations :echo-types :body :content-types] ["application/merge-patch+json"])
+                  (assoc-in [:operations :echo-spread :body :content-types] ["application/merge-patch+json"])
+                  (update-in [:types :EdgeTypes :properties] conj
+                             {:name :objects :wire "objects" :type {:kind :array :items {:kind :ref :name :EdgeTypes}}}))
+        request {:parameters {:text nil :extra {"remove" nil} :labels {"remove" nil}}}]
+    (is (m/validate (cm/request-schema patch :echo-types) request))
+    (is (not (m/validate (cm/request-schema edge :echo-types) request)))
+    (is (m/validate (cm/request-schema patch :echo-spread) {:display-name nil}))
+    (is (m/validate (cm/request-schema patch :echo-types) {:parameters {:items [nil]}}))
+    (is (not (m/validate (cm/request-schema patch :echo-types) {:parameters {:objects [{:text nil}]}})))))
+
 (deftest value-schemas
   (let [v (fn [k x] (m/validate k x {:registry cm/registry}))]
     (testing "integer kinds take any exact integer in range"

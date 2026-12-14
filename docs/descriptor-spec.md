@@ -199,7 +199,9 @@ A TypeRef is a JSON object with a `kind`:
 
 The `java.time` mappings are what the codec (W3.4) produces. In `.cljc` code, these conversions sit behind reader conditionals.
 
-JSON `null` decodes to nil, with one exception: in a model, `null` for an optional property whose type is not nullable (`nullable`, `unknown`, or a union containing either) is dropped, so the key is absent from the result. This mirrors encoding, where nil for such a property omits it. A `null` for a required property stays nil, so validation can report it ([ADR 0019](adr/0019-model-codec.md), amended 2026-12-12).
+JSON `null` decodes to nil, with one exception: in a model, `null` for an optional property whose type is not nullable (`nullable`, `unknown`, or a union containing either) is dropped, so the key is absent from the result. This mirrors ordinary request encoding, where nil for such a property omits it. A `null` for a required property stays nil, so validation can report it ([ADR 0019](adr/0019-model-codec.md), amended 2026-12-12).
+
+When the operation selects `application/merge-patch+json`, a present nil object member encodes as JSON `null` to request removal. This applies to model properties, dictionaries and additional properties, including nested objects; arrays are whole replacement values. Select the media type through the operation's declared `Content-Type` parameter or body media type, not through a transport header override. See proposed [ADR 0033](adr/0033-json-merge-patch.md).
 
 Integer kinds and their ranges. TypeSpec's `uint8`, `uint16`, `int8` and
 `int16` are `int32`; `uint32` is `int64` because it fits a signed 64-bit

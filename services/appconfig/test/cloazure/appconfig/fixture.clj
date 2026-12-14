@@ -109,6 +109,7 @@
    deletes the test group and purges only the store it owned."
   [f]
   (let [subscription (subscription)
+        tenant (System/getenv "AZURE_TENANT_ID")
         location (or (System/getenv "CLOAZURE_TEST_LOCATION") "westus2")
         _ (when-not (re-matches #"[a-z0-9]+" location)
             (throw (ex-info "CLOAZURE_TEST_LOCATION must be an Azure region name" {})))
@@ -116,7 +117,9 @@
         group (str "cloazure-test-appconfig-" (subs id 0 16))
         store (str "cloazureac" (subs id 0 14))
         endpoint (str "https://" store ".azconfig.io")
-        credential (identity/azure-cli-credential {:subscription subscription :process-timeout-ms 30000})
+        credential (identity/azure-cli-credential
+                    (cond-> {:subscription subscription :process-timeout-ms 30000}
+                      tenant (assoc :tenant-id tenant)))
         principal (principal-id credential)
         deployed? (volatile! false)
         failed (volatile! nil)]

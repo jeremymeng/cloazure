@@ -417,6 +417,23 @@
       (is (= (az/ops c) (:cloazure.client/ops (failure #(az/example c op))))))
     (is (= anomaly/incorrect (category #(az/example client :set-secret {:size -1}))))))
 
+(deftest invoke-validates-the-selected-patch-media-type
+  (let [transport (tt/test-transport [{:status 200 :headers {"content-type" "application/json"}
+                                       :body "{\"status\":\"ready\"}"}])
+        client (az/client {:descriptor @appconfig-golden
+                           :endpoint "https://example.azconfig.io"
+                           :credential (fake-credential)
+                           :pipeline {:transport transport}
+                           :opts {:validate :request}})
+        request {:name "snapshot" :content-type "application/merge-patch+json" :entity {:status nil}}]
+    (is (= :request (:cloazure.malli/direction
+                     (failure #(az/invoke client {:op :update-snapshot
+                                                  :request (assoc request :content-type "application/json")})))))
+    (is (= "ready" (:status (az/invoke client {:op :update-snapshot :request request}))))
+    (is (= ["{\"status\":null}"] (mapv :body @transport)))
+    (is (m/validate (cm/request-schema @appconfig-golden :update-snapshot)
+                    (az/example client :update-snapshot)))))
+
 (deftest per-call-options
   (let [transport (tt/test-transport (repeat 3 {:status 200 :headers {"content-type" "application/json"} :body "{\"value\":\"v\",\"contentType\":\"c\"}"}))
         client (kv-client transport {:opts {:headers {"x-custom" "client"} :timeout-ms 60000}})]

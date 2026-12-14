@@ -260,6 +260,45 @@
            (:cognitect.anomalies/category
             (failure #(codec/decode-response d :echo-types {:status 200 :headers {} :body "{\"flag\":\"yes\"}"})))))))
 
+(deftest json-merge-patch-bodies
+  (let [media "application/merge-patch+json"
+        edge (fixture "codec-edge-cases.json")
+        patch (-> edge
+                  (assoc-in [:operations :echo-types :body :content-types] [media])
+                  (assoc-in [:operations :echo-spread :body :content-types] [media])
+                  (update-in [:types :EdgeTypes :properties] conj
+                             {:name :nested :wire "nested" :type {:kind :ref :name :EdgeTypes}}
+                             {:name :objects :wire "objects" :type {:kind :array :items {:kind :ref :name :EdgeTypes}}}))
+        encode #(codec/encode-request %1 :echo-types {} {:parameters %2})]
+    (is (= {"text" nil "flag" false "labels" {"keep" "x" "remove" nil}
+            "nested" {"text" nil} "objects" [{"flag" false}] "extra" {"remove" nil}}
+           (json/decode (:body (encode patch {:text nil :flag false :labels {"keep" "x" :remove nil}
+                                              :nested {:text nil} :objects [{:text nil :flag false}]
+                                              :extra {"remove" nil}})))))
+    (is (= "{}" (:body (encode patch {}))))
+    (let [literal {:name :kind :wire "kind" :required true :type {:kind :constant :value "edge"}}]
+      (is (= "{\"kind\":\"edge\"}"
+             (:body (encode (update-in patch [:types :EdgeTypes :properties] conj literal) {:kind nil})))))
+    (is (= :null-value (reason #(encode patch {:objects [nil]}))))
+    (is (= "{\"flag\":false}" (:body (encode edge {:text nil :flag false}))))
+    (is (= :null-value (reason #(encode edge {:labels {"remove" nil}}))))
+    (is (= "{\"displayName\":null,\"extra\":null}"
+           (:body (codec/encode-request patch :echo-spread {} {:display-name nil "extra" nil}))))
+    (is (= "{\"displayName\":null,\"eTag\":null}"
+           (:body (codec/encode-request patch :echo-spread {} {:display-name nil :e-tag nil}))))
+    (let [kv (-> (fixture "kv-secrets-mini.json")
+                 (update-in [:cloazure/index :operation-params :set-secret :by-name :content-type]
+                            assoc :constant media))]
+      (is (= "{\"value\":null}"
+             (:body (codec/encode-request kv :set-secret {:vault-base-url "https://v"}
+                                          {:secret-name "s" :parameters {:value nil :id nil}})))))
+    (let [d (load/from-file (io/file goldens "appconfig" "2026-04-01.json"))
+          patch-snapshot #(codec/encode-request d :update-snapshot {:endpoint "https://test.azconfig.io"}
+                                                {:name "s" :content-type % :entity {:status nil}})]
+      (is (= [media "application/json"] (get-in d [:operations :update-snapshot :body :content-types])))
+      (is (= "{\"status\":null}" (:body (patch-snapshot "Application/Merge-Patch+Json; charset=utf-8"))))
+      (is (= "{}" (:body (patch-snapshot "application/json")))))))
+
 (deftest response-header-types
   (let [d (-> (fixture "paging-continuation.json")
               (assoc-in [:operations :list-items :responses 0 :headers]
