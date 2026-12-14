@@ -235,3 +235,24 @@
 (deftest ^:recorded app-configuration-lifecycle-playback
   (binding [*playback?* true]
     ((:test (meta #'app-configuration-lifecycle)))))
+
+(deftest ^:live app-configuration-merge-patch-null
+  (when-not (and (seq (System/getenv "AZURE_SUBSCRIPTION_ID"))
+                 (seq (System/getenv "AZURE_TENANT_ID")))
+    (throw (ex-info "Set AZURE_SUBSCRIPTION_ID and AZURE_TENANT_ID for the live merge-patch test" {})))
+  (fixture/with-store
+    (fn [store]
+      (run-case
+       :live store
+       (fn [client value]
+         (let [snapshot {:name "pilot-null-status"}]
+           (az/invoke client {:op :put-key-value
+                              :request {:key "pilot/null-status" :content-type kv-type :entity {:value value}}})
+           (wait-for-poller (az/begin client {:op :create-snapshot
+                                              :request (assoc snapshot :content-type snapshot-type
+                                                              :entity {:filters [{:key "pilot/null-status"}]})}))
+           (is (= 400 (error-status client {:op :update-snapshot
+                                            :request (assoc snapshot :content-type merge-patch
+                                                            :entity {:status nil})}))
+               "The service, not request validation, rejects removing a snapshot's status")
+           (is (= "ready" (:status (az/invoke client {:op :get-snapshot :request snapshot}))))))))))

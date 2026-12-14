@@ -1,0 +1,226 @@
+{
+  "Entries": [
+    {
+      "RequestUri": "https://sanitized.cnt-prod.loadtesting.azure.com/tests/pilot-merge-patch?api-version=2026-04-01",
+      "RequestMethod": "PATCH",
+      "RequestHeaders": {
+        "Accept": "application/json",
+        "Authorization": "Sanitized",
+        "Connection": "Upgrade",
+        "Content-Length": "123",
+        "Content-Type": "application/merge-patch+json",
+        "HTTP2-Settings": "AAEAAEAAAAIAAAAAAAMAAAAAAAQBAAAAAAUAAEAAAAYABgAA",
+        "Upgrade": "h2c",
+        "User-Agent": "azsdk-clj-loadtesting/dev (Clojure 1.12.0; JVM 21.0.13.1; Windows 11)",
+        "x-ms-client-request-id": "Sanitized"
+      },
+      "RequestBody": {
+        "description": "merge-patch pilot",
+        "displayName": "cloazure pilot",
+        "environmentVariables": {
+          "KEEP": "keep",
+          "REMOVE": "remove"
+        }
+      },
+      "StatusCode": 201,
+      "ResponseHeaders": {
+        "api-supported-versions": "2022-11-01, 2023-04-01-preview, 2024-03-01-preview, 2024-05-01-preview, 2024-07-01-preview, 2024-12-01-preview, 2025-03-01-preview, 2025-11-01-preview, 2026-04-01",
+        "Connection": "keep-alive",
+        "Content-Length": "697",
+        "Content-Type": "application/json; charset=utf-8",
+        "Date": "Mon, 14 Dec 2026 19:30:06 GMT",
+        "Location": "https://example.com",
+        "Strict-Transport-Security": "max-age=31536000; includeSubDomains",
+        "x-azure-ref": "Sanitized",
+        "X-Cache": "CONFIG_NOCACHE",
+        "X-Content-Type-Options": "nosniff",
+        "x-ms-correlation-request-id": "00000000-0000-0000-0000-000000000000"
+      },
+      "ResponseBody": {
+        "autoStopCriteria": {
+          "autoStopDisabled": false,
+          "errorRate": 90.0,
+          "errorRateTimeWindowInSeconds": 60,
+          "maximumVirtualUsersPerEngine": 5000
+        },
+        "loadTestConfiguration": {
+          "engineInstances": 1,
+          "splitAllCSVs": false,
+          "quickStartTest": false
+        },
+        "inputArtifacts": {
+          "additionalFileInfo": []
+        },
+        "kind": "URL",
+        "publicIPDisabled": false,
+        "metricsReferenceIdentityType": "SystemAssigned",
+        "preferences": {
+          "enableAIErrorInsights": true
+        },
+        "testId": "pilot-merge-patch",
+        "description": "merge-patch pilot",
+        "displayName": "cloazure pilot",
+        "environmentVariables": {
+          "KEEP": "keep",
+          "REMOVE": "remove"
+        },
+        "createdDateTime": "2026-12-14T19:30:06.527Z",
+        "createdBy": "Sanitized",
+        "lastModifiedDateTime": "2026-12-14T19:30:06.527Z",
+        "lastModifiedBy": "Sanitized"
+      }
+    },
+    {
+      "RequestUri": "https://sanitized.cnt-prod.loadtesting.azure.com/tests/pilot-merge-patch?api-version=2026-04-01",
+      "RequestMethod": "PATCH",
+      "RequestHeaders": {
+        "Accept": "application/json",
+        "Authorization": "Sanitized",
+        "Connection": "Upgrade",
+        "Content-Length": "40",
+        "Content-Type": "application/merge-patch+json",
+        "HTTP2-Settings": "AAEAAEAAAAIAAAAAAAMAAAAAAAQBAAAAAAUAAEAAAAYABgAA",
+        "Upgrade": "h2c",
+        "User-Agent": "azsdk-clj-loadtesting/dev (Clojure 1.12.0; JVM 21.0.13.1; Windows 11)",
+        "x-ms-client-request-id": "Sanitized"
+      },
+      "RequestBody": {
+        "environmentVariables": {
+          "REMOVE": null
+        }
+      },
+      "StatusCode": 200,
+      "ResponseHeaders": {
+        "Accept-Ranges": "bytes",
+        "api-supported-versions": "2022-11-01, 2023-04-01-preview, 2024-03-01-preview, 2024-05-01-preview, 2024-07-01-preview, 2024-12-01-preview, 2025-03-01-preview, 2025-11-01-preview, 2026-04-01",
+        "Connection": "keep-alive",
+        "Content-Length": "645",
+        "Content-Type": "application/json; charset=utf-8",
+        "Date": "Mon, 14 Dec 2026 19:30:06 GMT",
+        "Strict-Transport-Security": "max-age=31536000; includeSubDomains",
+        "x-azure-ref": "Sanitized",
+        "X-Cache": "CONFIG_NOCACHE",
+        "X-Content-Type-Options": "nosniff",
+        "x-ms-correlation-request-id": "00000000-0000-0000-0000-000000000000"
+      },
+      "ResponseBody": {
+        "autoStopCriteria": {
+          "autoStopDisabled": false,
+          "errorRate": 90.0,
+          "errorRateTimeWindowInSeconds": 60,
+          "maximumVirtualUsersPerEngine": 5000
+        },
+        "loadTestConfiguration": {
+          "engineInstances": 1,
+          "splitAllCSVs": false,
+          "quickStartTest": false
+        },
+        "inputArtifacts": {
+          "additionalFileInfo": []
+        },
+        "kind": "URL",
+        "publicIPDisabled": false,
+        "metricsReferenceIdentityType": "SystemAssigned",
+        "preferences": {
+          "enableAIErrorInsights": true
+        },
+        "testId": "pilot-merge-patch",
+        "displayName": "cloazure pilot",
+        "environmentVariables": {
+          "KEEP": "keep"
+        },
+        "createdDateTime": "2026-12-14T19:30:06.527Z",
+        "createdBy": "Sanitized",
+        "lastModifiedDateTime": "2026-12-14T19:30:06.741Z",
+        "lastModifiedBy": "Sanitized"
+      }
+    },
+    {
+      "RequestUri": "https://sanitized.cnt-prod.loadtesting.azure.com/tests/pilot-merge-patch?api-version=2026-04-01",
+      "RequestMethod": "GET",
+      "RequestHeaders": {
+        "Accept": "application/json",
+        "Authorization": "Sanitized",
+        "Connection": "Upgrade",
+        "Content-Length": "0",
+        "HTTP2-Settings": "AAEAAEAAAAIAAAAAAAMAAAAAAAQBAAAAAAUAAEAAAAYABgAA",
+        "Upgrade": "h2c",
+        "User-Agent": "azsdk-clj-loadtesting/dev (Clojure 1.12.0; JVM 21.0.13.1; Windows 11)",
+        "x-ms-client-request-id": "Sanitized"
+      },
+      "RequestBody": null,
+      "StatusCode": 200,
+      "ResponseHeaders": {
+        "Accept-Ranges": "bytes",
+        "api-supported-versions": "2022-11-01, 2023-04-01-preview, 2024-03-01-preview, 2024-05-01-preview, 2024-07-01-preview, 2024-12-01-preview, 2025-03-01-preview, 2025-11-01-preview, 2026-04-01",
+        "Connection": "keep-alive",
+        "Content-Length": "645",
+        "Content-Type": "application/json; charset=utf-8",
+        "Date": "Mon, 14 Dec 2026 19:30:06 GMT",
+        "Strict-Transport-Security": "max-age=31536000; includeSubDomains",
+        "x-azure-ref": "Sanitized",
+        "X-Cache": "CONFIG_NOCACHE",
+        "X-Content-Type-Options": "nosniff",
+        "x-ms-correlation-request-id": "00000000-0000-0000-0000-000000000000"
+      },
+      "ResponseBody": {
+        "autoStopCriteria": {
+          "autoStopDisabled": false,
+          "errorRate": 90.0,
+          "errorRateTimeWindowInSeconds": 60,
+          "maximumVirtualUsersPerEngine": 5000
+        },
+        "loadTestConfiguration": {
+          "engineInstances": 1,
+          "splitAllCSVs": false,
+          "quickStartTest": false
+        },
+        "inputArtifacts": {
+          "additionalFileInfo": []
+        },
+        "kind": "URL",
+        "publicIPDisabled": false,
+        "metricsReferenceIdentityType": "SystemAssigned",
+        "preferences": {
+          "enableAIErrorInsights": true
+        },
+        "testId": "pilot-merge-patch",
+        "displayName": "cloazure pilot",
+        "environmentVariables": {
+          "KEEP": "keep"
+        },
+        "createdDateTime": "2026-12-14T19:30:06.527Z",
+        "createdBy": "Sanitized",
+        "lastModifiedDateTime": "2026-12-14T19:30:06.741Z",
+        "lastModifiedBy": "Sanitized"
+      }
+    },
+    {
+      "RequestUri": "https://sanitized.cnt-prod.loadtesting.azure.com/tests/pilot-merge-patch?api-version=2026-04-01",
+      "RequestMethod": "DELETE",
+      "RequestHeaders": {
+        "Authorization": "Sanitized",
+        "Connection": "Upgrade",
+        "Content-Length": "0",
+        "HTTP2-Settings": "AAEAAEAAAAIAAAAAAAMAAAAAAAQBAAAAAAUAAEAAAAYABgAA",
+        "Upgrade": "h2c",
+        "User-Agent": "azsdk-clj-loadtesting/dev (Clojure 1.12.0; JVM 21.0.13.1; Windows 11)",
+        "x-ms-client-request-id": "Sanitized"
+      },
+      "RequestBody": null,
+      "StatusCode": 204,
+      "ResponseHeaders": {
+        "api-supported-versions": "2022-11-01, 2023-04-01-preview, 2024-03-01-preview, 2024-05-01-preview, 2024-07-01-preview, 2024-12-01-preview, 2025-03-01-preview, 2025-11-01-preview, 2026-04-01",
+        "Connection": "keep-alive",
+        "Date": "Mon, 14 Dec 2026 19:30:07 GMT",
+        "Strict-Transport-Security": "max-age=31536000; includeSubDomains",
+        "x-azure-ref": "Sanitized",
+        "X-Cache": "CONFIG_NOCACHE",
+        "X-Content-Type-Options": "nosniff",
+        "x-ms-correlation-request-id": "00000000-0000-0000-0000-000000000000"
+      },
+      "ResponseBody": null
+    }
+  ],
+  "Variables": {}
+}

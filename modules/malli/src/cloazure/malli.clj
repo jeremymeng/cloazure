@@ -73,6 +73,11 @@
   [k]
   (or (string? k) (simple-keyword? k)))
 
+(defn- merge-patch-header?
+  [value]
+  (let [value (if (and (sequential? value) (nil? (next value))) (first value) value)]
+    (and (string? value) (codec/merge-patch-media? value))))
+
 (defn- request-json-value?
   "JSON data as the codec encodes it: map keys may also be unqualified
    keywords, written by name, as long as no two keys share a name."
@@ -177,6 +182,10 @@
                            request-json-value?]
    :cloazure/request-key [:fn {:error/message "should be a string or unqualified keyword" :gen/schema :string}
                           request-key?]
+   :cloazure/merge-patch-content-type
+   [:fn {:error/message "should select application/merge-patch+json"
+         :gen/schema [:= "application/merge-patch+json"]}
+    merge-patch-header?]
    :cloazure/additional-key [:string {:error/message "should be a declared property (additional properties take string keys)"
                                       :gen/fmap (fn [s] (str "extra-" s))}]
    :cloazure/additional-properties [:map-of :cloazure/additional-key :cloazure/json]})
@@ -232,16 +241,40 @@
      (schema descriptor [:type type-ref direction (key-style opts)]
              #(forms/type-schema-form descriptor type-ref direction (key-style opts))))))
 
+(defn- request-schema-for
+  [descriptor op key-style merge-patch?]
+  (schema descriptor [:request op key-style merge-patch?]
+          #(forms/request-form descriptor op :request key-style merge-patch?)))
+
 (defn request-schema
   "The schema for an operation's request map: a closed :map of its
    parameters, keyed as the codec keys them (see
-   cloazure.malli.impl.forms/request-form). opts: {:keys :kebab|:wire}."
+   cloazure.malli.impl.forms/request-form). JSON Merge Patch allows nil
+   object members, selected by the request header or descriptor default.
+   opts: {:keys :kebab|:wire}."
   ([descriptor op]
    (request-schema descriptor op nil))
   ([descriptor op opts]
-   (let [op (op-name op)]
-     (schema descriptor [:request op (key-style opts)]
-             #(forms/request-form descriptor op :request (key-style opts))))))
+   (let [op (op-name op)
+         style (key-style opts)
+         default-patch? (boolean (codec/merge-patch-request? descriptor op {} {} {:keys style}))
+         header-key (when (get-in descriptor [:operations op :body])
+                      (some (fn [[k {:keys [in wire] :as param}]]
+                              (when (and (= :header in) (= "content-type" (str/lower-case wire))
+                                         (not (contains? param :constant)))
+                                k))
+                            (forms/request-fields descriptor op style)))]
+     (if header-key
+       (schema descriptor [:request op style :select-media]
+               #(let [media :cloazure/merge-patch-content-type]
+                  [:or
+                   [:and (request-schema-for descriptor op style true)
+                    [:map [header-key {:optional default-patch?}
+                           (if default-patch? [:maybe media] media)]]]
+                   [:and (request-schema-for descriptor op style false)
+                    [:map [header-key {:optional (not default-patch?)}
+                           (if default-patch? [:and [:not :nil] [:not media]] [:not media])]]]]))
+       (request-schema-for descriptor op style default-patch?)))))
 
 (defn result-schema
   "The schema for an operation's result: the decoded body of any declared
@@ -281,10 +314,11 @@
   (requiring-resolve 'malli.generator/generate))
 
 (defn- supplied-request-keys
-  [descriptor op client-params key-style]
+  [descriptor op client-params key-style merge-patch?]
   (into #{}
-        (keep (fn [[k {:keys [name client-param] :as param}]]
-                (when (or (contains? param :default)
+        (keep (fn [[k {:keys [name client-param in] :as param}]]
+                (when (or (and (contains? param :default)
+                               (not (and merge-patch? (= :body-property in))))
                           (and client-param (contains? client-params name)))
                   k)))
         (forms/request-fields descriptor op key-style)))
@@ -310,16 +344,19 @@
       (throw (example-error anomaly/incorrect op "example requires a signed long :seed and :size from 0 to 100")))
     (let [generate (example-generator op)
           schema-opts {:keys key-style}
-          {:keys [request]} (operation-schemas descriptor op schema-opts)
-          supplied (supplied-request-keys descriptor op client-params key-style)
-          generation-schema (reduce mu/dissoc (m/deref-all request) supplied)
-          valid? (m/validator request)]
+          merge-patch? (boolean (codec/merge-patch-request? descriptor op client-params {} schema-opts))
+          request (request-schema-for descriptor op key-style merge-patch?)
+          supplied (supplied-request-keys descriptor op client-params key-style merge-patch?)
+          generation-schema (reduce mu/dissoc (m/deref-all request) supplied)]
       ;; The request schema also accepts some combinations the codec cannot
       ;; encode (e.g. a content-type header incompatible with the body).
       (or (some (fn [attempt]
                   (let [sample (generate generation-schema {:seed (unchecked-add (long seed) (long attempt))
                                                             :size size})]
-                    (when (and (valid? sample)
+                    (when (and (m/validate (request-schema-for
+                                            descriptor op key-style
+                                            (boolean (codec/merge-patch-request? descriptor op client-params sample schema-opts)))
+                                           sample)
                                (encodable? descriptor op client-params schema-opts sample))
                       sample)))
                 (range 16))
@@ -328,11 +365,13 @@
 ;; Validation ------------------------------------------------------------------------
 
 (defn- compiled
-  [descriptor op direction opts]
-  (let [op (op-name op)]
-    (cached descriptor [:compiled op direction (key-style opts)]
+  [descriptor op direction value opts]
+  (let [op (op-name op)
+        merge-patch? (and (= :request direction)
+                          (boolean (codec/merge-patch-request? descriptor op (:client-params opts) value opts)))]
+    (cached descriptor [:compiled op direction (key-style opts) merge-patch?]
             #(let [s (case direction
-                       :request (request-schema descriptor op opts)
+                       :request (request-schema-for descriptor op (key-style opts) merge-patch?)
                        :response (result-schema descriptor op opts))]
                {:validator (m/validator s) :explainer (m/explainer s)}))))
 
@@ -346,8 +385,9 @@
 (defn validate!
   "Validates value against operation op's schema and returns it. direction
    is :request (the request map) or :response (the decoded result). opts:
-   {:keys :kebab|:wire}. This is the hook cloazure.client's :validate
-   option resolves (ADR 0021 decision 10).
+   {:keys :kebab|:wire, :client-params ...}. Bound client parameters can
+   supply the request Content-Type. This is the hook cloazure.client's
+   :validate option resolves (ADR 0021 decision 10).
 
    An invalid request throws ex-info with :cognitect.anomalies/incorrect;
    an invalid result throws :cognitect.anomalies/fault, since it means the
@@ -362,7 +402,7 @@
      (throw (ex-info "direction must be :request or :response"
                      {:cognitect.anomalies/category anomaly/incorrect
                       :cognitect.anomalies/message "direction must be :request or :response"})))
-   (let [{:keys [validator explainer]} (compiled descriptor op direction opts)]
+   (let [{:keys [validator explainer]} (compiled descriptor op direction value opts)]
      (if (validator value)
        value
        (let [errors (error-summary (explainer value))

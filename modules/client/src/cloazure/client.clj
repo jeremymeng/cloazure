@@ -813,11 +813,11 @@
                (get-in client [:opts :keys] :kebab) opts))))
 
 (defn- validate!
-  [opts direction descriptor op value]
+  [opts direction descriptor op value & [client-params]]
   (let [mode (:validate opts)]
     (when (or (= :both mode) (= direction mode))
       (if-let [f (try (requiring-resolve 'cloazure.malli/validate!) (catch Exception _ nil))]
-        (f descriptor op direction value {:keys (get opts :keys :kebab)})
+        (f descriptor op direction value {:keys (get opts :keys :kebab) :client-params client-params})
         (fail! anomaly/unsupported ":validate needs cloazure.malli (io.github.jeremymeng/cloazure-malli) on the classpath" nil)))))
 
 (defn- declared-status?
@@ -881,7 +881,7 @@
           opts (call-opts client (:opts invocation))
           key-style (get opts :keys :kebab)
           request (or (:request invocation) {})
-          _ (validate! opts :request descriptor op request)
+          _ (validate! opts :request descriptor op request client-params)
           {:keys [method endpoint path query headers] :as encoded}
           (codec/encode-request descriptor op client-params request {:keys key-style})
           wire (cond-> {:method method :url (join-url endpoint path) :query query :headers headers}
@@ -971,11 +971,11 @@
   (check-keys! invocation #{:op :request :opts :poll} "LRO invocation")
   (when-not (or (nil? (:request invocation)) (map? (:request invocation)))
     (incorrect! ":request must be a map"))
-  (let [{:keys [descriptor]} client
+  (let [{:keys [descriptor client-params]} client
         op (operation! client (:op invocation))
         key-style (get opts :keys :kebab)
         request (or (:request invocation) {})
-        _ (validate! opts :request descriptor op request)
+        _ (validate! opts :request descriptor op request client-params)
         poll (:poll invocation)
         poll-op (when poll (check-poll! poll) (operation! client (:op poll)))
         spec (cond-> (assoc (client-lro/operation-spec descriptor op (some? poll))
@@ -1159,12 +1159,12 @@
   (check-keys! invocation #{:op :request :opts :continuation} "paging invocation")
   (when-not (or (nil? (:request invocation)) (map? (:request invocation)))
     (incorrect! ":request must be a map"))
-  (let [{:keys [descriptor]} client
+  (let [{:keys [descriptor client-params]} client
         op (operation! client (:op invocation))
         opts (paging-opts client (:opts invocation))
         key-style (get opts :keys :kebab)
         request (or (:request invocation) {})
-        _ (validate! opts :request descriptor op request)
+        _ (validate! opts :request descriptor op request client-params)
         wire-request #(encode-wire client %1 %2 key-style)
         {:keys [paging next-op]} (client-paging/operation-paging descriptor op request key-style wire-request)
         first-request (wire-request op request)

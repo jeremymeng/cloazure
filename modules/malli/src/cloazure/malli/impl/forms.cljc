@@ -64,9 +64,16 @@
 
 (declare type-form)
 
+(defn- member-form
+  [ctx type-ref]
+  (let [form (type-form ctx type-ref)]
+    (if (and (:merge-patch? ctx) (not (#{:nullable :unknown} (:kind type-ref))))
+      [:maybe form]
+      form)))
+
 (defn- registry-key
   [ctx type-name]
-  (keyword (:service ctx) (name type-name)))
+  (keyword (cond-> (:service ctx) (:merge-patch? ctx) (str ".merge-patch")) (name type-name)))
 
 (defn- enum-form
   [{:keys [value-type extensible values]}]
@@ -84,7 +91,7 @@
 (defn- additional-form
   [ctx additional]
   (cond
-    additional [:map-of :cloazure/additional-key (type-form ctx additional)]
+    additional [:map-of :cloazure/additional-key (member-form ctx additional)]
     (= :request (:mode ctx)) [:map-of :cloazure/additional-key :cloazure/request-json]
     :else :cloazure/additional-properties))
 
@@ -102,7 +109,7 @@
     (-> [:map]
         (into (comp (remove #(and (= :round-trip (:mode ctx)) (:read-only %)))
                     (map (fn [{:keys [name type] :as property}]
-                           (let [form (type-form ctx type)]
+                           (let [form (member-form ctx type)]
                              (entry (field-key ctx property) (property-optional? ctx property)
                                     (if (and (seq excluded) (= name discriminator))
                                       [:and form [:not (into [:enum] excluded)]]
@@ -146,9 +153,9 @@
         (get scalar-forms kind)
         (case kind
           :bytes (if (= :binary (:encoding type-ref)) :cloazure/binary :cloazure/bytes)
-          :array [:sequential (type-form ctx (:items type-ref))]
+          :array [:sequential (type-form (dissoc ctx :merge-patch?) (:items type-ref))]
           ;; The encoder also takes unqualified keyword keys; decoded keys are strings.
-          :dict [:map-of (if request? :cloazure/request-key :string) (type-form ctx (:values type-ref))]
+          :dict [:map-of (if request? :cloazure/request-key :string) (member-form ctx (:values type-ref))]
           :ref (define! ctx (:name type-ref))
           :union (let [variants (distinct (map #(type-form ctx %) (:variants type-ref)))]
                    (if (= 1 (count variants)) (first variants) (into [:or] variants)))
@@ -202,24 +209,34 @@
    keyword keys are rejected; a spread body also takes string keys, as
    additional properties of its model. Keys that name more than one
    parameter are left out, since the codec rejects them."
-  [descriptor op mode key-style]
-  (let [ctx (context descriptor mode key-style)
+  [descriptor op mode key-style merge-patch?]
+  (let [ctx (assoc (context descriptor mode key-style) :merge-patch? merge-patch?)
         {:keys [body]} (operation! descriptor op)
+        body-param (:param body)
+        spread (when (= :ref (get-in body [:type :kind]))
+                 (get-in ctx [:types (get-in body [:type :name])]))
+        spread-properties (when merge-patch? (into {} (map (juxt :name identity)) (:properties spread)))
+        param-ctx (dissoc ctx :merge-patch?)
         fields (request-fields descriptor op key-style)
         counts (frequencies (map first fields))
         entries (into []
                       (comp (remove (fn [[k param]] (or (contains? param :constant) (< 1 (long (counts k))))))
-                            (map (fn [[k {:keys [required type client-param in] :as param}]]
-                                   (entry k
-                                          (or (not required) (contains? param :default)
-                                              (boolean client-param) (= :endpoint in))
-                                          (type-form ctx type)))))
+                            (map (fn [[k {:keys [name required type client-param in] :as param}]]
+                                   (let [property (get spread-properties name)]
+                                     (entry k
+                                            (or (not required)
+                                                (and (contains? param :default)
+                                                     (not (and merge-patch? (= :body-property in))))
+                                                (boolean client-param) (= :endpoint in)
+                                                (and (= :body-property in) property (property-optional? ctx property)))
+                                            (cond
+                                              (= :body-property in) (member-form ctx type)
+                                              (= param body-param) (type-form ctx type)
+                                              :else (type-form param-ctx type)))))))
                       fields)
         form (if (= :spread (:mode body))
-               (let [spread (when (= :ref (get-in body [:type :kind]))
-                              (get-in ctx [:types (get-in body [:type :name])]))]
-                 (-> (into [:map] entries)
-                     (conj [:malli.core/default (additional-form ctx (:additional-properties spread))])))
+               (-> (into [:map] entries)
+                   (conj [:malli.core/default (additional-form ctx (:additional-properties spread))]))
                (into [:map {:closed true}] entries))]
     (with-registry ctx form)))
 

@@ -27,8 +27,15 @@ CLOAZURE_TEST_MODE=playback clojure -M:test
 In PowerShell, set the mode first (for example `$env:CLOAZURE_TEST_MODE = 'live'`)
 and run the `clojure` command separately.
 
+The separate `app-configuration-merge-patch-null` live test requires both
+`AZURE_SUBSCRIPTION_ID` and `AZURE_TENANT_ID` in the environment. It sends an
+explicit null for the snapshot status and checks that the service rejects the
+removal. It does not modify the existing lifecycle recording; the snapshot
+PATCH does not expose a deletable member for a positive live removal test.
+
 The fixture uses `AZURE_SUBSCRIPTION_ID` or the Azure CLI's current test
-subscription and `CLOAZURE_TEST_LOCATION` (default `westus2`). It always
+subscription, `AZURE_TENANT_ID` when set, and `CLOAZURE_TEST_LOCATION`
+(default `westus2`). It always
 deploys a new group and store from `test-resources.bicep`; it never uses an
 existing store. The store disables access keys, and the test principal gets
 App Configuration Data Owner on it, so the principal must be able to deploy,

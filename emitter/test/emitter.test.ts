@@ -178,6 +178,33 @@ describe("clients, operations and parameters", () => {
     ]);
   });
 
+  it("preserves the MergePatchUpdate media type and projected property types", async () => {
+    const { descriptor } = await emitValid(
+      `
+      @service namespace PatchTest;
+      model Widget { title: string; note?: string; }
+      @patch op updateWidget(@body widget: MergePatchUpdate<Widget>): Widget;
+    `,
+      { "api-version": "2024-01-01" },
+    );
+    const operation = descriptor.operations["update-widget"];
+    expect(operation.body).toMatchObject({
+      mode: "param",
+      "content-types": ["application/merge-patch+json"],
+      param: { type: { kind: "ref", name: "WidgetMergePatchUpdate" } },
+    });
+    expect(operation.params).toContainEqual(
+      expect.objectContaining({ in: "header", wire: "Content-Type", constant: "application/merge-patch+json" }),
+    );
+    expect(descriptor.types.WidgetMergePatchUpdate).toMatchObject({
+      kind: "model",
+      properties: expect.arrayContaining([
+        expect.objectContaining({ name: "title", required: false, type: { kind: "string" } }),
+        expect.objectContaining({ name: "note", required: false, type: { kind: "nullable", type: { kind: "string" } } }),
+      ]),
+    });
+  });
+
   it("emits spread bodies with body-property params", async () => {
     const { descriptor: d } = await emitValid(widgets);
     const op = d.operations["update-widget"];

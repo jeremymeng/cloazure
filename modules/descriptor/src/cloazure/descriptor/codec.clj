@@ -262,6 +262,12 @@
 
 (declare encode decode)
 
+(defn- encode-member
+  [ctx type-ref value path]
+  (if (and (:merge-patch? ctx) (nil? value))
+    nil
+    (encode ctx type-ref value path)))
+
 (defn- scalar-codec
   [ctx type-ref path]
   (or (scalar/codec type-ref)
@@ -302,15 +308,17 @@
                        (nil? property) (incorrect! :unknown-key path
                                                    (str "Unknown property of model " (name model-name)))
                        read-only out
-                       (and (nil? v) (not (nullable? type))) out
-                       :else (assoc out wire (encode ctx type v path))))
+                       (and (nil? v) (not (nullable? type))
+                            (or (not (:merge-patch? ctx))
+                                (and (:required property) (= :constant (:kind type))))) out
+                       :else (assoc out wire (encode-member ctx type v path))))
 
                    (string? k)
                    (if (contains? by-wire k)
                      (incorrect! :ambiguous-key path
                                  "String key names a declared property; use its property key instead")
                      (assoc out k (if additional
-                                    (encode ctx additional v path)
+                                    (encode-member ctx additional v path)
                                     (encode-unknown ctx v path))))
 
                    :else (incorrect! :unknown-key path "Model keys must be keywords or strings"))))
@@ -392,7 +400,8 @@
       (:datetime :duration :date :time)
       (scalar-call ctx (:encode (scalar-codec ctx type-ref path)) value path)
       :array (if (sequential? value)
-               (into [] (map-indexed #(encode ctx (:items type-ref) %2 (conj path %1))) value)
+               (let [ctx (dissoc ctx :merge-patch?)]
+                 (into [] (map-indexed #(encode ctx (:items type-ref) %2 (conj path %1))) value))
                (mismatch! ctx path "Expected a sequential collection"))
       :dict (if (map? value)
               (persistent!
@@ -400,7 +409,7 @@
                             (let [k' (string-key ctx k path)]
                               (when (contains? m k')
                                 (incorrect! :ambiguous-key (conj path k) "Duplicate key after conversion to a string"))
-                              (assoc! m k' (encode ctx (:values type-ref) v (conj path k)))))
+                              (assoc! m k' (encode-member ctx (:values type-ref) v (conj path k)))))
                           (transient {}) value))
               (mismatch! ctx path "Expected a map"))
       :ref (let [definition (type-definition ctx path (:name type-ref))]
@@ -581,6 +590,11 @@
   (when content-type
     (lower-case (str/trim (first (str/split content-type #";" 2))))))
 
+(defn merge-patch-media?
+  "Whether a Content-Type header value selects JSON Merge Patch."
+  [content-type]
+  (= "application/merge-patch+json" (media-type content-type)))
+
 (defn- json-media?
   [media]
   (or (nil? media)
@@ -672,22 +686,60 @@
    non-nullable parameter counts as absent, so the next source applies:
    request map, client parameters, then the declared default."
   [ctx request client-params k {:keys [type client-param name] :as param}]
-  (let [usable (fn [entry] (when (and entry (or (some? (val entry)) (nullable? type)))
+  (let [usable (fn [entry] (when (and entry (or (some? (val entry)) (nullable? type) (:merge-patch? ctx)))
                              [(val entry)]))]
     (or (usable (find request k))
         (when client-param (usable (find client-params name)))
-        (when-let [entry (find param :default)]
-          [(decode (assoc ctx :direction :decode) type (val entry) [:default name])]))))
+        (when-not (:merge-patch? ctx)
+          (when-let [entry (find param :default)]
+            [(decode (assoc ctx :direction :decode) type (val entry) [:default name])])))))
+
+(defn- parameter-value
+  [ctx request client-params k {:keys [name type] :as param}]
+  (if (contains? param :constant)
+    [(decode (assoc ctx :direction :decode) type (:constant param) [:constant name])]
+    (param-source ctx request client-params k param)))
+
+(defn- operation-params
+  [descriptor {:keys [name client body]}]
+  (into (vec (vals (dissoc (get-in descriptor [:cloazure/index :operation-params name :by-name])
+                           (get-in body [:param :name]))))
+        (get-in descriptor [:clients client :endpoint :params])))
+
+(defn merge-patch-request?
+  "Whether an operation's request selects JSON Merge Patch. Resolves just the
+   content-type header, so request schemas can select a body schema before
+   validating or encoding the rest of the request."
+  [descriptor op client-params request opts]
+  (let [{:keys [body] :as operation} (operation! descriptor op)]
+    (when body
+      (let [ctx (context descriptor opts :encode)
+            param (last (filter #(and (= :header (:in %)) (= "content-type" (lower-case (:wire %))))
+                                (operation-params descriptor operation)))
+            header (when (and param (map? request))
+                     (let [k (field-key ctx param)
+                           [value] (parameter-value ctx request client-params k param)]
+                       (when (some? value)
+                         (try
+                           (header-value ctx param value [k])
+                           (catch ExceptionInfo e
+                             ;; An invalid header still needs regular schema validation.
+                             (when-not (= anomaly/incorrect (:cognitect.anomalies/category (ex-data e)))
+                               (throw e))
+                             "")))))]
+        (merge-patch-media? (or header (first (:content-types body))))))))
 
 (defn- encode-params
   [ctx params request client-params]
   (reduce
-   (fn [parts {:keys [in name wire type required] :as param}]
+   (fn [parts {:keys [in wire type required] :as param}]
      (let [k (field-key ctx param)
            path [k]
-           [value :as source] (if (contains? param :constant)
-                                [(decode (assoc ctx :direction :decode) type (:constant param) [:constant name])]
-                                (param-source ctx request client-params k param))]
+           source (parameter-value ctx request client-params k param)
+           [value :as source] (if (and (:merge-patch? ctx) required (= :constant (:kind type))
+                                       (nil? (first source)))
+                                [(:value type)]
+                                source)]
        (cond
          (nil? source)
          (if required
@@ -705,7 +757,7 @@
            :endpoint (assoc-in parts [:endpoint wire] (param-string ctx type value path))
            :query (assoc-in parts [:query wire] (query-value ctx param value path))
            :header (assoc-in parts [:headers (lower-case wire)] (header-value ctx param value path))
-           :body-property (assoc-in parts [:body-properties wire] (encode ctx type value path))
+           :body-property (assoc-in parts [:body-properties wire] (encode-member ctx type value path))
            (incorrect! :unsupported-location path (str "Unsupported parameter location " (pr-str in)))))))
    {:path {} :endpoint {} :query {} :headers {} :body-properties {}}
    params))
@@ -721,9 +773,17 @@
                  (if (string? k)
                    (if (or (contains? declared k) (contains? properties k))
                      (incorrect! :ambiguous-key [k] "String key names a declared property; use its parameter key instead")
-                     (assoc out k (if additional (encode ctx additional v [k]) (encode-unknown ctx v [k]))))
+                     (assoc out k (if additional (encode-member ctx additional v [k]) (encode-unknown ctx v [k]))))
                    out))
                properties request)))
+
+(defn- spread-params
+  [ctx body params]
+  (if (:merge-patch? ctx)
+    (let [properties (get-in ctx [:types (get-in body [:type :name]) :properties])
+          read-only (into #{} (comp (filter :read-only) (map :name)) properties)]
+      (remove #(contains? read-only (:name %)) params))
+    params))
 
 (defn encode-request
   "Encodes a request map for an operation into wire parts:
@@ -740,18 +800,18 @@
    them. Defaults apply to omitted parameters and constants are always sent.
    JSON bodies are compact strings with sorted keys; binary bodies pass
    through. The content-type header comes from a declared header parameter or
-   else the first declared body content type.
+   else the first declared body content type. JSON Merge Patch preserves nil
+   object members as null; omitted members stay omitted.
 
    Options: {:keys :kebab|:wire}."
   ([descriptor op client-params request]
    (encode-request descriptor op client-params request nil))
   ([descriptor op client-params request opts]
    (let [ctx (context descriptor opts :encode)
-         {:keys [client http body] op-name :name} (operation! descriptor op)
-         by-name (get-in descriptor [:cloazure/index :operation-params op-name :by-name])
+         {:keys [client http body] op-name :name :as operation} (operation! descriptor op)
          body-param (when (= :param (:mode body)) (:param body))
-         params (into (vec (vals (dissoc by-name (:name body-param))))
-                      (get-in descriptor [:clients client :endpoint :params]))
+         params (operation-params descriptor operation)
+         body-property? #(= :body-property (:in %))
          key->param (request-keys ctx params body-param)
          spread? (= :spread (:mode body))]
      (when-not (map? request)
@@ -765,16 +825,19 @@
            (nil? param) (incorrect! :unknown-key [k] (str "Unknown parameter of operation " (name op-name)))
            (= ::ambiguous param) (incorrect! :ambiguous-key [k] "More than one parameter has this wire name")
            (contains? param :constant) (incorrect! :constant-param [k] "Constant parameters cannot be set"))))
-     (let [parts (encode-params ctx params request (or client-params {}))
+     (let [parts (encode-params ctx (remove body-property? params) request client-params)
            body-value (when body-param (param-source ctx request {} (:name body-param) body-param))
            _ (when (and body-param (:required body-param) (nil? body-value))
                (incorrect! :missing-param [(:name body-param)] "Missing required body parameter"))
            content-type (or (get-in parts [:headers "content-type"]) (first (:content-types body)))
+           body-ctx (cond-> ctx (merge-patch-media? content-type) (assoc :merge-patch? true))
+           properties (:body-properties (encode-params body-ctx (spread-params body-ctx body (filter body-property? params))
+                                                       request client-params))
            wire-body (cond
-                       spread? (encode-body ctx {:kind :unknown}
-                                            (spread-body ctx (:type body) (:body-properties parts) request)
+                       spread? (encode-body body-ctx {:kind :unknown}
+                                            (spread-body body-ctx (:type body) properties request)
                                             content-type [])
-                       body-value (encode-body ctx (:type body-param) (first body-value) content-type
+                       body-value (encode-body body-ctx (:type body-param) (first body-value) content-type
                                                [(:name body-param)])
                        :else ::none)]
        (cond-> {:method (:method http)
