@@ -2,8 +2,8 @@
 ;;
 ;; Covers Key Vault Secrets, App Configuration (Microsoft Entra ID only) and
 ;; ARM Resources: loading descriptors, authentication, sync and async
-;; operations, paging, long-running operations (LROs), errors as data,
-;; sub-clients, client defaults and the descriptor-free base layer.
+;; operations, request examples, paging, long-running operations (LROs),
+;; errors as data, sub-clients, client defaults and the descriptor-free base layer.
 ;;
 ;; Every section runs against real Azure. It deploys its own disposable
 ;; resource group with the pilot's live-test fixture (services/<svc>/test)
@@ -24,8 +24,8 @@
 ;;                                            ; run-arm-resources, run-all
 ;;
 ;; The (comment ...) block at the end explores a client interactively.
-;; Output shows resource names and statuses only, never subscription or
-;; tenant IDs, tokens or secret values.
+;; Output shows demo details and synthetic example values, never subscription
+;; or tenant IDs, tokens or secret values.
 
 (ns cloazure.demo
   ;; Loaded with load-file, so the namespace needn't match the file path.
@@ -40,7 +40,7 @@
             [cloazure.core.future :as future]
             [cloazure.descriptor.load :as load]
             [cloazure.identity :as id]
-            ;; Loaded for :validate and the :malli forms in az/doc.
+            ;; Loaded for :validate, az/doc schema forms and az/example.
             [cloazure.malli])
   (:import (java.time Instant)))
 
@@ -252,6 +252,8 @@
     (show "resource-groups operations" (az/ops groups))
 
     (section "ARM Resources: create, update and read a resource group")
+    ;; Display only: replace the sample values before invoking the operation.
+    (show "example request (not sent)" (az/example groups :resource-groups-create-or-update))
     (let [{:keys [status]} (az/invoke groups {:op :resource-groups-create-or-update
                                               :request {:resource-group-name crud
                                                         :parameters {:location location

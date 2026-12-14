@@ -464,7 +464,7 @@
 
 (defn sub-client
   "Narrows a descriptor client to one of its sub-clients (a TCGC operation
-   group, descriptor spec section 3): `ops`, `doc`, `invoke` and paging then
+   group, descriptor spec section 3): `ops`, `doc`, `example`, `invoke` and paging then
    see only that sub-client's operations and its own sub-clients'. The
    result shares the pipeline, client parameters and :opts. client-name is
    a keyword (or string) naming the client itself or a descendant; anything
@@ -792,6 +792,25 @@
       body-param (update :params conj (assoc (param-doc body-param) :in :body))
       (:body operation) (assoc :body (dissoc (:body operation) :param))
       schemas (assoc :malli schemas))))
+
+(defn example
+  "Generates a synthetic request map for an operation in the client's scope
+   and default :keys style. Requires cloazure.malli and org.clojure/test.check.
+   Options: :seed (signed long, default 42) and :size (0 to 100, default 6).
+   Some optional fields may appear; bound parameters and descriptor defaults
+   are left to the client. No HTTP request is sent. Replace the sample values
+   before invoking the operation."
+  ([client op]
+   (example client op {}))
+  ([client op opts]
+   (check-descriptor-client! client)
+   (let [op (operation! client op)
+         provider (try (requiring-resolve 'cloazure.malli/request-example)
+                       (catch java.io.FileNotFoundException _ nil))]
+     (when-not provider
+       (incorrect! "example needs io.github.jeremymeng/cloazure-malli on the classpath"))
+     (provider (:descriptor client) op (:client-params client)
+               (get-in client [:opts :keys] :kebab) opts))))
 
 (defn- validate!
   [opts direction descriptor op value]

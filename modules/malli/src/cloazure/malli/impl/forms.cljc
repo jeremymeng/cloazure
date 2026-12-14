@@ -179,6 +179,21 @@
   (or (get-in descriptor [:operations op])
       (incorrect! (str "Unknown operation " (pr-str op)) {:cloazure.malli/op op})))
 
+(defn request-fields
+  "Pairs the request-map key with its resolved operation, endpoint or body parameter."
+  [descriptor op key-style]
+  (let [{:keys [client body params] op-name :name} (operation! descriptor op)
+        by-name (get-in descriptor [:cloazure/index :operation-params op-name :by-name])
+        body-param (when (= :param (:mode body)) (:param body))
+        ctx {:keys key-style}]
+    (concat (map (fn [{:keys [name]}]
+                   (let [param (get by-name name)]
+                     [(field-key ctx param) param]))
+                 params)
+            (map (fn [param] [(field-key ctx param) param])
+                 (get-in descriptor [:clients client :endpoint :params]))
+            (when body-param [[(:name body-param) body-param]]))))
+
 (defn request-form
   "The request map form for an operation, keyed as the codec keys it: its
    non-constant parameters, its client's endpoint parameters and the body
@@ -189,16 +204,8 @@
    parameter are left out, since the codec rejects them."
   [descriptor op mode key-style]
   (let [ctx (context descriptor mode key-style)
-        {:keys [client body params] op-name :name} (operation! descriptor op)
-        by-name (get-in descriptor [:cloazure/index :operation-params op-name :by-name])
-        body-param (when (= :param (:mode body)) (:param body))
-        fields (concat (map (fn [{:keys [name]}]
-                              (let [param (get by-name name)]
-                                [(field-key ctx param) param]))
-                            params)
-                       (map (fn [param] [(field-key ctx param) param])
-                            (get-in descriptor [:clients client :endpoint :params]))
-                       (when body-param [[(:name body-param) body-param]]))
+        {:keys [body]} (operation! descriptor op)
+        fields (request-fields descriptor op key-style)
         counts (frequencies (map first fields))
         entries (into []
                       (comp (remove (fn [[k param]] (or (contains? param :constant) (< 1 (long (counts k))))))

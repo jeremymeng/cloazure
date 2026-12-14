@@ -11,7 +11,7 @@
     (operation-schemas d :get-secret)    ; {:request <Schema> :result <Schema>}
     (validate! d :get-secret :request {:secret-name \"s\"} {:keys :kebab})
 
-  Every function returns malli.core Schema instances built with `registry`,
+  The schema functions return malli.core Schema instances built with `registry`,
   so they validate, explain and generate (malli.generator, which needs
   org.clojure/test.check) without further options. Their m/form is plain
   data: descriptor types live in a local :registry keyed by
@@ -24,12 +24,15 @@
   from a conforming service (required properties are required). nil is
   only valid where the descriptor type is nullable or unknown."
   (:require [cloazure.core.anomaly :as anomaly]
+            [cloazure.descriptor.codec :as codec]
             [cloazure.malli.impl.forms :as forms]
             [clojure.string :as str]
             [malli.core :as m]
             [malli.error :as me]
-            [malli.registry :as mr])
-  (:import (java.io InputStream)
+            [malli.registry :as mr]
+            [malli.util :as mu])
+  (:import (clojure.lang ExceptionInfo)
+           (java.io FileNotFoundException InputStream)
            (java.math BigDecimal)
            (java.time Duration Instant LocalDate LocalTime)
            (java.util Collections Map WeakHashMap)))
@@ -260,6 +263,67 @@
   ([descriptor op opts]
    {:request (request-schema descriptor op opts)
     :result (result-schema descriptor op opts)}))
+
+(defn- example-error
+  [category op message]
+  (ex-info message {:cognitect.anomalies/category category
+                    :cognitect.anomalies/message message
+                    :cloazure.malli/op op}))
+
+(defn- example-generator
+  [op]
+  ;; Check the dependency directly: a missing transitive require within
+  ;; malli.generator would otherwise be wrapped in a compiler exception.
+  (try
+    (requiring-resolve 'clojure.test.check.generators/generate)
+    (catch FileNotFoundException _
+      (throw (example-error anomaly/incorrect op "example needs org.clojure/test.check on the classpath"))))
+  (requiring-resolve 'malli.generator/generate))
+
+(defn- supplied-request-keys
+  [descriptor op client-params key-style]
+  (into #{}
+        (keep (fn [[k {:keys [name client-param] :as param}]]
+                (when (or (contains? param :default)
+                          (and client-param (contains? client-params name)))
+                  k)))
+        (forms/request-fields descriptor op key-style)))
+
+(defn- encodable?
+  [descriptor op client-params schema-opts request]
+  (try
+    (codec/encode-request descriptor op client-params request schema-opts)
+    true
+    (catch ExceptionInfo e
+      (if (= anomaly/incorrect (:cognitect.anomalies/category (ex-data e)))
+        false
+        (throw e)))))
+
+(defn request-example
+  "Optional provider for cloazure.client/example. Generates an encodable
+   request from the operation's Malli request schema."
+  [descriptor op client-params key-style opts]
+  (when-not (map? opts)
+    (throw (example-error anomaly/incorrect op "example options must be a map")))
+  (let [{:keys [seed size] :or {seed 42 size 6}} opts]
+    (when-not (and (int? seed) (int? size) (<= 0 size 100))
+      (throw (example-error anomaly/incorrect op "example requires a signed long :seed and :size from 0 to 100")))
+    (let [generate (example-generator op)
+          schema-opts {:keys key-style}
+          {:keys [request]} (operation-schemas descriptor op schema-opts)
+          supplied (supplied-request-keys descriptor op client-params key-style)
+          generation-schema (reduce mu/dissoc (m/deref-all request) supplied)
+          valid? (m/validator request)]
+      ;; The request schema also accepts some combinations the codec cannot
+      ;; encode (e.g. a content-type header incompatible with the body).
+      (or (some (fn [attempt]
+                  (let [sample (generate generation-schema {:seed (unchecked-add (long seed) (long attempt))
+                                                            :size size})]
+                    (when (and (valid? sample)
+                               (encodable? descriptor op client-params schema-opts sample))
+                      sample)))
+                (range 16))
+          (throw (example-error anomaly/fault op (str "Could not generate an encodable request example for " op)))))))
 
 ;; Validation ------------------------------------------------------------------------
 
