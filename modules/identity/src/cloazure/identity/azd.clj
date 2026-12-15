@@ -15,6 +15,7 @@
   "Uses azd auth login; never prompts or caches tokens.
    Options: :tenant-id, :process-timeout-ms (10000),
    :additionally-allowed-tenants (explicit IDs or [\"*\"]), :process-runner.
+   The built-in runner also accepts :executor, as in azure-cli-credential.
    get-token accepts one or more scopes and optional claims. azd supports no
    subscription selector. Direct cancellation follows azure-cli-credential."
   ([] (azure-developer-cli-credential {}))

@@ -52,7 +52,7 @@
             [cloazure.core.serde.json :as json]
             [cloazure.core.util :as util])
   (:import (java.net URI)
-           (java.util.concurrent CompletableFuture)))
+           (java.util.concurrent CompletableFuture TimeUnit TimeoutException)))
 
 (set! *warn-on-reflection* true)
 
@@ -444,6 +444,7 @@
   ([send-fn state] (run-async send-fn state nil))
   ([send-fn state {:keys [interval-ms cancel timeout-ms on-state]}]
    (let [result (CompletableFuture.)
+         timer (when timeout-ms (CompletableFuture.))
          current (atom nil)
          unregister (cancel/on-cancel cancel (fn [reason] (.completeExceptionally result reason)))
          track! (fn [^CompletableFuture f]
@@ -470,11 +471,15 @@
                                                   (.completeExceptionally result t)))))))))))))]
      (.whenComplete result (fn [_ _]
                              (unregister)
+                             (when timer (.complete timer nil))
                              (when-let [^CompletableFuture f @current]
                                (when-not (.isDone f) (.cancel f true)))))
-     (when timeout-ms
-       (.whenComplete ^CompletableFuture (future/delay timeout-ms)
-                      (fn [_ _] (.completeExceptionally result (timed-out timeout-ms)))))
+     (when timer
+       ;; Normal completion removes orTimeout's queued task, even if result failed.
+       (.whenComplete (.orTimeout timer timeout-ms TimeUnit/MILLISECONDS)
+                      (fn [_ error]
+                        (when (instance? TimeoutException error)
+                          (.completeExceptionally result (timed-out timeout-ms))))))
      (try
        (cancel/throw-if-cancelled! cancel)
        (step state)

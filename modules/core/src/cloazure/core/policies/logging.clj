@@ -3,7 +3,6 @@
    on-cancel callback exceptions. See ADR 0006 for the allow-lists, levels and
    message format."
   (:require [cloazure.core.anomaly :as anomaly]
-            [cloazure.core.cancel :as cancel]
             [cloazure.core.future :as future]
             [cloazure.core.util :as util]
             [clojure.string :as str]
@@ -127,19 +126,6 @@
                              ":additional-allowed-headers and :additional-allowed-query-params")))
   options)
 
-(defn log-cancel-callback-error
-  "cloazure.core.cancel callback error handler: logs an exception thrown by an
-   on-cancel callback at warning level, with the cancel reason's message."
-  [exception reason]
-  (log/warn exception (str "An on-cancel callback threw; cancel reason: " (ex-message reason))))
-
-(defn install-cancel-callback-logger!
-  "Installs log-cancel-callback-error as the cloazure.core.cancel callback
-   error handler if no handler is set, so a user's own handler is never
-   replaced. Idempotent. Returns true if this call installed it."
-  []
-  (cancel/compare-and-set-callback-error-handler! nil log-cancel-callback-error))
-
 (defn logging-policy
   "Returns middleware for the :logging SDK slot of pipeline/assemble. It sits
    inside retry and redirect, so it logs every HTTP attempt. Options:
@@ -152,7 +138,7 @@
    Logs one record per request and one per response or failure, under the
    cloazure.core.policies.logging logger, only when the level is enabled.
    Records include [:cloazure/ctx :attempt] (set by the retry policy) when
-   present. Creating the policy calls install-cancel-callback-logger!.
+   present.
    Header and query values not on the allow-lists become \"REDACTED\"; names
    are matched case-insensitively. Bodies are never logged or read: the
    request record names the body type only, and response streams are left
@@ -165,7 +151,6 @@
          headers-allowed (into default-allowed-headers (lower-names additional-allowed-headers))
          query-allowed (into default-allowed-query-params
                              (lower-names additional-allowed-query-params))]
-     (install-cancel-callback-logger!)
      (fn [next]
        (fn [request]
          (if-not (log/enabled? level)

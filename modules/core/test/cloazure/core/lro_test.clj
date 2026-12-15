@@ -271,6 +271,15 @@
              (:cognitect.anomalies/category
               (failure #(future/deref-unwrapped (lro/run-async send state {:interval-ms 0 :timeout-ms 50})))))))))
 
+(deftest early-completion-does-not-schedule-a-timeout-as-a-poll-delay
+  (let [[_ send] (scripted [(response 202 nil {"location" "https://example.test/loc"})
+                            (response 200 {"value" "done"})])
+        state (future/deref-unwrapped (lro/begin-async send {} post))
+        delays (atom [])]
+    (with-redefs [future/delay (fn [ms] (swap! delays conj ms) (future/completed nil))]
+      (is (lro/state-done? (future/deref-unwrapped (lro/run-async send state {:interval-ms 5 :timeout-ms 60000}))))
+      (is (= [5] @delays)))))
+
 (deftest poller
   (let [[_ send] (scripted [(response 202 nil {"operation-location" "https://example.test/ops/1"})
                             (response 200 {"status" "Running"})

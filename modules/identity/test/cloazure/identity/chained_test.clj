@@ -43,6 +43,15 @@
 
 (defn- names [log] (mapv first @log))
 
+(deftest inline-completions-do-not-grow-the-stack
+  (let [log (atom [])
+        failed (future/failed (chained/unavailable "not configured"))
+        chain (chained/chained-credential
+               (conj (vec (repeat 10000 (fake log "A" (constantly failed))))
+                     (fake log "B" #(token "b"))))]
+    (is (= "token-b" (:token (result (credential/get-token chain request)))))
+    (is (= 10001 (count @log)))))
+
 (deftest chain-order-and-continuation
   (testing "unavailable continues in order; the first token wins"
     (let [log (atom [])

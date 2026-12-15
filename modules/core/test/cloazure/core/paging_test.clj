@@ -11,6 +11,10 @@
 
 (set! *warn-on-reflection* true)
 
+(deftest empty-pages-do-not-grow-the-stack
+  (let [pages (concat (repeat 20000 {:items []}) [{:items [nil :last]}])]
+    (is (= [nil :last] (paging/lazy-items pages)))))
+
 (defn- json-response
   ([body] (json-response body {}))
   ([body headers]

@@ -2,6 +2,7 @@
   "Opt-in bounded HTTP redirects. See ADR 0004 for replay and credential rules."
   (:require [cloazure.core.anomaly :as anomaly]
             [cloazure.core.cancel :as cancel]
+            [cloazure.core.policies.auth :as auth]
             [cloazure.core.serde.body :as body]
             [cloazure.core.util :as util]
             [clojure.string :as str])
@@ -10,12 +11,6 @@
            (java.util.concurrent CompletableFuture)))
 
 (set! *warn-on-reflection* true)
-
-(defn- origin [^URI uri]
-  (let [scheme (util/lower-case (.getScheme uri))
-        port (.getPort uri)]
-    [scheme (util/lower-case (.getHost uri))
-     (if (= -1 port) (if (= "https" scheme) 443 80) port)]))
 
 (defn- redirected-request [request response location]
   (try
@@ -37,12 +32,14 @@
         (anomaly/fail! anomaly/forbidden "HTTPS to HTTP redirects are not allowed"))
       (when (and (not get?) (instance? InputStream (:body request)))
         (anomaly/incorrect! "Cannot replay an InputStream request body on redirect"))
-      (cond-> (assoc request :url (str/replace (str target) #"#.*$" ""))
-        (not (and same-path? (nil? (.getRawQuery reference)))) (assoc :query {})
-        (not= (origin source) (origin target))
-        (update :headers (fnil dissoc {}) "authorization" "proxy-authorization" "cookie" "host")
-        get? (assoc :method :get :body nil)
-        get? (update :headers (fnil dissoc {}) "content-length" "content-type" "transfer-encoding")))
+      (let [source-origin (auth/origin source)]
+        (cond-> (assoc request :url (str/replace (str target) #"#.*$" ""))
+          (nil? (get-in request [:cloazure/ctx :origin])) (assoc-in [:cloazure/ctx :origin] source-origin)
+          (not (and same-path? (nil? (.getRawQuery reference)))) (assoc :query {})
+          (not= source-origin (auth/origin target))
+          (update :headers (fnil dissoc {}) "authorization" "proxy-authorization" "cookie" "host")
+          get? (assoc :method :get :body nil)
+          get? (update :headers (fnil dissoc {}) "content-length" "content-type" "transfer-encoding"))))
     (catch URISyntaxException error
       (anomaly/fail! anomaly/incorrect "Invalid redirect Location" nil error))))
 
@@ -50,7 +47,8 @@
   "Returns middleware following at most three 301/302/303/307/308 responses.
    Include explicitly after retry and before auth; omitted means no redirects.
    Resolves relative Location, replaces the original query, closes discarded
-   response streams, and strips credentials on origin changes. Rejects HTTPS
+   response streams, and strips credentials on origin changes. Redirected
+   requests carry the first origin at [:cloazure/ctx :origin]. Rejects HTTPS
    downgrades and body-preserving redirects of a plain InputStream body; a
    function body is replayed, because the transport calls it again for the
    redirected request. Checks the [:cloazure/ctx :cancel]

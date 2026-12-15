@@ -8,6 +8,7 @@
             [cloazure.core.future :as future]
             [cloazure.core.serde.json :as json]
             [cloazure.core.test-transport :as tt]
+            [cloazure.descriptor.codec :as codec]
             [cloazure.descriptor.load :as load])
   (:import (clojure.lang ExceptionInfo)
            (java.io ByteArrayInputStream)
@@ -155,6 +156,34 @@
       (is (= anomaly/interrupted
              (:cognitect.anomalies/category
               (failure #(future/deref-unwrapped pending))))))))
+
+(deftest reducible-paging-stops-without-fetching-ahead
+  (let [link "https://example.test/items?skip=1"
+        transport (tt/test-transport [(json-response {"nextLink" link "value" []})
+                                      (json-response {"nextLink" "https://example.test/items?skip=2"
+                                                      "value" ["a" "b"]})])
+        c (client @next-link-descriptor transport)]
+    (is (= ["a"] (into [] (take 1) (az/items-reducible c {:op :list-items}))))
+    (is (= ["https://example.test/items" link] (mapv :url @transport))))
+  (let [transport (tt/test-transport [(json-response {"nextLink" "https://example.test/items?skip=1"
+                                                      "value" ["a"]})])
+        c (client @next-link-descriptor transport)]
+    (is (= ["a"] (reduce (fn [_ page] (reduced (:items page))) nil
+                         (az/pages-reducible c {:op :list-items}))))
+    (is (= 1 (count @transport)))))
+
+(deftest page-supplier-encodes-the-initial-request-once
+  (let [encodes (atom 0)
+        encode codec/encode-request
+        link "https://example.test/items?skip=1"
+        transport (tt/test-transport [(json-response {"nextLink" link "value" ["a"]})
+                                      (json-response {"value" ["b"]})])
+        c (client @next-link-descriptor transport)]
+    (with-redefs [codec/encode-request (fn [& args] (swap! encodes inc) (apply encode args))]
+      (let [supply (az/page-fn c {:op :list-items})
+            page (future/deref-unwrapped (supply {}))]
+        (is (= ["b"] (:items (future/deref-unwrapped (supply (select-keys page [:continuation]))))))
+        (is (= 1 @encodes))))))
 
 (deftest paging-errors
   (let [c (client @next-link-descriptor (tt/test-transport []))]

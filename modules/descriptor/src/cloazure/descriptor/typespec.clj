@@ -176,14 +176,24 @@
   [lock-file f]
   (let [file (io/file lock-file)
         k (.getCanonicalPath file)
-        monitor (get (swap! jvm-locks update k #(or % (Object.))) k)]
-    (mkdirs! (.getParentFile file))
-    (locking monitor
-      (with-open [ch (FileChannel/open (.toPath file)
-                                       (into-array OpenOption [StandardOpenOption/CREATE
-                                                               StandardOpenOption/WRITE]))
-                  _lock (.lock ch)]
-        (f)))))
+        [monitor] (get (swap! jvm-locks update k
+                              (fn [[monitor users]] (if monitor [monitor (inc users)] [(Object.) 1])))
+                       k)]
+    (try
+      (mkdirs! (.getParentFile file))
+      (locking monitor
+        (with-open [ch (FileChannel/open (.toPath file)
+                                         (into-array OpenOption [StandardOpenOption/CREATE
+                                                                 StandardOpenOption/WRITE]))
+                    _lock (.lock ch)]
+          (f)))
+      (finally
+        ;; Count waiters as well as holders so they cannot split across monitors.
+        (swap! jvm-locks (fn [locks]
+                           (let [[monitor users] (get locks k)]
+                             (if (= 1 users)
+                               (dissoc locks k)
+                               (assoc locks k [monitor (dec users)])))))))))
 
 ;; ---------------------------------------------------------------------------
 ;; Processes
@@ -572,12 +582,14 @@
 (defn- releases
   "Every release of repo, newest first, paging through the GitHub API lazily."
   [repo]
-  (letfn [(page [n]
+  (letfn [(step [rs n]
             (lazy-seq
-             (let [rs (github-api "/repos/" repo "/releases?per_page=100&page=" n)]
-               (when (seq rs)
-                 (concat rs (when (= 100 (count rs)) (page (inc n))))))))]
-    (page 1)))
+             (if-let [rs (seq rs)]
+               (cons (first rs) (step (rest rs) n))
+               (when n
+                 (let [rs (github-api "/repos/" repo "/releases?per_page=100&page=" n)]
+                   (step rs (when (= 100 (count rs)) (inc n))))))))]
+    (step nil 1)))
 
 (defn- find-release-asset
   "The newest release of repo that attaches asset-name, as {:tag :url :notes};

@@ -43,7 +43,9 @@
                           (.complete target value))))
        target)
 
-     (defn- as-ex-info [error]
+     (defn as-ex-info
+       "Preserves ExceptionInfo and Error; wraps other failures in an anomaly."
+       [error]
        (if (or (instance? ExceptionInfo error) (instance? Error error))
          error
          (let [[category fallback] (cond
@@ -75,6 +77,30 @@
                           (f (unwrap error))
                           (completed value))))
              identity))
+
+     (defn run-steps!
+       "Drives (step state) until result completes. A step returns a future
+        of the next state, or nil (directly or through the future) to stop.
+        Completed futures advance in a loop; pending futures resume
+        asynchronously even if they complete during callback registration."
+       [^CompletableFuture result initial step]
+       (letfn [(advance [state]
+                 (try
+                   (loop [state state]
+                     (when-not (.isDone result)
+                       (when-let [^CompletableFuture pending (step state)]
+                         (if (.isDone pending)
+                           (when-some [next-state (.getNow pending nil)]
+                             (recur next-state))
+                           (.whenCompleteAsync pending
+                                               (fn [value error]
+                                                 (if error
+                                                   (.completeExceptionally result (unwrap error))
+                                                   (when (some? value) (advance value)))))))))
+                   (catch Throwable error
+                     (.completeExceptionally result (unwrap error)))))]
+         (advance initial))
+       result)
 
      (defn all
        "Returns a CompletableFuture of the values in input order. Waits

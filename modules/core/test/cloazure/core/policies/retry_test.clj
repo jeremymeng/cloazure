@@ -61,6 +61,14 @@
         (is (= (if retried? 2 1) (count @stub)))
         (is (= (if retried? [800] []) @(:sleeps clock)))))))
 
+(deftest inline-completions-do-not-grow-the-stack
+  (let [attempts (atom 0)
+        send (send-fn (fn [_]
+                        (future/completed {:status (if (< (swap! attempts inc) 10001) 503 200)}))
+                      {:clock (fake-clock) :mode :fixed :base-delay-ms 0 :max-retries 10000})]
+    (is (= 200 (:status (await (send request)))))
+    (is (= 10001 @attempts))))
+
 (deftest delays
   (doseq [[label options expected]
           [["default exponential, exhausted" {} [800 1600 3200]]

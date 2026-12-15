@@ -62,7 +62,8 @@ live suites to catch emitter, codec and spec bugs.
    return the parts. Values are compiled Schema instances that carry their
    own options, so callers can use them with `m/validate`, `m/explain`,
    `malli.generator`, `mi/collect!` or as `:malli/schema` metadata without
-   configuring a registry. They are cached per descriptor in a weak map.
+   configuring a registry. They are cached by descriptor identity, using weak
+   references so equal but distinct descriptors don't share a cache entry.
 2. **Forms are data.** `m/form` of a provider schema is plain EDN.
    Descriptor types live in a local registry,
    `[:schema {:registry {:<service-id>/<TypeName> ...}} root]`, sorted by

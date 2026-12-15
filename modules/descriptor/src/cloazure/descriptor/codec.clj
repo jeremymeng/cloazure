@@ -77,24 +77,12 @@
     {:types (:types descriptor)
      :keys key-style
      :direction direction
-     :tables (volatile! {})}))
+     :tables (get-in descriptor [:cloazure/index :model-fields])}))
 
 (defn- field-key
   "The request/result map key for a property, parameter or header."
   [ctx {:keys [name wire]}]
   (if (= :wire (:keys ctx)) (keyword wire) name))
-
-(defn- model-table
-  [ctx model-name]
-  (or (get @(:tables ctx) model-name)
-      (let [model (get-in ctx [:types model-name])
-            properties (:properties model)
-            table {:model model
-                   :by-key (into {} (map (juxt #(field-key ctx %) identity)) properties)
-                   :by-wire (into {} (map (juxt :wire identity)) properties)
-                   :by-name (into {} (map (juxt :name identity)) properties)}]
-        (vswap! (:tables ctx) assoc model-name table)
-        table)))
 
 (defn- type-definition
   [ctx path type-name]
@@ -278,7 +266,8 @@
    fall back to the declaring model (descriptor spec section 9)."
   [ctx model-name value-of]
   (loop [model-name model-name, seen #{}]
-    (let [{:keys [model by-name]} (model-table ctx model-name)
+    (let [model (get-in ctx [:types model-name])
+          by-name (get-in ctx [:tables model-name :by-name])
           property (get by-name (get-in model [:discriminator :property]))
           subtype (when property (get (:subtypes model) (value-of property)))]
       (if (and subtype (not= subtype model-name) (not (contains? seen subtype)))
@@ -290,7 +279,9 @@
   (when-not (map? value)
     (mismatch! ctx path (str "Model " (name model-name) " expects a map")))
   (let [model-name (discriminated-model ctx model-name #(get value (field-key ctx %)))
-        {:keys [model by-key by-wire]} (model-table ctx model-name)
+        model (get-in ctx [:types model-name])
+        {:keys [by-name by-wire by-wire-kw]} (get-in ctx [:tables model-name])
+        by-key (if (= :wire (:keys ctx)) by-wire-kw by-name)
         additional (:additional-properties model)
         out (reduce-kv
              (fn [out k v]
@@ -328,7 +319,8 @@
   (when-not (map? value)
     (mismatch! ctx path (str "Model " (name model-name) " expects a JSON object")))
   (let [model-name (discriminated-model ctx model-name #(get value (:wire %)))
-        {:keys [model by-wire]} (model-table ctx model-name)
+        model (get-in ctx [:types model-name])
+        by-wire (get-in ctx [:tables model-name :by-wire])
         additional (:additional-properties model)]
     (persistent!
      (reduce-kv (fn [out k v]

@@ -173,36 +173,18 @@
                    {:additional-allowed-query-params "sig"}]]
     (is (thrown-with-msg? ExceptionInfo #"Logging options" (logging/logging-policy options)))))
 
-(deftest cancel-callback-logger-installation
-  (let [previous (cancel/set-callback-error-handler! nil)]
-    (try
-      (testing "creating a policy installs the logger once when no handler is set"
-        (logging/logging-policy)
-        (is (= logging/log-cancel-callback-error (cancel/callback-error-handler)))
-        (is (false? (logging/install-cancel-callback-logger!)) "idempotent"))
-      (testing "a user's own handler is never replaced"
-        (let [mine (fn [_ _])]
-          (cancel/set-callback-error-handler! mine)
-          (logging/logging-policy)
-          (is (false? (logging/install-cancel-callback-logger!)))
-          (is (identical? mine (cancel/callback-error-handler)))))
-      (finally (cancel/set-callback-error-handler! previous)))))
-
 (deftest cancel-callback-errors-are-logged-at-warn
-  (let [previous (cancel/set-callback-error-handler! nil)
-        _ (logging/logging-policy)
-        token (cancel/token)
+  (let [token (cancel/token)
         boom (RuntimeException. "callback failed")
         ran (atom false)
-        [_ entries] (try
-                      (capture (fn []
-                                 (cancel/on-cancel token (fn [_] (throw boom)))
-                                 (cancel/on-cancel token (fn [_] (reset! ran true)))
-                                 (cancel/cancel! token)))
-                      (finally (cancel/set-callback-error-handler! previous)))]
+        [_ entries] (capture (fn []
+                               (cancel/on-cancel token (fn [_] (throw boom)))
+                               (cancel/on-cancel token (fn [_] (reset! ran true)))
+                               (cancel/cancel! token)))]
     (is @ran)
     (is (= 1 (count entries)))
-    (let [{:keys [level throwable message]} (first entries)]
+    (let [{:keys [level throwable message logger-ns]} (first entries)]
       (is (= :warn level))
+      (is (= "cloazure.core.cancel" (str logger-ns)))
       (is (identical? boom throwable))
       (is (str/includes? message "Operation cancelled")))))

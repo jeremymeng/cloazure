@@ -95,9 +95,11 @@
         tables (into {}
                      (map (fn [[name {:keys [properties]}]]
                             (let [path [:types name :properties]]
-                              (unique-index path :name identity properties)
                               (check-field-types! types path properties)
-                              [name (wire-tables path properties identity)])))
+                              [name (assoc (wire-tables path properties identity)
+                                           :by-name (unique-index path :name identity properties)
+                                           :by-wire (into {} (map (juxt :wire identity)) properties)
+                                           :by-wire-kw (into {} (map (juxt (comp keyword :wire) identity)) properties))])))
                      models)]
     (check-parent-graph! :types models :base)
     (doseq [[name {:keys [base discriminator subtypes additional-properties]}] models
@@ -224,7 +226,7 @@
   "Checks a normalized descriptor's references and builds its derived indexes.
 
    The normalized :operations and :types maps are already indexed by name.
-   The result adds :model-fields (name/wire tables), :operation-params
+   The result adds :model-fields (name/wire tables and codec field lookups), :operation-params
    (resolved parameters, name/wire tables, and per-response header tables)
    and :client-tree (root names and children by parent name). Reverse
    operation lookups are scoped by :in; reverse header keys are lower-case.

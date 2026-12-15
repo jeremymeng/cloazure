@@ -34,9 +34,10 @@
             [malli.util :as mu])
   (:import (clojure.lang ExceptionInfo)
            (java.io FileNotFoundException InputStream)
+           (java.lang.ref ReferenceQueue WeakReference)
            (java.math BigDecimal)
            (java.time Duration Instant LocalDate LocalTime)
-           (java.util Collections Map WeakHashMap)))
+           (java.util.concurrent ConcurrentHashMap)))
 
 (set! *warn-on-reflection* true)
 
@@ -208,21 +209,33 @@
   [op]
   (if (string? op) (keyword op) op))
 
-(def ^:private ^Map cache
-  "descriptor -> atom of {cache-key (delay compiled)}. Weak keys, so schemas
-   go away with their descriptor."
-  (Collections/synchronizedMap (WeakHashMap.)))
+(def ^:private ^ConcurrentHashMap cache (ConcurrentHashMap.))
+(def ^:private ^ReferenceQueue expired-descriptors (ReferenceQueue.))
+
+(defn- descriptor-key
+  [descriptor]
+  (let [hash (System/identityHashCode descriptor)]
+    (proxy [WeakReference] [descriptor expired-descriptors]
+      (hashCode [] hash)
+      (equals [other]
+        (boolean
+         (or (identical? this other)
+             (and (instance? WeakReference other)
+                  (when-let [descriptor (.get ^WeakReference this)]
+                    (identical? descriptor (.get ^WeakReference other))))))))))
 
 (defn- cached
   [descriptor k f]
-  (let [entries (or (.get cache descriptor)
-                    (locking cache
-                      (or (.get cache descriptor)
-                          (let [a (atom {})] (.put cache descriptor a) a))))
-        entries ^clojure.lang.Atom entries
-        d (or (get @entries k)
-              (get (swap! entries #(if (contains? % k) % (assoc % k (delay (f))))) k))]
-    @d))
+  (when-not (map? (:types descriptor))
+    (anomaly/incorrect! "Expected a descriptor from cloazure.descriptor.load"))
+  (loop []
+    (when-let [expired (.poll expired-descriptors)]
+      (.remove cache expired)
+      (recur)))
+  (let [^ConcurrentHashMap entries (.computeIfAbsent cache (descriptor-key descriptor)
+                                                     (fn [_] (ConcurrentHashMap.)))]
+    ;; Compile outside computeIfAbsent: a compiled validator can request a schema.
+    @(.computeIfAbsent entries k (fn [_] (delay (f))))))
 
 (defn- schema
   [descriptor k form-fn]

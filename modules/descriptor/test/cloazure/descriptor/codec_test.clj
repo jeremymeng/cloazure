@@ -6,6 +6,7 @@
             [cloazure.core.serde.body :as body]
             [cloazure.core.serde.json :as json]
             [cloazure.descriptor.codec :as codec]
+            [cloazure.descriptor.index :as index]
             [cloazure.descriptor.load :as load])
   (:import (clojure.lang BigInt ExceptionInfo)
            (java.io File InputStream)
@@ -280,7 +281,8 @@
                   (update-in [:types :EdgeTypes :properties] conj
                              {:name :nested :wire "nested" :type {:kind :ref :name :EdgeTypes}}
                              {:name :objects :wire "objects" :type {:kind :array :items {:kind :ref :name :EdgeTypes}}}))
-        encode #(codec/encode-request %1 :echo-types {} {:parameters %2})]
+        encode #(codec/encode-request (assoc %1 :cloazure/index (index/build %1))
+                                      :echo-types {} {:parameters %2})]
     (is (= {"text" nil "flag" false "labels" {"keep" "x" "remove" nil}
             "nested" {"text" nil} "objects" [{"flag" false}] "extra" {"remove" nil}}
            (json/decode (:body (encode patch {:text nil :flag false :labels {"keep" "x" :remove nil}

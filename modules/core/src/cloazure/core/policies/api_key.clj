@@ -55,11 +55,10 @@
     (anomaly/incorrect! "API-key auth requires a valid HTTP header name"))
   (anomaly/check-options! options [[:insecure-allow-credential-with-http? boolean?
                                     ":insecure-allow-credential-with-http? must be a boolean"]])
-  (let [header (util/lower-case header)
-        check-origin (auth/origin-check)]
+  (let [header (util/lower-case header)]
     (fn [next]
       (fn [request]
-        (let [[scheme same-origin?] (check-origin request)]
+        (let [[scheme same-origin?] (auth/origin-check request)]
           (cond
             (not same-origin?)
             (next (update request :headers (fnil dissoc {}) header))

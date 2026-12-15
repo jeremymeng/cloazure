@@ -168,6 +168,7 @@ The engines live in core and **do not know about clients or descriptors' Clojure
 
 Model decoding happens in the client after the engine returns raw pages or the final response.
 - **Paging** ([ADR 0023](adr/0023-paging-engine.md)): `cloazure.core.paging/pages` returns a lazy, unchunked seq of wire pages, and `page-async` returns a `CompletableFuture` of one page at a string continuation (the next link or token). The client wraps them as `az/pages`, `az/items`, `az/page-async` and `az/page-fn` (a `cloazure.async/items-chan` page supplier), decoding each page with the codec.
+  - `az/pages-reducible` and `az/items-reducible` also support `into`, `transduce` and `reduce` with an initial value. They make fresh requests on each traversal and stop before the next page when the reducing function returns `reduced`.
 - **LRO** ([ADR 0024](adr/0024-lro-engine.md)): `cloazure.core.lro` keeps the polling state as plain data and a `Poller` record offers `poll-async`, `wait-async`, `status`, `done?`, `result` and `resume-token`.
   - Strategies are selected from response headers: `Operation-Location`, then `Azure-AsyncOperation`, then `Location`, then status on the resource (`provisioningState`, PUT/PATCH). `final-state-via` decides where the final result comes from. A client-side `:poll` operation (e.g. Key Vault `get-deleted-secret` after `delete-secret`) covers operations that aren't LROs.
   - Poll intervals honor `retry-after-ms`, `x-ms-retry-after-ms` and `Retry-After`, defaulting to `polling.default-interval-ms`.
@@ -223,7 +224,8 @@ tokens become keywords. Wire names, wire paths, enum values and literal
 parameter data do not; unknown descriptor fields are discarded.
 
 Look up operations and types directly in `:operations` and `:types`.
-`:cloazure/index` holds `:model-fields` (name/wire tables), `:operation-params`
+`:cloazure/index` holds `:model-fields` (name/wire tables and prepared codec
+lookups), `:operation-params`
 (resolved parameters by name, name/wire tables, and per-response header
 tables), and `:client-tree` (root names and children by parent name).
 Reverse operation lookups are scoped by parameter location; reverse header
