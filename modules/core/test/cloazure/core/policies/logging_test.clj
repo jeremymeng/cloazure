@@ -168,10 +168,40 @@
                                                           [{:status 200}] secret-request))))]
     (is (= [:info :info] (map :level entries)))))
 
+(deftest structured-events-and-sink-failure
+  (let [events (atom [])
+        error (ex-info "private error text" {:cognitect.anomalies/category :cognitect.anomalies/fault})
+        policy (logging/logging-policy {:on-event #(swap! events conj %)})
+        response {:status 200 :headers {"set-cookie" "private cookie"} :body "private body"}
+        next-response (future/completed response)
+        send (policy (constantly next-response))
+        fail (policy (fn [_] (throw error)))
+        [_ entries] (capture (constantly false)
+                             #(do
+                                (is (identical? next-response (send secret-request)))
+                                (is (identical? error (try (fail secret-request) (catch ExceptionInfo e e))))))
+        [request received _ failure] @events]
+    (is (empty? entries))
+    (is (= [:request :response :request :error] (mapv :event @events)))
+    (is (= "REDACTED" (get-in request [:headers "authorization"])))
+    (is (str/includes? (:url request) "SIG=REDACTED"))
+    (is (= 200 (:status received)))
+    (is (= "REDACTED" (get-in received [:headers "set-cookie"])))
+    (is (every? (comp nat-int? :duration-ms) [received failure]))
+    (is (= :cognitect.anomalies/fault (:category failure)))
+    (is (not-any? #(str/includes? (pr-str @events) %)
+                  ["header-secret-token" "url-secret-sig" "query-secret-sig" "private"]))
+    (let [throwing ((logging/logging-policy {:on-event (fn [_] (throw error))}) (constantly next-response))
+          [result warnings] (capture #{:warn} #(throwing secret-request))]
+      (is (identical? next-response result))
+      (is (= 2 (count warnings)))
+      (is (not (str/includes? (text warnings) "private"))))))
+
 (deftest invalid-options
   (doseq [options [{:level :verbose} {:additional-allowed-headers [:x]}
                    {:additional-allowed-query-params "sig"}]]
-    (is (thrown-with-msg? ExceptionInfo #"Logging options" (logging/logging-policy options)))))
+    (is (thrown-with-msg? ExceptionInfo #"Logging options" (logging/logging-policy options))))
+  (is (thrown-with-msg? ExceptionInfo #":on-event" (logging/logging-policy {:on-event true}))))
 
 (deftest cancel-callback-errors-are-logged-at-warn
   (let [token (cancel/token)

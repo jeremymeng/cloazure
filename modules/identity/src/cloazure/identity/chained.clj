@@ -3,7 +3,8 @@
    the first token. A failure marked credential-unavailable moves on to the
    next credential; any other failure stops the chain. Chains never cache
    tokens and never log; wrap them with core's token cache or bearer policy."
-  (:require [cloazure.core.anomaly :as anomaly]
+  (:require [clojure.pprint :as pprint]
+            [cloazure.core.anomaly :as anomaly]
             [cloazure.core.cancel :as cancel]
             [cloazure.core.credential :as credential]
             [cloazure.core.future :as future]
@@ -68,8 +69,23 @@
                (and stopped? (:status last-attempt)) (assoc :status (:status last-attempt))))))
 
 (defn- credential-name [cred index]
-  (or (second (re-matches #"#<([A-Za-z][A-Za-z0-9-]*)>" (str cred)))
-      (str "credential-" index)))
+  (let [name (when (or (satisfies? credential/NamedCredential cred)
+                       (ifn? (get (meta cred) 'cloazure.core.credential/credential-name)))
+               (credential/credential-name cred))]
+    (if (and (string? name) (not (str/blank? name))) name (str "credential-" index))))
+
+(deftype ^:private CredentialChain [chain-name acquire]
+  Object
+  (toString [_] (str "#<" chain-name ">"))
+  credential/NamedCredential
+  (credential-name [_] chain-name)
+  credential/TokenCredential
+  (get-token [_ request] (acquire request)))
+
+(defmethod print-method CredentialChain [credential ^java.io.Writer writer]
+  (.write writer (str credential)))
+
+(defmethod pprint/simple-dispatch CredentialChain [credential] (print (str credential)))
 
 (defn chain
   "Internal: builds a chain from [[name credential] ...]. Used by
@@ -78,58 +94,56 @@
    so its later failures are reported without trying the others."
   [chain-name entries {:keys [sticky?]}]
   (let [selected (atom nil)]
-    (reify
-      Object
-      (toString [_] (str "#<" chain-name ">"))
-      credential/TokenCredential
-      (get-token [_ request]
-        (try
-          (let [t (get-in request [:cloazure/ctx :cancel])
-                entries (if-let [entry @selected] [entry] entries)
-                result (CompletableFuture.)
-                current (atom nil)
-                unlink (cancel/on-cancel t #(.completeExceptionally result %))]
-            (.whenComplete result
-                           (fn [_ _]
-                             (unlink)
-                             (when (or (.isCancelled result) (cancel/cancelled? t))
-                               (some-> ^CompletableFuture @current (.cancel true)))))
-            (future/run-steps!
-             result [0 []]
-             (fn [[i attempts]]
-               (cond
-                 (cancel/cancelled? t) nil
-                 (= i (count entries)) (do (.completeExceptionally result (aggregate chain-name attempts false)) nil)
-                 :else
-                 (let [[credential-name cred :as entry] (nth entries i)
-                       ^CompletableFuture pending (try
-                                                    (let [p (credential/get-token cred request)]
-                                                      (if (instance? CompletableFuture p)
-                                                        p
-                                                        (future/failed (anomaly/exception anomaly/fault "Credential returned no CompletableFuture"))))
-                                                    (catch Exception e (future/failed e)))]
-                   (reset! current pending)
-                   (when (.isDone result) (.cancel ^CompletableFuture pending true))
-                   (.handle
-                    pending
-                    (fn [value error]
-                      (cond
-                        (or (.isDone result) (cancel/cancelled? t)) nil
+    (CredentialChain.
+     chain-name
+     (fn [request]
+       (try
+         (let [t (get-in request [:cloazure/ctx :cancel])
+               entries (if-let [entry @selected] [entry] entries)
+               result (CompletableFuture.)
+               current (atom nil)
+               unlink (cancel/on-cancel t #(.completeExceptionally result %))]
+           (.whenComplete result
+                          (fn [_ _]
+                            (unlink)
+                            (when (or (.isCancelled result) (cancel/cancelled? t))
+                              (some-> ^CompletableFuture @current (.cancel true)))))
+           (future/run-steps!
+            result [0 []]
+            (fn [[i attempts]]
+              (cond
+                (cancel/cancelled? t) nil
+                (= i (count entries)) (do (.completeExceptionally result (aggregate chain-name attempts false)) nil)
+                :else
+                (let [[credential-name cred :as entry] (nth entries i)
+                      ^CompletableFuture pending (try
+                                                   (let [p (credential/get-token cred request)]
+                                                     (if (instance? CompletableFuture p)
+                                                       p
+                                                       (future/failed (anomaly/exception anomaly/fault "Credential returned no CompletableFuture"))))
+                                                   (catch Exception e (future/failed e)))]
+                  (reset! current pending)
+                  (when (.isDone result) (.cancel ^CompletableFuture pending true))
+                  (.handle
+                   pending
+                   (fn [value error]
+                     (cond
+                       (or (.isDone result) (cancel/cancelled? t)) nil
 
-                        (nil? error)
-                        (do (when sticky? (compare-and-set! selected nil entry))
-                            (.complete result value)
-                            nil)
+                       (nil? error)
+                       (do (when sticky? (compare-and-set! selected nil entry))
+                           (.complete result value)
+                           nil)
 
-                        :else
-                        (let [error (future/unwrap error)
-                              attempts (conj attempts (attempt credential-name error))]
-                          (if (credential-unavailable? error)
-                            [(inc i) attempts]
-                            (do (.completeExceptionally
-                                 result (aggregate chain-name attempts true))
-                                nil)))))))))))
-          (catch Exception e (future/failed e)))))))
+                       :else
+                       (let [error (future/unwrap error)
+                             attempts (conj attempts (attempt credential-name error))]
+                         (if (credential-unavailable? error)
+                           [(inc i) attempts]
+                           (do (.completeExceptionally
+                                result (aggregate chain-name attempts true))
+                               nil)))))))))))
+         (catch Exception e (future/failed e)))))))
 
 (defn chained-credential
   "Returns a TokenCredential that tries credentials in order.
@@ -140,7 +154,9 @@
    chain. Either way the chain fails with an ex-info whose
    :cloazure/credential-errors lists [{:credential :category :message
    :status?} ...] for every attempt. When all were unavailable the chain's
-   own failure is marked credential-unavailable, so chains nest.
+   own failure is marked credential-unavailable, so chains nest. Credentials
+   can implement NamedCredential to name themselves in errors; otherwise
+   their names are credential-0, credential-1, and so on.
 
    Requests, including [:cloazure/ctx :cancel], go unchanged to each
    credential. Cancellation, or cancelling the returned future, stops the
@@ -151,7 +167,7 @@
   ([credentials] (chained-credential credentials {}))
   ([credentials {:keys [sticky?] :as options}]
    (when-not (and (sequential? credentials) (seq credentials)
-                  (every? #(satisfies? credential/TokenCredential %) credentials))
+                  (every? credential/token-credential? credentials))
      (anomaly/incorrect! "Expected a nonempty sequence of TokenCredentials"))
    (when-not (and (map? options) (or (nil? sticky?) (boolean? sticky?)))
      (anomaly/incorrect! "Chained credential options must be a map with optional boolean :sticky?"))

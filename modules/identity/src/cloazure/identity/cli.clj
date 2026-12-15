@@ -2,7 +2,8 @@
   "Azure CLI TokenCredential and shared CLI process support (ADR 0011).
    Credentials do not cache tokens. Neither process output nor exceptions
    containing process output are logged or attached to failures."
-  (:require [cloazure.core.anomaly :as anomaly]
+  (:require [clojure.pprint :as pprint]
+            [cloazure.core.anomaly :as anomaly]
             [cloazure.core.cancel :as cancel]
             [cloazure.core.credential :as credential]
             [cloazure.core.future :as future]
@@ -356,8 +357,15 @@
 (deftype ^:private AzureCliCredential [options]
   Object
   (toString [_] "#<AzureCliCredential>")
+  credential/NamedCredential
+  (credential-name [_] "AzureCliCredential")
   credential/TokenCredential
   (get-token [_ request] (acquire-token "az" options request)))
+
+(defmethod print-method AzureCliCredential [credential ^java.io.Writer writer]
+  (.write writer (str credential)))
+
+(defmethod pprint/simple-dispatch AzureCliCredential [credential] (print (str credential)))
 
 (defn azure-cli-credential
   "Uses the account signed in with az login. Returns an uncached TokenCredential.

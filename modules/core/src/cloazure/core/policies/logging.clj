@@ -117,14 +117,27 @@
     (fn? body) "InputStream function"
     :else (.getName (class body))))
 
-(defn- check-options [{:keys [level additional-allowed-headers additional-allowed-query-params]
+(defn- check-options [{:keys [level additional-allowed-headers additional-allowed-query-params on-event]
                        :as options}]
   (when-not (and (contains? levels level)
                  (every? string? additional-allowed-headers)
                  (every? string? additional-allowed-query-params))
     (anomaly/incorrect! (str "Logging options need :level in " levels " and string collections for "
                              ":additional-allowed-headers and :additional-allowed-query-params")))
+  (when-not (or (nil? on-event) (ifn? on-event))
+    (anomaly/incorrect! "Logging :on-event must be a function"))
   options)
+
+(defn- emit! [on-event level entry]
+  (try
+    (let [[event message] (entry)]
+      (if on-event
+        (on-event event)
+        (log/log level (message))))
+    (catch Exception _
+      ;; Do not leak sink exceptions or let diagnostics change the HTTP result.
+      (try (log/warn "HTTP logging sink failed")
+           (catch Exception _ nil)))))
 
 (defn logging-policy
   "Returns middleware for the :logging SDK slot of pipeline/assemble. It sits
@@ -134,62 +147,75 @@
                                        `default-allowed-headers`
      :additional-allowed-query-params  query names added to
                                        `default-allowed-query-params`
+     :on-event                         (fn [event]) replaces tools.logging,
+                                       independent of :level; e.g. tap>
 
-   Logs one record per request and one per response or failure, under the
-   cloazure.core.policies.logging logger, only when the level is enabled.
-   Records include [:cloazure/ctx :attempt] (set by the retry policy) when
-   present.
+   Emits one record per request and one per response or failure. Without
+   :on-event, records go to the cloazure.core.policies.logging logger when
+   the level is enabled. Records include the retry attempt when present.
    Header and query values not on the allow-lists become \"REDACTED\"; names
    are matched case-insensitively. Bodies are never logged or read: the
-   request record names the body type only, and response streams are left
-   untouched. Logging failures are swallowed; the request and its result pass
-   through unchanged."
+   request record names the body type only. Events have :event
+   (:request, :response or :error), :method, :url, :request-id and optional
+   :attempt. Responses add :status, :duration-ms and redacted :headers.
+   Errors add :duration-ms, :error-type and optional :category, never the
+   raw exception or message. The sink runs inline and should not block.
+   Sink failures do not change the request or result."
   ([] (logging-policy {}))
   ([options]
-   (let [{:keys [level additional-allowed-headers additional-allowed-query-params]}
+   (let [{:keys [level additional-allowed-headers additional-allowed-query-params on-event]}
          (check-options (merge {:level :debug} options))
          headers-allowed (into default-allowed-headers (lower-names additional-allowed-headers))
          query-allowed (into default-allowed-query-params
                              (lower-names additional-allowed-query-params))]
      (fn [next]
        (fn [request]
-         (if-not (log/enabled? level)
+         (if-not (or on-event (log/enabled? level))
            (next request)
            (let [id (get-in request [:headers "x-ms-client-request-id"] "")
                  attempt (get-in request [:cloazure/ctx :attempt])
                  tag (str "[" id "]" (when attempt (str " attempt " attempt)))
                  safe-url (sanitized-url request query-allowed)
+                 base (cond-> {:method (:method request) :url safe-url :request-id id}
+                        attempt (assoc :attempt attempt))
                  start (System/nanoTime)
                  elapsed-ms #(quot (- (System/nanoTime) start) 1000000)
                  log-failure (fn [error]
-                               (let [error (future/unwrap error)
-                                     category (some-> (ex-data error) :cognitect.anomalies/category name)]
-                                 (log/log level
-                                          (str "Request " tag " failed (" (elapsed-ms) " ms): "
-                                               (when category (str category ": "))
-                                               (scrub (or (ex-message error) (.getName (class error)))
-                                                      request safe-url)))))]
-             (try
-               (log/log level
-                        (str "Request " tag " " (str/upper-case (name (:method request))) " " safe-url
-                             " headers: " (pr-str (sanitized-headers (:headers request) headers-allowed))
-                             " body: " (body-kind (:body request))))
-               (catch Exception _ (log/log level "Failed to log request")))
+                               (emit! on-event level
+                                      (fn []
+                                        (let [error (future/unwrap error)
+                                              category (:cognitect.anomalies/category (ex-data error))
+                                              type (.getName (class error))
+                                              duration (elapsed-ms)]
+                                          [(cond-> (assoc base :event :error :duration-ms duration :error-type type)
+                                             (keyword? category) (assoc :category category))
+                                           #(str "Request " tag " failed (" duration " ms): "
+                                                 (when category (str (name category) ": "))
+                                                 (scrub (or (ex-message error) type) request safe-url))]))))]
+             (emit! on-event level
+                    (fn []
+                      (let [headers (sanitized-headers (:headers request) headers-allowed)
+                            kind (body-kind (:body request))]
+                        [(assoc base :event :request :headers headers :body-kind kind)
+                         #(str "Request " tag " " (str/upper-case (name (:method request))) " " safe-url
+                               " headers: " (pr-str headers) " body: " kind)])))
              (let [result (try (next request)
                                (catch Exception error
-                                 (try (log-failure error) (catch Exception _ nil))
+                                 (log-failure error)
                                  (throw error)))]
                (when (instance? CompletableFuture result)
                  (.whenComplete ^CompletableFuture result
                                 (fn [response error]
-                                  (try
-                                    (if error
-                                      (log-failure error)
-                                      (log/log level
-                                               (str "Response " tag " " (:status response)
-                                                    " (" (elapsed-ms) " ms) headers: "
-                                                    (pr-str (sanitized-headers (:headers response)
-                                                                               headers-allowed)))))
-                                    (catch Exception _ nil)))))
+                                  (if error
+                                    (log-failure error)
+                                    (emit! on-event level
+                                           (fn []
+                                             (let [duration (elapsed-ms)
+                                                   status (:status response)
+                                                   headers (sanitized-headers (:headers response) headers-allowed)]
+                                               [(assoc base :event :response :status status
+                                                       :duration-ms duration :headers headers)
+                                                #(str "Response " tag " " status " (" duration
+                                                      " ms) headers: " (pr-str headers))])))))))
                result))))))))
 

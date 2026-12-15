@@ -1,7 +1,8 @@
 (ns cloazure.identity.managed-identity
   "Managed identity TokenCredential for App Service, Azure Arc and IMDS.
    No token cache; wrap with core's token cache when sharing credentials."
-  (:require [cloazure.core.anomaly :as anomaly]
+  (:require [clojure.pprint :as pprint]
+            [cloazure.core.anomaly :as anomaly]
             [cloazure.core.cancel :as cancel]
             [cloazure.core.credential :as credential]
             [cloazure.core.errors :as errors]
@@ -281,6 +282,19 @@
             (retry-send send (assoc-in request [:headers "authorization"] (str "Basic " secret)) source))))
        response))))
 
+(deftype ^:private ManagedIdentityCredential [acquire]
+  Object
+  (toString [_] "#<ManagedIdentityCredential>")
+  credential/NamedCredential
+  (credential-name [_] "ManagedIdentityCredential")
+  credential/TokenCredential
+  (get-token [_ request] (acquire request)))
+
+(defmethod print-method ManagedIdentityCredential [credential ^java.io.Writer writer]
+  (.write writer (str credential)))
+
+(defmethod pprint/simple-dispatch ManagedIdentityCredential [credential] (print (str credential)))
+
 (defn managed-identity
   "Creates a plain TokenCredential for App Service, Azure Arc or IMDS.
 
@@ -315,7 +329,7 @@
          [selector value] (first selected)
          {:keys [source url headers api-version]} (detect-source env)
          transport (or http-client (jdk/http-client {:connect-timeout-ms 1000 :read-timeout-ms 10000}))
-         _ (when-not (satisfies? protocols/HttpClient transport)
+         _ (when-not (protocols/http-client? transport)
              (anomaly/incorrect! ":http-client must implement HttpClient"))
          send #(protocols/send! transport %)
          probe (pipeline/build-pipeline [] transport)
@@ -349,20 +363,17 @@
                        (fetch))
                      #(future/failed (safe-error %))))
                   (catch Exception error (future/failed (safe-error error))))))]
-     (reify
-       Object
-       (toString [_] "#<ManagedIdentityCredential>")
-       credential/TokenCredential
-       (get-token [_ token-request]
-         (try
-           (when-not (map? token-request)
-             (anomaly/incorrect! "Token request must be a map"))
-           (when-not (or (nil? (:cloazure/ctx token-request)) (map? (:cloazure/ctx token-request)))
-             (anomaly/incorrect! ":cloazure/ctx must be a map"))
-           (let [resource (checked-resource token-request)]
-             (run {:method :get :url url :headers headers
-                   :query (merge {"api-version" api-version "resource" resource}
-                                 (selector-query source selector value))
-                   :cloazure/ctx (merge {:timeout-ms 90000 :try-timeout-ms 10000}
-                                        (:cloazure/ctx token-request))}))
-           (catch Exception error (future/failed error))))))))
+     (ManagedIdentityCredential.
+      (fn [token-request]
+        (try
+          (when-not (map? token-request)
+            (anomaly/incorrect! "Token request must be a map"))
+          (when-not (or (nil? (:cloazure/ctx token-request)) (map? (:cloazure/ctx token-request)))
+            (anomaly/incorrect! ":cloazure/ctx must be a map"))
+          (let [resource (checked-resource token-request)]
+            (run {:method :get :url url :headers headers
+                  :query (merge {"api-version" api-version "resource" resource}
+                                (selector-query source selector value))
+                  :cloazure/ctx (merge {:timeout-ms 90000 :try-timeout-ms 10000}
+                                       (:cloazure/ctx token-request))}))
+          (catch Exception error (future/failed error))))))))

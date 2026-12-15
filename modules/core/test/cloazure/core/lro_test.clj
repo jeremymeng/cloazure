@@ -1,5 +1,8 @@
 (ns cloazure.core.lro-test
-  (:require [clojure.test :refer [deftest is testing]]
+  (:require [clojure.datafy :as data]
+            [clojure.pprint :as pprint]
+            [clojure.string :as str]
+            [clojure.test :refer [deftest is testing]]
             [cloazure.core.anomaly :as anomaly]
             [cloazure.core.cancel :as cancel]
             [cloazure.core.future :as future]
@@ -302,5 +305,33 @@
       (is (= :failed (:cloazure.lro/status (failure #(future/deref-unwrapped (lro/wait-async p {:interval-ms 0}))))))
       (is (= [true :failed] [(lro/done? p) (lro/status p)]))
       (is (= :failed (:cloazure.lro/status (failure #(lro/result p)))))
+      (is (realized? p))
+      (is (= :failed (:cloazure.lro/status (failure #(deref p)))))
+      (is (= :failed (:cloazure.lro/status (failure #(deref p 100 :timeout)))))
       (is (= :in-progress (:status (lro/from-token (lro/resume-token p))))
           "a failed operation's token polls again"))))
+
+(deftest poller-repl-interfaces
+  (let [pending (CompletableFuture.)
+        [sent send] (scripted [(response 202 nil {"location" "https://example.test/loc?sig=private"})
+                               pending (response 200 {"value" "done"})])
+        p (lro/poller send (future/deref-unwrapped (lro/begin-async send {} post)) body-of)
+        snapshot (data/datafy p)]
+    (is (not (realized? p)))
+    (is (= 1 (count @sent)) "inspection must not start a poll")
+    (is (= {:strategy :location :phase :polling :status :in-progress}
+           (select-keys snapshot [:strategy :phase :status])))
+    (is (not-any? #(contains? snapshot %) [:response :error :poll-url]))
+    (is (nil? (:state p)))
+    (is (= "#<cloazure.core.lro.Poller :location :in-progress>"
+           (str/trim-newline (with-out-str (pprint/pprint p)))))
+    (with-redefs [future/delay (constantly (future/completed nil))]
+      (is (= :timeout (deref p 0 :timeout)))
+      (is (.isCancelled pending))
+      (is (not (realized? p)))
+      (is (= {"value" "done"} @p))
+      (is (realized? p))
+      (is (= {"value" "done"} (deref p 0 :timeout)))
+      (is (= 3 (count @sent))))
+    (is (= :succeeded (:status (data/datafy p))))
+    (is (= :in-progress (:status snapshot)))))

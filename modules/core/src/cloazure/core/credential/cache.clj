@@ -13,7 +13,8 @@
    cached.
 
    The cache never logs tokens or puts them in exception messages or ex-data."
-  (:require [cloazure.core.anomaly :as anomaly]
+  (:require [clojure.pprint :as pprint]
+            [cloazure.core.anomaly :as anomaly]
             [cloazure.core.credential :as credential]
             [cloazure.core.future :as future])
   (:import (java.time Instant)
@@ -145,8 +146,14 @@
       (catch Exception error
         (future/failed error))))
 
+  credential/NamedCredential
+  (credential-name [_] "TokenCache")
   Object
   (toString [_] "#<TokenCache>"))
+
+(defmethod print-method TokenCache [cache ^java.io.Writer writer] (.write writer (str cache)))
+
+(defmethod pprint/simple-dispatch TokenCache [cache] (print (str cache)))
 
 (defn token-cache
   "Wraps credential in a new cache, itself a TokenCredential. Options
@@ -164,7 +171,7 @@
    a fault."
   ([credential] (token-cache credential {}))
   ([credential options]
-   (when-not (satisfies? credential/TokenCredential credential)
+   (when-not (credential/token-credential? credential)
      (anomaly/incorrect! "token-cache needs a TokenCredential"))
    (let [options (merge defaults {:now-ms #(System/currentTimeMillis)} options)]
      (when-not (and (nat-int? (:refresh-window-ms options)) (nat-int? (:retry-delay-ms options))

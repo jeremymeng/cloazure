@@ -255,7 +255,10 @@ finishes early, for example with `into` and `(take 10)`.
 ### Long-running operations
 
 `az/begin` starts an operation and returns a poller; `az/wait` polls it to
-completion and returns a future of the result. `az/status` reads its state,
+completion and returns a future of the result. Use `@poller` to wait for the
+result directly, `(deref poller timeout-ms timeout-val)` to bound the wait,
+or `(realized? poller)` to check completion without sending a poll. A timed-out
+wait does not cancel the service operation. `az/status` reads its state,
 and `az/resume-token` saves it, so another process can pick it up with
 `(az/begin client {:resume-token token})`. Operations that the service
 doesn't model as long-running, such as Key Vault deletion, can poll another
@@ -267,7 +270,7 @@ operation with `:poll`:
                 :request {:secret-name "greeting"}
                 :poll {:op :get-deleted-secret :request {:secret-name "greeting"}}}))
 
-(:recovery-id @(az/wait deletion))
+(:recovery-id @deletion)
 
 (az/status deletion)
 ;; => :succeeded
@@ -275,13 +278,30 @@ operation with `:poll`:
 
 ### Clients and the pipeline
 
-Clients are immutable values. `az/with-defaults` binds client parameters
-such as an ARM `:subscription-id` once. Every request goes through a pipeline
+Clients are immutable handles, not maps. Use `az/with-defaults` to bind
+client parameters such as an ARM `:subscription-id` once. Every request goes through a pipeline
 of retry (exponential backoff, `Retry-After`), bearer-token auth with a token
 cache, logging with redaction and optional tracing; `:pipeline` in
 `az/client` configures it or adds your own policies. `:opts {:validate :both}`
 checks requests and results against the descriptor's Malli schemas. Without
 a descriptor, `az/request` sends raw requests through the same pipeline.
+
+Use `clojure.datafy/datafy` to inspect a client's operation and sub-client
+lists without sending requests. Navigate their entries with `clojure.datafy/nav`
+for operation docs or a narrowed client. Datafying a descriptor hides its
+internal index, and datafying a poller returns a status snapshot, not wire data.
+
+Set `:pipeline {:logging {:on-event tap>}}` to emit redacted HTTP attempt
+events to taps instead of the default `tools.logging` output. Header and
+query values follow the same allow-lists; URL hosts and paths remain visible.
+If you supply a `cloazure.http.jdk/http-client` as the transport, you own it:
+close it after consuming its response bodies (JDK 21+). Service clients do
+not close supplied or shared transports.
+
+For REPL doubles, a map or function can implement `HttpClient` or
+`TokenCredential` with metadata. Use the qualified method symbol
+`cloazure.core.protocols/send!` or `cloazure.core.credential/get-token` as
+the metadata key, and a `(fn [this request] ...)` returning a future as its value.
 
 ## Documentation
 

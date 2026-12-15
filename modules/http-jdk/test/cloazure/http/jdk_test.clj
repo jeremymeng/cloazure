@@ -7,6 +7,7 @@
   (:import (clojure.lang ExceptionInfo)
            (com.sun.net.httpserver HttpExchange HttpHandler HttpServer)
            (java.io ByteArrayInputStream IOException InputStream OutputStream)
+           (java.lang AutoCloseable)
            (java.net InetSocketAddress ServerSocket)
            (java.net.http HttpClient HttpHeaders HttpResponse)
            (java.nio.charset StandardCharsets)
@@ -46,6 +47,18 @@
 (defn- category [f]
   (try (f) nil
        (catch ExceptionInfo error (:cognitect.anomalies/category (ex-data error)))))
+
+(deftest closeable-transport
+  (with-server
+    (fn [exchange] (response! exchange 200 "ok"))
+    (fn [url]
+      (let [transport (jdk/http-client)
+            send #(protocols/send! transport {:method :get :url url})]
+        (with-open [^java.io.Closeable _transport transport
+                    response ^InputStream (:body (result (send)))]
+          (is (= "ok" (slurp response))))
+        (when (isa? HttpClient AutoCloseable)
+          (is (some? (category #(result (send))))))))))
 
 (deftest response-excludes-http2-pseudo-headers
   (let [headers (HttpHeaders/of {":status" ["200"]

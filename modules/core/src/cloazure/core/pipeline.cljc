@@ -146,7 +146,7 @@
        [entries transport]
        (check-entries entries)
        (let [send-fn (cond
-                       (satisfies? protocols/HttpClient transport) #(protocols/send! transport %)
+                       (protocols/http-client? transport) #(protocols/send! transport %)
                        (ifn? transport) transport
                        :else (anomaly/incorrect! "Transport must implement HttpClient or be a send function"))
              composed (reduce (fn [next {:keys [policy]}]

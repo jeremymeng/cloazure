@@ -74,8 +74,9 @@ is set [S5], so AKS behavior relies on workload identity being first.
    credential-unavailable, so chains nest (as .NET/Java/Go). A stopped chain
    takes the stopping credential's category and HTTP status. Causes and other
    ex-data are dropped (ADRs 0006/0011/0012); a non-ex-info exception is
-   summarized as `fault` with only its class name. Names come from a
-   credential's `#<Name>` `toString`, otherwise `credential-<index>`.
+   summarized as `fault` with only its class name. Names come from the
+   `cloazure.core.credential/NamedCredential` protocol (including
+   metadata implementations), otherwise `credential-<index>`.
 5. **Remembering success.** `chained-credential` re-walks the list each call
    by default (.NET/Java/Python/JS); `{:sticky? true}` opts in to Go's
    behavior. `default-credential` is sticky (.NET/Java/Python/Go/Rust): after

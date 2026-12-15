@@ -29,6 +29,16 @@
 (defn- allow-only [json-path pattern]
   (sut/body-key-sanitizer {:json-path json-path :regex (sut/allow-only-regex pattern)}))
 
+(deftest ^:integration proxy-with-open-stops-owned-process
+  (let [directory (.toFile (Files/createTempDirectory "cloazure-proxy-" (make-array FileAttribute 0)))]
+    (try
+      (let [^Process process (with-open [^java.io.Closeable proxy
+                                         (sut/start-proxy! {:storage-root (.getAbsolutePath directory)})]
+                               (is (.isAlive ^Process (:process proxy)))
+                               (:process proxy))]
+        (is (not (.isAlive process))))
+      (finally (remove-tree! directory)))))
+
 (deftest ^:integration record-sanitize-and-replay-with-upstream-offline
   (let [directory (.toFile (Files/createTempDirectory "cloazure-proxy-" (make-array FileAttribute 0)))
         server (HttpServer/create (InetSocketAddress. "127.0.0.1" 0) 0)
@@ -119,13 +129,11 @@
              (is (= "Sanitized" (get body "value")))
              (is (= "https://private-store.azconfig.io/operations?snapshot=pilot-sample&api-version=2026-04-01"
                     (operation-location entry))))
-           (sut/call-with-recording
-            proxy (assoc opts :mode :record)
-            (fn [session]
-              (let [response (send! session request)]
-                (is (= 200 (:status response)))
-                (is (= response-secret (get-in response [:body "value"])))
-                (is (= opaque (get-in response [:body "opaque"]))))))
+           (with-open [^java.io.Closeable session (sut/start-recording! proxy (assoc opts :mode :record))]
+             (let [response (send! session request)]
+               (is (= 200 (:status response)))
+               (is (= response-secret (get-in response [:body "value"])))
+               (is (= opaque (get-in response [:body "opaque"])))))
            (is (= request-secret (get-in @requests [0 :body "value"])))
            (is (= opaque (get-in @requests [0 :body "opaque"])))
            (is (= "Bearer authorization-token-private" (:authorization (first @requests))))

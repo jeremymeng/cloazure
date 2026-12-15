@@ -172,11 +172,27 @@
             :cloazure.descriptor/source source}
            cause))
 
+(defn- descriptor-view
+  [{:keys [clients operations] :as descriptor}]
+  (letfn [(navigable-client [client]
+            (with-meta client
+              {'clojure.core.protocols/nav
+               (fn [_ k v]
+                 (case k
+                   :parent (if-let [parent (get clients v)] (navigable-client parent) v)
+                   :operations (if (vector? v)
+                                 (with-meta v
+                                   {'clojure.core.protocols/nav (fn [_ _ op] (get operations op op))})
+                                 v)
+                   v))}))]
+    (assoc (dissoc descriptor :cloazure/index) :clients (update-vals clients navigable-client))))
+
 (defn- load-source
   [source read-json]
   (try
     (let [descriptor (normalize (read-json))]
-      (assoc descriptor :cloazure/index (index/build descriptor)))
+      (with-meta (assoc descriptor :cloazure/index (index/build descriptor))
+        {'clojure.core.protocols/datafy descriptor-view}))
     (catch JsonProcessingException e
       (throw (read-error source anomaly/incorrect :invalid-json
                          (str "Invalid descriptor JSON: " (.getOriginalMessage e)) e)))

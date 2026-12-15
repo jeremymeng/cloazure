@@ -26,8 +26,7 @@
     (invoke-async kv {:op :get-secret :request {...}})  ; CompletableFuture
     (items kv {:op :get-secrets})                       ; lazy seq of items
     (pages kv {:op :get-secrets})                       ; lazy seq of pages
-    (-> (begin arm {:op :resource-groups-delete :request {...}})
-        wait deref)                                     ; LRO result
+    @(begin arm {:op :resource-groups-delete :request {...}}) ; LRO result
     (sub-client kv :deleted-secrets)                    ; one operation group
     (defservice kv-ops kv)                              ; kv-ops/get-secret etc.
 
@@ -35,7 +34,8 @@
   responses become ex-info from cloazure.core.errors. Paging uses
   cloazure.core.paging (ADR 0023) and LROs cloazure.core.lro (ADR 0024).
   defservice lives in cloazure.client.defservice (ADR 0026)."
-  (:require [clojure.pprint :as pprint]
+  (:require [clojure.core.protocols :as data]
+            [clojure.pprint :as pprint]
             [clojure.string :as str]
             [cloazure.client.lro :as client-lro]
             [cloazure.client.paging :as client-paging]
@@ -60,7 +60,7 @@
             [cloazure.core.util :as util]
             [cloazure.descriptor.codec :as codec]
             [cloazure.http.jdk :as http])
-  (:import (clojure.lang ExceptionInfo IObj)
+  (:import (clojure.lang ExceptionInfo ILookup IObj)
            (java.io InputStream Writer)
            (java.util.concurrent CompletableFuture)))
 
@@ -118,20 +118,34 @@
 
 ;; Client ----------------------------------------------------------------------
 
-(defrecord Client [endpoint api-version opts pipeline send
-                   descriptor client-name operations client-params])
+(declare client-data describe)
+
+(deftype Client [view send]
+  ILookup
+  (valAt [_ k] (get view k))
+  (valAt [_ k not-found] (get view k not-found))
+  data/Datafiable
+  (datafy [this] (client-data this))
+  Object
+  (toString [this] (describe this)))
+
+(defn- safe-endpoint [endpoint]
+  (when endpoint (logging/sanitized-url {:url endpoint} #{})))
 
 (defn- describe
   [c]
   (str "#<cloazure.client.Client "
        (if-let [d (:descriptor c)]
          (str (get-in d [:service :id]) " " (get-in d [:service :api-version]) " " (:client-name c))
-         (or (:endpoint c) "(no endpoint)"))
+         (or (safe-endpoint (:endpoint c)) "(no endpoint)"))
        ">"))
 
-(defmethod print-method Client [c ^Writer w] (.write w ^String (describe c)))
+(defmethod print-method Client [c ^Writer w] (.write w (str c)))
 
-(defmethod pprint/simple-dispatch Client [c] (print (describe c)))
+(defmethod pprint/simple-dispatch Client [c] (print (str c)))
+
+(defn- with-client-fields [^Client client & fields]
+  (Client. (apply assoc (.-view client) fields) (.-send client)))
 
 (defn client?
   "True if x was returned by `client`."
@@ -198,7 +212,7 @@
                                                                          (:name (first header-auth))
                                                                          api-key-header)))})
 
-      (satisfies? credential/TokenCredential credential)
+      (credential/token-credential? credential)
       (let [scopes (or scopes (:scopes (first oauth)))]
         (when (and (seq keys-auth) (empty? oauth) (not anonymous?))
           (incorrect! "This service needs an API-key :credential, not a token credential"))
@@ -351,12 +365,12 @@
                  (and (:api-version base) (contains? known-params :api-version)
                       (not (contains? values :api-version)))
                  (assoc :api-version (:api-version base)))]
-    (assoc base
-           :descriptor descriptor
-           :client-name client-name
-           :operations (into #{} (mapcat #(get-in descriptor [:clients % :operations])) subtree)
-           :client-params values
-           :endpoint (or (expanded-endpoint descriptor client-name values) (:endpoint base)))))
+    (with-client-fields base
+      :descriptor descriptor
+      :client-name client-name
+      :operations (into #{} (mapcat #(get-in descriptor [:clients % :operations])) subtree)
+      :client-params values
+      :endpoint (or (expanded-endpoint descriptor client-name values) (:endpoint base)))))
 
 (defn client
   "Creates a client. Options:
@@ -399,7 +413,10 @@
                    the descriptor default.
 
    The pipeline is assembled once (cloazure.core.pipeline/assemble) and
-   available as :pipeline. Invalid options throw an incorrect anomaly."
+   available via read-only :pipeline lookup. A client is not a map; use
+   `with-descriptor`, `with-defaults` or `sub-client` to derive one.
+   The caller owns an explicitly supplied transport; clients never close it.
+   Invalid options throw an incorrect anomaly."
   [options]
   (check-keys! options client-keys "client option")
   (let [{:keys [descriptor endpoint api-version opts] pipeline-opts :pipeline} options]
@@ -414,11 +431,12 @@
       (incorrect! ":descriptor must be a descriptor from cloazure.descriptor.load"))
     (let [opts (check-opts! opts)
           {:keys [entries send]} (assemble-pipeline descriptor pipeline-opts (auth-entry descriptor options))
-          base (map->Client {:endpoint (when (string? endpoint) endpoint)
-                             :api-version api-version
-                             :opts (or opts {})
-                             :pipeline entries
-                             :send send})]
+          base (Client. {:endpoint (when (string? endpoint) endpoint)
+                         :api-version api-version
+                         :opts (or opts {})
+                         :pipeline entries
+                         :descriptor nil :client-name nil :operations nil :client-params nil}
+                        send)]
       (if descriptor
         (bind-descriptor base (select-keys options descriptor-keys))
         base))))
@@ -434,8 +452,7 @@
   (let [options (cond-> options
                   (and (not (contains? options :endpoint)) (:endpoint client))
                   (assoc :endpoint (:endpoint client)))]
-    (bind-descriptor (assoc client :descriptor nil :client-name nil :operations nil :client-params nil)
-                     options)))
+    (bind-descriptor client options)))
 
 (defn with-defaults
   "Returns a descriptor client with `params` merged over its current client
@@ -449,9 +466,9 @@
         ancestors (rest (take-while some? (iterate #(get-in descriptor [:clients % :parent]) client-name)))
         scope (concat (client-subtree descriptor client-name) ancestors)
         {:keys [values]} (client-param-values descriptor client-name scope client-params nil params)]
-    (assoc client
-           :client-params values
-           :endpoint (or (expanded-endpoint descriptor client-name values) endpoint))))
+    (with-client-fields client
+      :client-params values
+      :endpoint (or (expanded-endpoint descriptor client-name values) endpoint))))
 
 (defn sub-client
   "Narrows a descriptor client to one of its sub-clients (a TCGC operation
@@ -470,11 +487,28 @@
     (when-not (some #{requested} subtree)
       (incorrect! (str "Unknown sub-client " (pr-str client-name) " of " (pr-str (:client-name client)))
                   {:cloazure.client/sub-clients (vec (sort (rest subtree)))}))
-    (assoc client
-           :client-name requested
-           :operations (into #{} (mapcat #(get-in descriptor [:clients % :operations]))
-                             (client-subtree descriptor requested))
-           :endpoint (or (expanded-endpoint descriptor requested client-params) (:endpoint client)))))
+    (with-client-fields client
+      :client-name requested
+      :operations (into #{} (mapcat #(get-in descriptor [:clients % :operations]))
+                        (client-subtree descriptor requested))
+      :endpoint (or (expanded-endpoint descriptor requested client-params) (:endpoint client)))))
+
+(declare doc ops)
+
+(defn- client-data [client]
+  (let [{:keys [endpoint api-version descriptor client-name client-params]} client
+        service (:service descriptor)]
+    {:service (:id service)
+     :endpoint (safe-endpoint endpoint)
+     :api-version (or (:api-version client-params) api-version (:api-version service))
+     :operations (if descriptor
+                   (with-meta (ops client)
+                     {'clojure.core.protocols/nav (fn [_ _ op] (doc client op))})
+                   [])
+     :sub-clients (if descriptor
+                    (with-meta (vec (sort (rest (client-subtree descriptor client-name))))
+                      {'clojure.core.protocols/nav (fn [_ _ k] (sub-client client k))})
+                    [])}))
 
 (defmacro defservice
   "Interns one function var per operation of a descriptor client into the
@@ -527,8 +561,8 @@
    pipeline and completes the returned future with (handle response).
    Cancelling the returned future cancels the pipeline call."
   ([client wire opts handle] (send-async client wire opts nil handle))
-  ([client wire opts operation handle]
-   (let [^CompletableFuture source ((:send client) (with-ctx wire opts operation))
+  ([^Client client wire opts operation handle]
+   (let [^CompletableFuture source ((.-send client) (with-ctx wire opts operation))
          result (CompletableFuture.)]
      (.whenComplete result
                     (fn [_ _]
@@ -915,9 +949,9 @@
   "Sends polls through the pipeline with the call's context options but not
    its :headers, which belong to the initial request. Polls carry the LRO's
    operation identity, if any."
-  [client opts operation]
+  [^Client client opts operation]
   (let [opts (dissoc opts :headers)]
-    #((:send client) (with-ctx % opts operation))))
+    #((.-send client) (with-ctx % opts operation))))
 
 (defn- raw-result
   [{:keys [response]}]
@@ -1046,7 +1080,8 @@
 
 (defn begin
   "Starts a long-running operation and returns its poller once the service
-   accepted it. See `begin-async`."
+   accepted it. Deref the poller for its result, or use `wait` for an async
+   result with polling options. See `begin-async`."
   [client invocation]
   (future/deref-unwrapped (begin-async client invocation)))
 
@@ -1128,7 +1163,7 @@
     (incorrect! ":continuation must be a string from a page's :continuation")))
 
 (defn- operation-page-source
-  [client invocation]
+  [^Client client invocation]
   (check-descriptor-client! client)
   (check-keys! invocation #{:op :request :opts :continuation} "paging invocation")
   (when-not (or (nil? (:request invocation)) (map? (:request invocation)))
@@ -1174,11 +1209,11 @@
                                         (let [page (core-paging/read-page paging nil response (:result-path lro))]
                                           (typed-page page (client-lro/final-data (:body (:response page))
                                                                                   (:result-path lro))))))))
-          (core-paging/page-async #((:send client) (with-ctx % opts operation))
+          (core-paging/page-async #((.-send client) (with-ctx % opts operation))
                                   paging first-request continuation page-opts))))))
 
 (defn- request-page-source
-  [client invocation]
+  [^Client client invocation]
   (check-keys! invocation (conj request-keys :paging :continuation) "paging request")
   (let [opts (paging-opts client (:opts invocation))
         paging (core-paging/check-paging! (or (:paging invocation)
@@ -1186,7 +1221,7 @@
         first-request (raw-wire-request client invocation)]
     (fn [continuation cancel-token]
       (let [opts (cond-> opts cancel-token (assoc :cancel cancel-token))]
-        (core-paging/page-async #((:send client) (with-ctx % opts))
+        (core-paging/page-async #((.-send client) (with-ctx % opts))
                                 paging first-request continuation
                                 {:decode (fn [page _] (client-paging/raw-page page))})))))
 

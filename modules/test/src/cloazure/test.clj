@@ -3,11 +3,14 @@
    See modules/test/README.md and ADR 0020."
   (:require [clojure.java.io :as io]
             [clojure.java.process :as process]
+            [clojure.pprint :as pprint]
             [clojure.string :as str]
             [cloazure.core.anomaly :as anomaly]
             [cloazure.core.serde.json :as json]
             [cloazure.core.util :as util])
-  (:import (java.io BufferedReader File IOException InputStreamReader)
+  (:import (clojure.lang ILookup)
+           (java.io BufferedReader Closeable File IOException InputStreamReader)
+           (java.lang AutoCloseable)
            (java.net URI URLEncoder)
            (java.net.http HttpClient HttpRequest HttpRequest$BodyPublishers
                           HttpResponse HttpResponse$BodyHandlers)
@@ -73,15 +76,36 @@
       (anomaly/incorrect! "Test-proxy URL must be a loopback HTTP origin"))
     uri))
 
-(defn stop-proxy!
-  "Stops only the process owned by start-proxy!. Safe to call more than once."
-  [{:keys [process]}]
-  (when-let [^Process process process]
+(defn- stop-process! [^Process process]
+  (when process
     (.destroy process)
     (when-not (.waitFor process 5 TimeUnit/SECONDS)
       (.destroyForcibly process)
       (when-not (.waitFor process 5 TimeUnit/SECONDS)
         (anomaly/fail! anomaly/unavailable "Test-proxy process did not stop")))))
+
+(defrecord ProxyHandle [process url storage-root client]
+  Closeable
+  (close [_]
+    (try
+      (stop-process! process)
+      (finally
+        (when (instance? AutoCloseable client)
+          (.close ^AutoCloseable client)))))
+  Object
+  (toString [_] "#<ProxyHandle>"))
+
+(defmethod print-method ProxyHandle [proxy ^java.io.Writer writer] (.write writer (str proxy)))
+
+(defmethod pprint/simple-dispatch ProxyHandle [proxy] (print (str proxy)))
+
+(defn stop-proxy!
+  "Stops the owned proxy process and closes its admin client when supported.
+   Safe to call more than once."
+  [proxy]
+  (if (instance? ProxyHandle proxy)
+    (.close ^Closeable proxy)
+    (stop-process! (:process proxy))))
 
 (defn- admin!
   ([proxy path headers body] (admin! proxy "POST" path headers body))
@@ -107,7 +131,7 @@
   "Starts a loopback-only proxy with an OS-assigned port and waits for /Info/Available.
    :storage-root defaults to the current directory; recording paths are relative to it.
    :executable overrides CLOAZURE_TEST_PROXY_EXE, the private install, then PATH.
-   :startup-timeout-ms defaults to 30000. Returned handle must be stopped.
+   :startup-timeout-ms defaults to 30000. Use `with-open` or `stop-proxy!`.
    Does not install software implicitly or disable upstream TLS validation."
   ([] (start-proxy! {}))
   ([{:keys [executable storage-root startup-timeout-ms]
@@ -144,19 +168,24 @@
                  "cloazure-test-proxy-output")]
      (.setDaemon reader true)
      (.start reader)
-     (try
-       (let [url (.get ready (long startup-timeout-ms) TimeUnit/MILLISECONDS)
-             proxy {:process process :url url :storage-root storage-root
-                    :client (-> (HttpClient/newBuilder)
-                                (.connectTimeout (Duration/ofSeconds 5))
-                                (.build))}]
+     (let [proxy (try
+                   (let [url (.get ready (long startup-timeout-ms) TimeUnit/MILLISECONDS)]
+                     (->ProxyHandle process url storage-root
+                                    (-> (HttpClient/newBuilder)
+                                        (.connectTimeout (Duration/ofSeconds 5))
+                                        (.build))))
+                   (catch Exception error
+                     (try (stop-process! process)
+                          (catch Exception cleanup (.addSuppressed error cleanup)))
+                     (if (instance? TimeoutException error)
+                       (anomaly/fail! anomaly/unavailable "Timed out starting test-proxy")
+                       (throw error))))]
+       (try
          (admin! proxy "GET" "/Info/Available" {} nil)
-         proxy)
-       (catch Exception error
-         (try (stop-proxy! {:process process})
-              (catch Exception cleanup (.addSuppressed error cleanup)))
-         (if (instance? TimeoutException error)
-           (anomaly/fail! anomaly/unavailable "Timed out starting test-proxy")
+         proxy
+         (catch Exception error
+           (try (.close ^Closeable proxy)
+                (catch Exception cleanup (.addSuppressed error cleanup)))
            (throw error)))))))
 
 (defn- nonblank? [s] (and (string? s) (not (str/blank? s))))
@@ -293,17 +322,43 @@
   (and (sequential? ids)
        (every? #(and (string? %) (re-matches #"AZSDK[0-9]{4}" %)) ids)))
 
+(declare stop-recording!)
+
+(deftype RecordingSession [details stopped?]
+  ILookup
+  (valAt [_ k] (get details k))
+  (valAt [_ k not-found] (get details k not-found))
+  Closeable
+  (close [this] (stop-recording! this))
+  Object
+  (toString [_] (str "#<RecordingSession " (:mode details) ">")))
+
+(defmethod print-method RecordingSession [session ^java.io.Writer writer]
+  (.write writer (str session)))
+
+(defmethod pprint/simple-dispatch RecordingSession [session] (print (str session)))
+
+(defn- stop-session! [{:keys [mode proxy recording-id]} save?]
+  (when-not (= :live mode)
+    (admin! proxy (str "/" (name mode) "/stop")
+            (cond-> {"x-recording-id" recording-id}
+              (and (= :record mode) (not save?))
+              (assoc "x-recording-skip" "request-response"))
+            nil)))
+
 (defn stop-recording!
-  "Stops a record/playback session. :save? false discards a failed recording.
+  "Stops a record/playback session once. :save? false discards a recording.
    Live mode is a no-op. No variables are persisted (they can contain secrets)."
   ([session] (stop-recording! session {}))
-  ([{:keys [mode proxy recording-id]} {:keys [save?] :or {save? true}}]
-   (when-not (= :live mode)
-     (admin! proxy (str "/" (name mode) "/stop")
-             (cond-> {"x-recording-id" recording-id}
-               (and (= :record mode) (not save?))
-               (assoc "x-recording-skip" "request-response"))
-             nil))))
+  ([session {:keys [save?] :or {save? true}}]
+   (if (instance? RecordingSession session)
+     (let [stopped? (.-stopped? ^RecordingSession session)]
+       (locking session
+         (when-not @stopped?
+           (let [response (stop-session! session save?)]
+             (vreset! stopped? true)
+             response))))
+     (stop-session! session save?))))
 
 (defn start-recording!
   "Starts a session, then installs mandatory defaults and additional sanitizers
@@ -315,20 +370,23 @@
    must be justified in the service's ADR (ADR 0020 amendment). Build
    descriptors with the *-sanitizer functions. Use the same options for record
    and playback.
-   Live mode needs no proxy or recording file and makes no admin calls."
+   Live mode needs no proxy or recording file and makes no admin calls.
+   The session supports read-only keyword lookup and `with-open`. Closing
+   saves a recording even if the body throws; use `call-with-recording`
+   to discard automatically on exceptions."
   [proxy {:keys [mode recording-file secrets sanitizers remove-sanitizers]
           :or {secrets [] sanitizers [] remove-sanitizers []}}]
   (when-not (central-sanitizer-ids? remove-sanitizers)
     (anomaly/incorrect! ":remove-sanitizers must be a sequence of central sanitizer IDs"))
   (let [mode (if (nil? mode) (test-mode) (test-mode mode))]
     (if (= :live mode)
-      {:mode mode}
+      (RecordingSession. {:mode mode} (volatile! false))
       (let [file (recording-path recording-file)
             sanitizers (vec (concat default-sanitizers (secret-sanitizers secrets) sanitizers))
             removed (vec (distinct remove-sanitizers))
             response (admin! proxy (str "/" (name mode) "/start") {} {"x-recording-file" file})
             id (.orElse (.firstValue (.headers ^HttpResponse response) "x-recording-id") nil)
-            session {:mode mode :proxy proxy :recording-id id}]
+            session (RecordingSession. {:mode mode :proxy proxy :recording-id id} (volatile! false))]
         (when (str/blank? id)
           (anomaly/fault! "Test-proxy did not return a recording ID"))
         (try

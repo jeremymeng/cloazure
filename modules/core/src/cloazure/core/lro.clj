@@ -41,7 +41,9 @@
    Terminal service statuses are succeeded (or completed), failed and
    canceled/cancelled, case-insensitively. Failed and canceled operations fail with a fault
    anomaly whose ex-data has :cloazure.lro/status and the service error."
-  (:require [clojure.edn :as edn]
+  (:require [clojure.core.protocols :as data]
+            [clojure.edn :as edn]
+            [clojure.pprint :as pprint]
             [clojure.string :as str]
             [cloazure.core.anomaly :as anomaly]
             [cloazure.core.cancel :as cancel]
@@ -51,8 +53,10 @@
             [cloazure.core.serde.body :as body]
             [cloazure.core.serde.json :as json]
             [cloazure.core.util :as util])
-  (:import (java.net URI)
-           (java.util.concurrent CompletableFuture TimeUnit TimeoutException)))
+  (:import (clojure.lang IBlockingDeref IDeref IPending)
+           (java.net URI)
+           (java.util.concurrent CancellationException CompletableFuture ExecutionException
+                                 TimeUnit TimeoutException)))
 
 (set! *warn-on-reflection* true)
 
@@ -488,20 +492,52 @@
 
 ;; The poller -----------------------------------------------------------------------
 
-(defrecord Poller [send-fn state finish])
+(declare wait-async)
 
-(defmethod print-method Poller [p ^java.io.Writer w]
-  (let [{:keys [strategy status]} @(:state p)]
-    (.write w (str "#<cloazure.core.lro.Poller " strategy " " status ">"))))
+(deftype Poller [send-fn state finish]
+  IDeref
+  (deref [this] (future/deref-unwrapped (wait-async this)))
+  IBlockingDeref
+  (deref [this timeout-ms timeout-val]
+    (let [^CompletableFuture waiting (wait-async this)]
+      (try
+        (.get waiting timeout-ms TimeUnit/MILLISECONDS)
+        (catch TimeoutException _
+          (.cancel waiting true)
+          timeout-val)
+        (catch InterruptedException error
+          (.cancel waiting true)
+          (.interrupt (Thread/currentThread))
+          (throw (anomaly/exception anomaly/interrupted "Waiting for the operation was interrupted" nil error)))
+        (catch CancellationException error
+          (throw (future/as-ex-info error)))
+        (catch ExecutionException error
+          (throw (future/as-ex-info (future/unwrap error)))))))
+  IPending
+  (isRealized [_] (state-done? @state))
+  data/Datafiable
+  (datafy [_] (select-keys @state [:strategy :phase :status :retry-after-ms :final-from]))
+  Object
+  (toString [_]
+    (let [{:keys [strategy status]} @state]
+      (str "#<cloazure.core.lro.Poller " strategy " " status ">"))))
+
+(defmethod print-method Poller [p ^java.io.Writer w] (.write w (str p)))
+
+(defmethod pprint/simple-dispatch Poller [p] (print (str p)))
 
 (defn poller
   "A poller over a poll state (from `start`, `begin-async` or `from-token`).
    send-fn sends its polls. finish is (fn [done-state] -> result), which
    turns the final wire response (:response, :final-from) into the result;
-   by default the done state itself. Use one poll or wait at a time."
+   by default the done state itself. Deref waits and returns that result or
+   throws the operation failure. Timed deref stops waiting and cancels any
+   in-flight poll on timeout, but the operation can be waited on again.
+   `realized?` checks whether the operation is done without polling.
+   Use one poll or wait (including deref) at a time."
   ([send-fn state] (poller send-fn state identity))
   ([send-fn state finish]
-   (->Poller send-fn (atom state) finish)))
+   (Poller. send-fn (atom state) finish)))
 
 (defn poller?
   "True if x is a poller."
@@ -515,15 +551,15 @@
 
 (defn poller-state
   "The poller's current poll state."
-  [p]
+  [^Poller p]
   (check-poller! p)
-  @(:state p))
+  @(.-state p))
 
 (defn- record-failure!
   "Remembers an operation failure (not a request failure) on the poller."
-  [p error]
+  [^Poller p error]
   (when-let [status (:cloazure.lro/status (ex-data error))]
-    (swap! (:state p) assoc :phase :done :status status :error error))
+    (swap! (.-state p) assoc :phase :done :status status :error error))
   error)
 
 (defn status
@@ -546,24 +582,24 @@
 (defn result
   "The operation's result once it is done. Throws the failure of a failed or
    canceled operation, and an incorrect anomaly while it is still running."
-  [p]
+  [^Poller p]
   (let [state (poller-state p)]
     (cond
       (:error state) (throw (:error state))
       (not (state-done? state)) (anomaly/incorrect! "The operation is not done yet; poll or wait for it")
-      :else ((:finish p) state))))
+      :else ((.-finish p) state))))
 
 (defn poll-async
   "Polls once (unless the operation is done) and returns a CompletableFuture
    of the new status. Cancelling the future cancels the request."
-  [p]
+  [^Poller p]
   (try
-    (let [{:keys [send-fn state]} p
-          current (poller-state p)]
+    (let [current (poller-state p)
+          state (.-state p)]
       (cond
         (:error current) (future/failed (:error current))
         (state-done? current) (future/completed (:status current))
-        :else (follow (step-async send-fn current)
+        :else (follow (step-async (.-send-fn p) current)
                       (fn [next] (reset! state next) (:status next))
                       #(record-failure! p %))))
     (catch Exception e
@@ -574,14 +610,15 @@
    result. Options are those of `run-async` except :on-state. Cancelling the
    future stops polling; the operation itself continues on the service."
   ([p] (wait-async p nil))
-  ([p opts]
+  ([^Poller p opts]
    (try
-     (let [{:keys [send-fn state finish]} p
-           current (poller-state p)]
+     (let [current (poller-state p)
+           state (.-state p)
+           finish (.-finish p)]
        (cond
          (:error current) (future/failed (:error current))
          (state-done? current) (future/completed (finish current))
-         :else (follow (run-async send-fn current (assoc (dissoc opts :on-state) :on-state #(reset! state %)))
+         :else (follow (run-async (.-send-fn p) current (assoc (dissoc opts :on-state) :on-state #(reset! state %)))
                        finish
                        #(record-failure! p %))))
      (catch Exception e
