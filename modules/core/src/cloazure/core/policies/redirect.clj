@@ -2,6 +2,8 @@
   "Opt-in bounded HTTP redirects. See ADR 0004 for replay and credential rules."
   (:require [cloazure.core.anomaly :as anomaly]
             [cloazure.core.cancel :as cancel]
+            [cloazure.core.serde.body :as body]
+            [cloazure.core.util :as util]
             [clojure.string :as str])
   (:import (java.io InputStream)
            (java.net URI URISyntaxException)
@@ -10,20 +12,11 @@
 
 (set! *warn-on-reflection* true)
 
-(defn- failure [category message]
-  (ex-info message {:cognitect.anomalies/category category
-                    :cognitect.anomalies/message message}))
-
-(defn- close-body [response]
-  (when (instance? InputStream (:body response))
-    (.close ^InputStream (:body response))))
-
 (defn- origin [^URI uri]
-  [(str/lower-case (.getScheme uri))
-   (str/lower-case (.getHost uri))
-   (if (= -1 (.getPort uri))
-     (if (= "https" (str/lower-case (.getScheme uri))) 443 80)
-     (.getPort uri))])
+  (let [scheme (util/lower-case (.getScheme uri))
+        port (.getPort uri)]
+    [scheme (util/lower-case (.getHost uri))
+     (if (= -1 port) (if (= "https" scheme) 443 80) port)]))
 
 (defn- redirected-request [request response location]
   (try
@@ -35,16 +28,16 @@
                    (URI. (str (.getScheme source) "://" (.getRawAuthority source)
                               (.getRawPath source) "?" (.getRawQuery reference)))
                    (.resolve source reference))
-          scheme (some-> (.getScheme target) str/lower-case)
+          scheme (some-> (.getScheme target) util/lower-case)
           get? (or (and (= 303 (:status response)) (not= :head (:method request)))
                    (and (#{301 302} (:status response)) (= :post (:method request))))]
       (when-not (and (#{"http" "https"} scheme) (.getHost target)
                      (nil? (.getRawUserInfo target)))
-        (throw (failure anomaly/incorrect "Redirect requires an absolute HTTP(S) target without user info")))
-      (when (and (= "https" (str/lower-case (.getScheme source))) (= "http" scheme))
-        (throw (failure anomaly/forbidden "HTTPS to HTTP redirects are not allowed")))
+        (anomaly/incorrect! "Redirect requires an absolute HTTP(S) target without user info"))
+      (when (and (= "https" (util/lower-case (.getScheme source))) (= "http" scheme))
+        (anomaly/fail! anomaly/forbidden "HTTPS to HTTP redirects are not allowed"))
       (when (and (not get?) (instance? InputStream (:body request)))
-        (throw (failure anomaly/incorrect "Cannot replay an InputStream request body on redirect")))
+        (anomaly/incorrect! "Cannot replay an InputStream request body on redirect"))
       (cond-> (assoc request :url (str/replace (str target) #"#.*$" ""))
         (not (and same-path? (nil? (.getRawQuery reference)))) (assoc :query {})
         (not= (origin source) (origin target))
@@ -52,10 +45,7 @@
         get? (assoc :method :get :body nil)
         get? (update :headers (fnil dissoc {}) "content-length" "content-type" "transfer-encoding")))
     (catch URISyntaxException error
-      (throw (ex-info "Invalid redirect Location"
-                      {:cognitect.anomalies/category anomaly/incorrect
-                       :cognitect.anomalies/message "Invalid redirect Location"}
-                      error)))))
+      (anomaly/fail! anomaly/incorrect "Invalid redirect Location" nil error))))
 
 (defn redirect-policy
   "Returns middleware following at most three 301/302/303/307/308 responses.
@@ -87,10 +77,10 @@
                                         (not (str/blank? location)))
                                  (let [redirected (try
                                                     (redirected-request current response location)
-                                                    (finally (close-body response)))]
+                                                    (finally (body/discard! response)))]
                                    (send-next redirected (inc hops)))
                                  (when-not (.complete result response)
-                                   (close-body response))))
+                                   (body/discard! response))))
                              (catch Exception cause
                                (.completeExceptionally result cause)))))))
                     (catch Exception error

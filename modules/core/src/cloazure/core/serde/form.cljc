@@ -15,12 +15,6 @@
 
 #?(:clj
    (do
-     (defn- incorrect
-       [message value]
-       (ex-info message {:cognitect.anomalies/category anomaly/incorrect
-                         :cognitect.anomalies/message message
-                         :cloazure.serde/value value}))
-
      (defn- escape
        [s]
        (URLEncoder/encode ^String s StandardCharsets/UTF_8))
@@ -34,7 +28,7 @@
        (cond
          (string? k) k
          (keyword? k) (name k)
-         :else (throw (incorrect "Form keys must be strings or keywords" k))))
+         :else (anomaly/incorrect! "Form keys must be strings or keywords" {:cloazure.serde/value k})))
 
      (defn- value-string
        [v]
@@ -43,7 +37,7 @@
          (boolean? v) (str v)
          (decimal? v) (.toPlainString ^java.math.BigDecimal v)
          (number? v) (str v)
-         :else (throw (incorrect "Form values must be strings, numbers or booleans" v))))
+         :else (anomaly/incorrect! "Form values must be strings, numbers or booleans" {:cloazure.serde/value v})))
 
      (defn encode
        "Form params -> urlencoded string. params is a map, whose entries are

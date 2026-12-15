@@ -15,6 +15,7 @@
             [clojure.string :as str]
             [clojure.tools.logging :as log]
             [cloazure.core.anomaly :as anomaly]
+            [cloazure.core.util :as util]
             [cloazure.descriptor.cache :as cache]
             [cloazure.descriptor.fetch :as fetch]
             [cloazure.descriptor.load :as load]
@@ -41,12 +42,7 @@
 (defn- fail!
   ([category reason message data] (fail! category reason message data nil))
   ([category reason message data cause]
-   (throw (ex-info message
-                   (assoc data
-                          :cognitect.anomalies/category category
-                          :cognitect.anomalies/message message
-                          :cloazure.descriptor/reason reason)
-                   cause))))
+   (anomaly/fail! category message (assoc data :cloazure.descriptor/reason reason) cause)))
 
 ;; ---------------------------------------------------------------------------
 ;; Options
@@ -61,7 +57,7 @@
 
 (defn- offline-env?
   []
-  (contains? #{"1" "true"} (some-> (*getenv* offline-env) str/trim str/lower-case)))
+  (contains? #{"1" "true"} (some-> (*getenv* offline-env) str/trim util/lower-case)))
 
 (defn- context
   "Validated options with defaults: :repo, :ref, :cache-dir, :mirror-url and

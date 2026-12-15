@@ -7,36 +7,23 @@
             [cloazure.core.errors :as errors]
             [cloazure.core.future :as future]
             [cloazure.core.policies.auth :as auth]
+            [cloazure.core.serde.body :as body]
+            [cloazure.core.util :as util]
             [clojure.string :as str])
-  (:import (java.io InputStream)
-           (java.nio.charset CharacterCodingException CodingErrorAction StandardCharsets)
+  (:import (java.nio.charset CharacterCodingException CodingErrorAction StandardCharsets)
            (java.nio ByteBuffer)
            (java.util Base64 Base64$Decoder)
-           (java.util.concurrent CompletableFuture CompletionException ExecutionException)
+           (java.util.concurrent CompletableFuture)
            (java.util.function BiConsumer)))
 
 (set! *warn-on-reflection* true)
-
-(defn- failure [category message]
-  (ex-info message {:cognitect.anomalies/category category
-                    :cognitect.anomalies/message message}))
-
-(defn- unwrap [^Throwable error]
-  (if (and (or (instance? CompletionException error) (instance? ExecutionException error))
-           (.getCause error))
-    (recur (.getCause error))
-    error))
-
-(defn- close-body [response]
-  (when (instance? InputStream (:body response))
-    (.close ^InputStream (:body response))))
 
 (defn- decode-claims
   "Decodes a base64 (standard or URL-safe, padding optional) claims value to
    a UTF-8 string, or nil if it isn't valid."
   [^String value]
   (let [trimmed (str/replace value #"=+$" "")
-        padded (str trimmed (apply str (repeat (mod (- 4 (mod (count trimmed) 4)) 4) "=")))
+        padded (str trimmed (.repeat "=" (mod (- 4 (mod (count trimmed) 4)) 4)))
         utf-8 (fn [^bytes data]
                 (try
                   (str (.decode (doto (.newDecoder StandardCharsets/UTF_8)
@@ -56,14 +43,11 @@
   [response]
   (when (= 401 (:status response))
     (some (fn [{:keys [scheme params]}]
-            (when (and (= "bearer" (str/lower-case scheme))
+            (when (and (= "bearer" (util/lower-case scheme))
                        (= "insufficient_claims" (get params "error"))
                        (string? (get params "claims")))
               (decode-claims (get params "claims"))))
           (errors/parse-www-authenticate (get-in response [:headers "www-authenticate"])))))
-
-(defn- replayable? [body]
-  (or (nil? body) (string? body) (bytes? body) (fn? body)))
 
 (defn- await-token
   "Gets a token from cache for token-request, failing with the cancel token's
@@ -79,7 +63,7 @@
                      (accept [_ token error]
                        (unregister)
                        (if error
-                         (.completeExceptionally result (unwrap error))
+                         (.completeExceptionally result (future/unwrap error))
                          (.complete result token)))))
     result))
 
@@ -122,10 +106,10 @@
   (when-not (and (map? options)
                  (vector? scopes) (seq scopes) (every? #(and (string? %) (seq %)) scopes)
                  (or (nil? tenant-id) (string? tenant-id)))
-    (throw (failure anomaly/incorrect
-                    "bearer-token-policy needs :scopes, a non-empty vector of non-blank strings, and an optional :tenant-id string")))
-  (when-not (or (nil? insecure-allow-credential-with-http?) (boolean? insecure-allow-credential-with-http?))
-    (throw (failure anomaly/incorrect ":insecure-allow-credential-with-http? must be a boolean")))
+    (anomaly/incorrect!
+     "bearer-token-policy needs :scopes, a non-empty vector of non-blank strings, and an optional :tenant-id string"))
+  (anomaly/check-options! options [[:insecure-allow-credential-with-http? boolean?
+                                    ":insecure-allow-credential-with-http? must be a boolean"]])
   (let [cache (if (cache/token-cache? credential)
                 credential
                 (cache/token-cache credential (or cache-options {})))
@@ -143,17 +127,16 @@
 
               (not (or (= "https" scheme)
                        (and insecure-allow-credential-with-http? (= "http" scheme))))
-              (throw (failure anomaly/incorrect
-                              (if insecure-allow-credential-with-http?
-                                "Bearer token authentication requires an HTTP or HTTPS URL"
-                                "Bearer token authentication requires an HTTPS URL")))
+              (anomaly/incorrect! (if insecure-allow-credential-with-http?
+                                    "Bearer token authentication requires an HTTP or HTTPS URL"
+                                    "Bearer token authentication requires an HTTPS URL"))
 
               :else
               (future/then (authorized-send next cache request token-request)
                            (fn [response]
                              (let [claims (claims-challenge response)]
-                               (if (and claims (replayable? (:body request)))
-                                 (do (close-body response)
+                               (if (and claims (body/replayable? (:body request)))
+                                 (do (body/discard! response)
                                      (cache/invalidate! cache token-request)
                                      (authorized-send next cache request
                                                       (assoc token-request :claims claims)))

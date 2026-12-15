@@ -2,20 +2,17 @@
   "Semantic checks and lookup tables for normalized descriptor v1 data."
   (:require [clojure.set :as set]
             [clojure.string :as str]
-            [cloazure.core.anomaly :as anomaly])
-  #?(:clj (:import (java.util Locale))))
+            [cloazure.core.anomaly :as anomaly]
+            [cloazure.core.util :as util]))
 
 #?(:clj (set! *warn-on-reflection* true))
 
 (defn- invalid!
   [reason path value message]
-  (let [message (str message " at " (pr-str path) ": " (pr-str value))]
-    (throw (ex-info message
-                    {:cognitect.anomalies/category anomaly/incorrect
-                     :cognitect.anomalies/message message
-                     :cloazure.descriptor/reason reason
-                     :cloazure.descriptor/path path
-                     :cloazure.descriptor/value value}))))
+  (anomaly/incorrect! (str message " at " (pr-str path) ": " (pr-str value))
+                      {:cloazure.descriptor/reason reason
+                       :cloazure.descriptor/path path
+                       :cloazure.descriptor/value value}))
 
 (defn- reference!
   [table path value]
@@ -45,11 +42,6 @@
   [path fields canonical]
   {:name->wire (into {} (map (juxt :name :wire)) fields)
    :wire->name (wire-values path fields canonical)})
-
-(defn- header-name
-  [wire]
-  #?(:clj (.toLowerCase ^String wire Locale/ROOT)
-     :cljs (str/lower-case wire)))
 
 (defn- check-placeholders!
   [path template bindings]
@@ -192,7 +184,7 @@
                  reverse (into {}
                                (map (fn [[location fields]]
                                       [location (wire-values (conj params-path location) fields
-                                                             (if (= :header location) header-name identity))]))
+                                                             (if (= :header location) util/lower-case identity))]))
                                (group-by :in params))]
              (when-not (some #{name} (:operations owner))
                (invalid! :inconsistent-reference (conj path :client) client
@@ -220,7 +212,7 @@
                               (check-type-ref! types (conj path :type) type)
                               (check-field-types! types headers-path headers)
                               (unique-index headers-path :name identity headers)
-                              (wire-tables headers-path headers header-name)))
+                              (wire-tables headers-path headers util/lower-case)))
                           (range) responses)}])))
         operations))
 

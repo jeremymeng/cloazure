@@ -19,6 +19,52 @@
 (def unavailable "The operation could not reach or get a response from the service." :cognitect.anomalies/unavailable)
 (def interrupted "The operation was interrupted or cancelled." :cognitect.anomalies/interrupted)
 
+(defn exception
+  "Creates ex-info with an anomaly category and message, plus optional data
+   and cause. Data may override the default anomaly fields."
+  ([category message] (exception category message nil))
+  ([category message data] (exception category message data nil))
+  ([category message data cause]
+   (ex-info message (merge {:cognitect.anomalies/category category
+                            :cognitect.anomalies/message message}
+                           data)
+            cause)))
+
+(defn fail!
+  "Throws an anomaly with optional data and cause."
+  ([category message] (throw (exception category message)))
+  ([category message data] (throw (exception category message data)))
+  ([category message data cause] (throw (exception category message data cause))))
+
+(defn incorrect!
+  "Throws an incorrect anomaly with optional data."
+  ([message] (fail! incorrect message))
+  ([message data] (fail! incorrect message data)))
+
+(defn fault!
+  "Throws a fault anomaly with optional data."
+  ([message] (fail! fault message))
+  ([message data] (fail! fault message data)))
+
+(defn check-keys!
+  "Requires an optional options map to contain only allowed keys. Uses label
+   to identify the map in an incorrect anomaly."
+  [options allowed label]
+  (when-not (or (nil? options) (map? options))
+    (incorrect! (str label " must be a map")))
+  (when-let [unknown (seq (remove allowed (keys options)))]
+    (incorrect! (str "Unknown " label " keys " (pr-str (vec unknown)) "; expected some of "
+                     (pr-str (vec (sort allowed)))))))
+
+(defn check-options!
+  "Checks non-nil option values against ordered [key predicate message]
+   rules. Throws an incorrect anomaly for the first invalid value."
+  [options rules]
+  (doseq [[k pred message] rules
+          :let [value (get options k)]
+          :when (and (some? value) (not (pred value)))]
+    (incorrect! message)))
+
 (defn status->category
   "Returns nil for 2xx, the mapped anomaly category for a known HTTP status,
    incorrect for other 4xx, and fault for other statuses. Connection failures

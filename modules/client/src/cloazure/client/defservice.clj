@@ -14,16 +14,9 @@
   built from cloazure.malli/operation-schemas (ADR 0025)."
   (:require [clojure.string :as str]
             [cloazure.client :as client]
-            [cloazure.core.anomaly :as anomaly]))
+            [cloazure.core.anomaly :refer [incorrect!]]))
 
 (set! *warn-on-reflection* true)
-
-(defn- incorrect!
-  ([message] (incorrect! message nil))
-  ([message data]
-   (throw (ex-info message (merge {:cognitect.anomalies/category anomaly/incorrect
-                                   :cognitect.anomalies/message message}
-                                  data)))))
 
 (defn- resolve-optional
   [sym]

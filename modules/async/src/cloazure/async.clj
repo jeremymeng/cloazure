@@ -12,10 +12,6 @@
 
 (set! *warn-on-reflection* true)
 
-(defn- incorrect [message]
-  (ex-info message {:cognitect.anomalies/category anomaly/incorrect
-                    :cognitect.anomalies/message message}))
-
 (defn- as-error [error]
   (try
     (future/deref-unwrapped (future/failed error))
@@ -42,7 +38,7 @@
                       (finish! out value)))]
      (try
        (when-not (instance? CompletableFuture result)
-         (throw (incorrect "The operation must return a CompletableFuture")))
+         (anomaly/incorrect! "The operation must return a CompletableFuture"))
        (reset! unlink (cancel/on-cancel cancel deliver!))
        ;; An already-cancelled token can finish before on-cancel returns.
        (when @done? (@unlink))
@@ -51,7 +47,7 @@
                         (accept [_ value error]
                           (deliver! (cond
                                       error (as-error error)
-                                      (nil? value) (incorrect "A channel result cannot be nil")
+                                      (nil? value) (anomaly/exception anomaly/incorrect "A channel result cannot be nil")
                                       :else value)))))
        (catch Throwable error
          (deliver! (as-error error))))
@@ -60,10 +56,10 @@
 (defn- request-token [request]
   (when-not (and (map? request)
                  (or (nil? (:cloazure/ctx request)) (map? (:cloazure/ctx request))))
-    (throw (incorrect "The request and its :cloazure/ctx must be maps")))
+    (anomaly/incorrect! "The request and its :cloazure/ctx must be maps"))
   (let [token (get-in request [:cloazure/ctx :cancel])]
     (when-not (or (nil? token) (cancel/token? token))
-      (throw (incorrect ":cloazure/ctx :cancel must be a cancel token")))
+      (anomaly/incorrect! ":cloazure/ctx :cancel must be a cancel token"))
     token))
 
 (defn invoke-chan
@@ -78,19 +74,14 @@
     (try
       (let [token (request-token request)]
         (when-not (ifn? invoke-fn)
-          (throw (incorrect "invoke-fn must be callable")))
+          (anomaly/incorrect! "invoke-fn must be callable"))
         (async/thread
           (try
             (cancel/throw-if-cancelled! token)
             (let [source (invoke-fn request)]
               (when-not (instance? CompletableFuture source)
-                (throw (incorrect "invoke-fn must return a CompletableFuture")))
-              (.whenComplete ^CompletableFuture source
-                             (reify BiConsumer
-                               (accept [_ value error]
-                                 (if error
-                                   (.completeExceptionally result error)
-                                   (.complete result value))))))
+                (anomaly/incorrect! "invoke-fn must return a CompletableFuture"))
+              (future/pipe! source result))
             (catch Throwable error
               (.completeExceptionally result error))))
         (future->chan result {:cancel token}))
@@ -99,7 +90,7 @@
 
 (defn- checked-page [page]
   (when-not (and (map? page) (sequential? (:items page)))
-    (throw (incorrect "A page must be a map with sequential :items")))
+    (anomaly/incorrect! "A page must be a map with sequential :items"))
   page)
 
 (defn items-chan
@@ -121,9 +112,9 @@
   ([page-fn request {:keys [buffer-size] :or {buffer-size 0}}]
    (try
      (when-not (and (integer? buffer-size) (<= 0 buffer-size Integer/MAX_VALUE))
-       (throw (incorrect ":buffer-size must be a non-negative integer")))
+       (anomaly/incorrect! ":buffer-size must be a non-negative integer"))
      (when-not (ifn? page-fn)
-       (throw (incorrect "page-fn must be callable")))
+       (anomaly/incorrect! "page-fn must be callable"))
      (let [token (request-token request)
            out (async/chan (when (pos? buffer-size) buffer-size))
            stop (async/chan 1)
@@ -139,7 +130,7 @@
                                  (if items
                                    (let [item (first items)]
                                      (when (nil? item)
-                                       (throw (incorrect "A page item cannot be nil")))
+                                       (anomaly/incorrect! "A page item cannot be nil"))
                                      (let [[accepted port] (async/alts!! [stop [out item]] :priority true)]
                                        (when (= port stop) (throw accepted))
                                        (if accepted (recur (next items)) false)))

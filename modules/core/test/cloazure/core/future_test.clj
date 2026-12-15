@@ -50,6 +50,22 @@
       (is (identical? error (observed-ex-info (future/all [(future/completed :ok)
                                                            (future/failed error)])))))))
 
+(deftest piping-futures
+  (let [source (CompletableFuture.)
+        target (CompletableFuture.)]
+    (future/pipe! source target)
+    (.complete source :value)
+    (is (= :value (await-result target))))
+  (let [error (ex-info "request failed" {:status 503})
+        wrapped (CompletionException. (ExecutionException. error))
+        target (future/pipe! (future/failed wrapped) (CompletableFuture.))]
+    (is (identical? error (try (await-result target)
+                               (catch ExecutionException wrapped (ex-cause wrapped))))))
+  (let [source (CompletableFuture.)
+        target (future/pipe! source (CompletableFuture.))]
+    (.cancel target true)
+    (is (.complete source :later))))
+
 (deftest delay-and-timeout
   (testing "delay completes with nil after the given interval"
     (let [start (System/nanoTime)]

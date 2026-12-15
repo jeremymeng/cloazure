@@ -23,10 +23,6 @@
        Object
        (toString [_] (str "#<CancelToken " (if (.isDone signal) "cancelled" "active") ">")))
 
-     (defn- incorrect [message]
-       (ex-info message {:cognitect.anomalies/category anomaly/incorrect
-                         :cognitect.anomalies/message message}))
-
      (defn token
        "Returns a new, uncancelled token."
        []
@@ -39,7 +35,7 @@
 
      (defn- checked ^CancelToken [t]
        (when-not (or (nil? t) (token? t))
-         (throw (incorrect ":cloazure/ctx :cancel must be a cloazure.core.cancel token")))
+         (anomaly/incorrect! ":cloazure/ctx :cancel must be a cloazure.core.cancel token"))
        t)
 
      (defn- reason [t]
@@ -85,16 +81,14 @@
         reason must be an ex-info carrying :cognitect.anomalies/category.
         Returns true if this call cancelled the token, false if it already was."
        ([t]
-        (cancel! t (ex-info "Operation cancelled"
-                            {:cognitect.anomalies/category anomaly/interrupted
-                             :cognitect.anomalies/message "Operation cancelled"})))
+        (cancel! t (anomaly/exception anomaly/interrupted "Operation cancelled")))
        ([t reason]
         (let [^CancelToken t (checked t)]
           (when-not t
-            (throw (incorrect "cancel! requires a token")))
+            (anomaly/incorrect! "cancel! requires a token"))
           (when-not (and (instance? ExceptionInfo reason)
                          (:cognitect.anomalies/category (ex-data reason)))
-            (throw (incorrect "A cancel reason must be an ex-info with an anomaly category")))
+            (anomaly/incorrect! "A cancel reason must be an ex-info with an anomaly category"))
           (if (.complete ^CompletableFuture (.-signal t) reason)
             (let [[before _] (swap-vals! (.-callbacks t) assoc :fns (sorted-map))]
               (doseq [f (vals (:fns before))]

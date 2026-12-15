@@ -12,8 +12,10 @@
   sha256 in their commit's index.json on every read."
   (:require [clojure.edn :as edn]
             [clojure.java.io :as io]
-            [clojure.string :as str])
+            [clojure.string :as str]
+            [cloazure.core.util :as util])
   (:import (java.io File)
+           (java.nio.charset StandardCharsets)
            (java.nio.file CopyOption Files OpenOption StandardCopyOption)
            (java.security MessageDigest)
            (java.util UUID)))
@@ -28,8 +30,7 @@
 (defn sha256-hex
   "Lower-case hex SHA-256 of bytes."
   [^bytes bs]
-  (let [digest (.digest (MessageDigest/getInstance "SHA-256") bs)]
-    (apply str (map #(format "%02x" (bit-and (long %) 0xff)) digest))))
+  (util/hex (.digest (MessageDigest/getInstance "SHA-256") bs)))
 
 (defn repo-dir
   "The cache directory of one descriptors repository."
@@ -68,7 +69,7 @@
 (defn write-ref!
   "Records the commit a :tags or :heads ref resolved to."
   [cache-dir repo kind ref commit]
-  (write! (ref-file cache-dir repo kind ref) (.getBytes (pr-str {:commit commit}) "UTF-8")))
+  (write! (ref-file cache-dir repo kind ref) (.getBytes (pr-str {:commit commit}) StandardCharsets/UTF_8)))
 
 (defn read-bytes
   "The bytes of file, or nil when it does not exist."

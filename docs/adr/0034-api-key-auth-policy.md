@@ -49,7 +49,8 @@ Search is used as the example client because every language ships one with both 
 
 1. **Credential: `cloazure.core.credential/key-credential`.** An opaque
    `KeyCredential` deftype holding the key in an atom, with
-   `update-key!` for atomic rotation (as in every SDK that has one). The
+   `update-key!` for atomic rotation (as in every SDK that has one). Passing
+   anything but a `KeyCredential` to `update-key!` is an `:incorrect` anomaly. The
    policy reads the key on every attempt, so a rotation also reaches
    retries. Its `toString` (and therefore `pr-str`) never shows the key.
    Keys must be non-empty visible ASCII, so a key can't inject header
