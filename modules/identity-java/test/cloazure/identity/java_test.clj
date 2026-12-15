@@ -15,7 +15,6 @@
            (java.time OffsetDateTime ZoneOffset)
            (java.util.concurrent CancellationException CompletableFuture CompletionException
                                  ExecutionException TimeUnit TimeoutException)
-           (java.util.function Consumer)
            (reactor.core.publisher Flux Mono MonoSink)))
 
 (set! *warn-on-reflection* true)
@@ -150,11 +149,9 @@
   (let [cancelled (promise)
         cred (stub (fn [_]
                      (Mono/create
-                      (reify Consumer
-                        (accept [_ sink]
-                          (.onCancel ^MonoSink sink
-                                     (reify reactor.core.Disposable
-                                       (dispose [_] (deliver cancelled true)))))))))
+                      (fn [sink]
+                        (.onCancel ^MonoSink sink
+                                   (fn [] (deliver cancelled true)))))))
         result (credential/get-token cred request)]
     (is (instance? CompletableFuture result))
     (is (not (.isDone ^CompletableFuture result)))
@@ -164,7 +161,7 @@
 (deftest follows-pending-java-token-acquisition
   (let [sink (promise)
         cred (stub (fn [_]
-                     (Mono/create (reify Consumer (accept [_ s] (deliver sink s))))))
+                     (Mono/create (fn [s] (deliver sink s)))))
         result (credential/get-token cred request)]
     (is (not (.isDone ^CompletableFuture result)))
     (.success ^MonoSink @sink (AccessToken. "stub-token" (.plusHours (OffsetDateTime/now) 1)))
@@ -184,7 +181,7 @@
           cancelled (promise)
           cred (stub (fn [_]
                        (.doOnCancel (Mono/never)
-                                    (reify Runnable (run [_] (deliver cancelled true))))))
+                                    (fn [] (deliver cancelled true)))))
           result (credential/get-token cred (assoc request :cloazure/ctx {:cancel t}))
           reason (ex-info "Caller reason" {:cognitect.anomalies/category category})]
       (cancel/cancel! t reason)
@@ -195,7 +192,7 @@
         cred (stub (fn [_]
                      (cancel/cancel! t)
                      (.doOnCancel (Mono/never)
-                                  (reify Runnable (run [_] (deliver cancelled true))))))
+                                  (fn [] (deliver cancelled true)))))
         result (credential/get-token cred (assoc request :cloazure/ctx {:cancel t}))]
     (is (= anomaly/interrupted (:cognitect.anomalies/category (ex-data (error-of result)))))
     (is (= true (deref cancelled 1000 false))))

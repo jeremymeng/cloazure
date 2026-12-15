@@ -22,6 +22,8 @@
 
 (set! *warn-on-reflection* true)
 
+(def ^:private ^OpenOption/1 no-open-options (make-array OpenOption 0))
+
 (defn default-dir
   "~/.cloazure/cache, shared with local TypeSpec loading."
   ^File []
@@ -60,7 +62,7 @@
         _ (.mkdirs dir)
         staged (io/file dir (str "." (.getName file) ".tmp-" (UUID/randomUUID)))]
     (try
-      (Files/write (.toPath staged) bs ^"[Ljava.nio.file.OpenOption;" (make-array OpenOption 0))
+      (Files/write (.toPath staged) bs no-open-options)
       (Files/move (.toPath staged) (.toPath file)
                   (into-array CopyOption [StandardCopyOption/ATOMIC_MOVE StandardCopyOption/REPLACE_EXISTING]))
       file

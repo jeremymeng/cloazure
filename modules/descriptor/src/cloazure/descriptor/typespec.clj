@@ -17,6 +17,7 @@
   (:refer-clojure :exclude [load])
   (:require [clojure.edn :as edn]
             [clojure.java.io :as io]
+            [clojure.java.process :as process]
             [clojure.string :as str]
             [cloazure.core.anomaly :as anomaly]
             [cloazure.core.util :as util]
@@ -115,15 +116,20 @@
 (defn- path ^Path [x & more]
   (.toPath ^File (apply io/file x more)))
 
-(defn- directory? [x] (Files/isDirectory (path x) (make-array LinkOption 0)))
+(def ^:private no-link-options (make-array LinkOption 0))
+(def ^:private no-visit-options (make-array FileVisitOption 0))
+(def ^:private no-file-attrs (make-array FileAttribute 0))
+(def ^:private ^OpenOption/1 no-open-options (make-array OpenOption 0))
 
-(defn- mkdirs! ^Path [x] (Files/createDirectories (path x) (make-array FileAttribute 0)))
+(defn- directory? [x] (Files/isDirectory (path x) no-link-options))
+
+(defn- mkdirs! ^Path [x] (Files/createDirectories (path x) no-file-attrs))
 
 (defn- delete-tree!
   [x]
   (let [root (path x)]
-    (when (Files/exists root (make-array LinkOption 0))
-      (with-open [s (Files/walk root (make-array FileVisitOption 0))]
+    (when (Files/exists root no-link-options)
+      (with-open [s (Files/walk root no-visit-options)]
         (doseq [^Path p (reverse (vec (.toArray s)))]
           (.setWritable (.toFile p) true)
           (Files/deleteIfExists p))))))
@@ -133,9 +139,9 @@
   directories whose names are in skip."
   [root skip]
   (let [root (path root)]
-    (with-open [s (Files/walk root (make-array FileVisitOption 0))]
+    (with-open [s (Files/walk root no-visit-options)]
       (->> (iterator-seq (.iterator s))
-           (filter #(Files/isRegularFile ^Path % (make-array LinkOption 0)))
+           (filter #(Files/isRegularFile ^Path % no-link-options))
            (map #(.relativize root ^Path %))
            (remove (fn [^Path rel] (some #(contains? skip (str %)) (butlast (iterator-seq (.iterator rel))))))
            (map #(str/replace (str %) File/separatorChar \/))
@@ -186,16 +192,13 @@
   "Runs a command and returns its combined output; throws on a non-zero exit."
   [command args & {:keys [dir timeout-minutes] :or {timeout-minutes 30}}]
   (let [exe (get *commands* command)
-        pb (doto (ProcessBuilder. ^java.util.List (into [exe] (map str) args))
-             (.redirectErrorStream true))
-        _ (when dir (.directory pb (io/file dir)))
-        _ (doto (.environment pb)
-            (.put "NO_UPDATE_NOTIFIER" "1")
-            (.put "npm_config_update_notifier" "false")
-            (.put "npm_config_fund" "false")
-            (.put "npm_config_audit" "false"))
         ^Process process (try
-                           (.start pb)
+                           (apply process/start {:dir dir :err :stdout
+                                                 :env {"NO_UPDATE_NOTIFIER" "1"
+                                                       "npm_config_update_notifier" "false"
+                                                       "npm_config_fund" "false"
+                                                       "npm_config_audit" "false"}}
+                                  exe (map str args))
                            (catch IOException e
                              (fail! anomaly/unsupported (keyword (str (name command) "-missing"))
                                     (case command
@@ -203,14 +206,15 @@
                                       :npm "npm was not found on PATH. Loading TypeSpec needs Node.js 22 or later with npm; install it and retry."
                                       :git "git was not found on PATH. Loading TypeSpec needs git to fetch sources; install it and retry.")
                                     {:cloazure.descriptor/command exe} e)))
-        output (future (slurp (.getInputStream process) :encoding "UTF-8"))]
-    (when-not (.waitFor process timeout-minutes TimeUnit/MINUTES)
+        output (future (slurp (process/stdout process) :encoding "UTF-8"))
+        exit (deref (process/exit-ref process) (.toMillis TimeUnit/MINUTES timeout-minutes) ::timeout)]
+    (when (= ::timeout exit)
       (.destroyForcibly process)
       (fail! anomaly/interrupted :timeout (str exe " timed out") {:cloazure.descriptor/command (into [exe] args)}))
     (let [out @output]
-      (when-not (zero? (.exitValue process))
+      (when-not (zero? exit)
         (fail! anomaly/fault :command-failed
-               (str (str/join " " (into [exe] args)) " failed (exit " (.exitValue process) ")")
+               (str (str/join " " (into [exe] args)) " failed (exit " exit ")")
                {:cloazure.descriptor/command (into [exe] args)
                 :cloazure.descriptor/output out}))
       out)))
@@ -502,7 +506,7 @@
                 :let [bs (fetch-bytes repo commit f)
                       target (io/file staged f)]]
           (mkdirs! (.getParentFile target))
-          (Files/write (.toPath target) ^bytes bs ^"[Ljava.nio.file.OpenOption;" (make-array OpenOption 0)))
+          (Files/write (.toPath target) ^bytes bs no-open-options))
         (mkdirs! (.getParentFile dir))
         (move-into! staged dir)))
     (let [lock (Files/readAllBytes (path dir "package-lock.json"))
@@ -521,12 +525,12 @@
 (defn- copy-tree!
   [from to]
   (let [from (path from)]
-    (with-open [s (Files/walk from (make-array FileVisitOption 0))]
+    (with-open [s (Files/walk from no-visit-options)]
       (doseq [^Path p (iterator-seq (.iterator s))
               :let [target (.resolve (path to) (.toString (.relativize from p)))]]
-        (if (Files/isDirectory p (make-array LinkOption 0))
-          (Files/createDirectories target (make-array FileAttribute 0))
-          (Files/copy p target ^"[Ljava.nio.file.CopyOption;" (into-array CopyOption [StandardCopyOption/REPLACE_EXISTING])))))))
+        (if (Files/isDirectory p no-link-options)
+          (Files/createDirectories target no-file-attrs)
+          (Files/copy p target ^CopyOption/1 (into-array CopyOption [StandardCopyOption/REPLACE_EXISTING])))))))
 
 (defn- build-emitter!
   [{:keys [repo commit directory]} ^File src ^File stage ^File tgz]
@@ -686,8 +690,7 @@
                                         "its release notes give ")
                                       sha256)
                                  {:cloazure.descriptor/url url :expected sha256 :actual actual}))
-                        (Files/write (.toPath staged) ^bytes body
-                                     ^"[Ljava.nio.file.OpenOption;" (make-array OpenOption 0))
+                        (Files/write (.toPath staged) ^bytes body no-open-options)
                         {:source :release :tag tag :url url :sha256 actual :verified-against verified-against})
                       (if build?
                         (build-from-source! dir emitter staged)
@@ -810,7 +813,7 @@
                              :cloazure.descriptor/output (:cloazure.descriptor/output (ex-data e))}
                             e)
                      (throw e))))
-        emitted (filter #(.isFile ^File %) (file-seq (io/file out service-id)))]
+        emitted (filter File/.isFile (file-seq (io/file out service-id)))]
     (cond
       api-version (let [f (io/file out service-id (str api-version ".json"))]
                     (if (.isFile f) f

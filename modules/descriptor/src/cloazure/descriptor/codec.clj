@@ -126,9 +126,7 @@
    Floating-point and decimal values are never coerced."
   ^BigInteger [value]
   (cond
-    (instance? Long value) (BigInteger/valueOf (long value))
-    (or (instance? Integer value) (instance? Short value) (instance? Byte value))
-    (BigInteger/valueOf (long value))
+    (int? value) (BigInteger/valueOf (long value))
     (instance? BigInt value) (.toBigInteger ^BigInt value)
     (instance? BigInteger value) value
     :else nil))
@@ -156,11 +154,11 @@
 (defn- parse-integer
   ^BigInteger [ctx value path]
   (try
-    (cond
-      (exact-integer value) (exact-integer value)
-      (instance? BigDecimal value) (.toBigIntegerExact (.stripTrailingZeros ^BigDecimal value))
-      (string? value) (BigInteger. (str/trim ^String value))
-      :else (mismatch! ctx path "Expected an integer"))
+    (or (exact-integer value)
+        (cond
+          (instance? BigDecimal value) (.toBigIntegerExact (.stripTrailingZeros ^BigDecimal value))
+          (string? value) (BigInteger. (str/trim ^String value))
+          :else (mismatch! ctx path "Expected an integer")))
     (catch ArithmeticException _
       (mismatch! ctx path "Expected an integer, not a fraction"))
     (catch NumberFormatException _
@@ -175,12 +173,13 @@
 
 (defn- encode-float
   [ctx value path]
-  (cond
-    (exact-integer value) (wire-integer (exact-integer value))
-    (instance? BigDecimal value) value
-    (or (instance? Double value) (instance? Float value) (instance? Ratio value))
-    (finite-double value path)
-    :else (mismatch! ctx path "Expected a number")))
+  (let [n (exact-integer value)]
+    (cond
+      n (wire-integer n)
+      (instance? BigDecimal value) value
+      (or (instance? Double value) (instance? Float value) (instance? Ratio value))
+      (finite-double value path)
+      :else (mismatch! ctx path "Expected a number"))))
 
 (defn- decode-float
   [ctx value path]
@@ -194,22 +193,24 @@
 
 (defn- encode-decimal
   [ctx value path]
-  (cond
-    (instance? BigDecimal value) value
-    (exact-integer value) (BigDecimal. (exact-integer value))
-    (or (instance? Double value) (instance? Float value))
-    (BigDecimal/valueOf (double (finite-double value path)))
-    :else (mismatch! ctx path "Expected a decimal (BigDecimal or integer)")))
+  (let [n (exact-integer value)]
+    (cond
+      (instance? BigDecimal value) value
+      n (BigDecimal. n)
+      (or (instance? Double value) (instance? Float value))
+      (BigDecimal/valueOf (double (finite-double value path)))
+      :else (mismatch! ctx path "Expected a decimal (BigDecimal or integer)"))))
 
 (defn- decode-decimal
   [ctx value path]
   (try
-    (cond
-      (instance? BigDecimal value) value
-      (exact-integer value) (BigDecimal. (exact-integer value))
-      (or (instance? Double value) (instance? Float value)) (BigDecimal/valueOf (double value))
-      (string? value) (BigDecimal. (str/trim ^String value))
-      :else (mismatch! ctx path "Expected a decimal"))
+    (let [n (exact-integer value)]
+      (cond
+        (instance? BigDecimal value) value
+        n (BigDecimal. n)
+        (or (instance? Double value) (instance? Float value)) (BigDecimal/valueOf (double value))
+        (string? value) (BigDecimal. (str/trim ^String value))
+        :else (mismatch! ctx path "Expected a decimal")))
     (catch NumberFormatException _
       (mismatch! ctx path "Expected a decimal"))))
 
@@ -225,20 +226,21 @@
 (defn- encode-unknown
   "Validates JSON-ready data. Unqualified keyword keys are written by name."
   [ctx value path]
-  (cond
-    (or (nil? value) (string? value) (boolean? value)) value
-    (exact-integer value) (wire-integer (exact-integer value))
-    (instance? BigDecimal value) value
-    (or (instance? Double value) (instance? Float value)) (finite-double value path)
-    (map? value) (persistent!
-                  (reduce-kv (fn [m k v]
-                               (let [k' (string-key ctx k path)]
-                                 (when (contains? m k')
-                                   (incorrect! :ambiguous-key (conj path k) "Duplicate key after conversion to a string"))
-                                 (assoc! m k' (encode-unknown ctx v (conj path k)))))
-                             (transient {}) value))
-    (sequential? value) (into [] (map-indexed #(encode-unknown ctx %2 (conj path %1))) value)
-    :else (mismatch! ctx path "Expected JSON data (string, number, boolean, nil, map or sequential)")))
+  (let [n (exact-integer value)]
+    (cond
+      (or (nil? value) (string? value) (boolean? value)) value
+      n (wire-integer n)
+      (instance? BigDecimal value) value
+      (or (instance? Double value) (instance? Float value)) (finite-double value path)
+      (map? value) (persistent!
+                    (reduce-kv (fn [m k v]
+                                 (let [k' (string-key ctx k path)]
+                                   (when (contains? m k')
+                                     (incorrect! :ambiguous-key (conj path k) "Duplicate key after conversion to a string"))
+                                   (assoc! m k' (encode-unknown ctx v (conj path k)))))
+                               (transient {}) value))
+      (sequential? value) (into [] (map-indexed #(encode-unknown ctx %2 (conj path %1))) value)
+      :else (mismatch! ctx path "Expected JSON data (string, number, boolean, nil, map or sequential)"))))
 
 (defn- decode-unknown
   "Plain JSON data: string keys, Long/BigInt integers and Double floats."

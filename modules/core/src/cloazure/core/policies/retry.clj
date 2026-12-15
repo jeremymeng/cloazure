@@ -8,8 +8,7 @@
             [cloazure.core.serde.body :as body])
   (:import (clojure.lang ExceptionInfo)
            (java.io IOException)
-           (java.util.concurrent CompletableFuture ThreadLocalRandom TimeoutException)
-           (java.util.function BiConsumer)))
+           (java.util.concurrent CompletableFuture ThreadLocalRandom TimeoutException)))
 
 (set! *warn-on-reflection* true)
 
@@ -128,9 +127,8 @@
                          (when-not (instance? CompletableFuture attempt)
                            (anomaly/incorrect! "A send function must return CompletableFuture"))
                          (.whenComplete ^CompletableFuture attempt
-                                        (reify BiConsumer
-                                          (accept [_ response error]
-                                            (on-attempt n response (future/unwrap error))))))
+                                        (fn [response error]
+                                          (on-attempt n response (future/unwrap error)))))
                        (catch Exception error
                          (on-attempt n nil error))))
                    (on-attempt [n response error]
@@ -171,11 +169,10 @@
                                                           (.cancel timer false)))]
                        (future/pipe! timer slept)
                        (.whenComplete slept
-                                      (reify BiConsumer
-                                        (accept [_ _ error]
-                                          (unregister)
-                                          (if error
-                                            (.completeExceptionally result error)
-                                            (send-attempt (inc n))))))))]
+                                      (fn [_ error]
+                                        (unregister)
+                                        (if error
+                                          (.completeExceptionally result error)
+                                          (send-attempt (inc n)))))))]
              (send-attempt 0))
            result))))))

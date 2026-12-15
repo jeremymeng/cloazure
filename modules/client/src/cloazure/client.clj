@@ -62,8 +62,7 @@
             [cloazure.http.jdk :as http])
   (:import (clojure.lang ExceptionInfo IObj)
            (java.io InputStream Writer)
-           (java.util.concurrent CompletableFuture)
-           (java.util.function BiConsumer)))
+           (java.util.concurrent CompletableFuture)))
 
 (set! *warn-on-reflection* true)
 
@@ -532,21 +531,19 @@
    (let [^CompletableFuture source ((:send client) (with-ctx wire opts operation))
          result (CompletableFuture.)]
      (.whenComplete result
-                    (reify BiConsumer
-                      (accept [_ _ _]
-                        (when (.isCancelled result)
-                          (.cancel source true)))))
+                    (fn [_ _]
+                      (when (.isCancelled result)
+                        (.cancel source true))))
      (.whenComplete source
-                    (reify BiConsumer
-                      (accept [_ response error]
-                        (cond
-                          error (.completeExceptionally result (future/unwrap error))
-                          (.isDone result) (body/discard! response)
-                          :else (try
-                                  (.complete result (handle response))
-                                  (catch Throwable t
-                                    (body/discard! response)
-                                    (.completeExceptionally result t)))))))
+                    (fn [response error]
+                      (cond
+                        error (.completeExceptionally result (future/unwrap error))
+                        (.isDone result) (body/discard! response)
+                        :else (try
+                                (.complete result (handle response))
+                                (catch Throwable t
+                                  (body/discard! response)
+                                  (.completeExceptionally result t))))))
      result)))
 
 (defn- return-mode

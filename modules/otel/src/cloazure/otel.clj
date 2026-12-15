@@ -21,8 +21,7 @@
            (io.opentelemetry.context.propagation TextMapPropagator TextMapSetter)
            (java.net URI)
            (java.util HashMap Map)
-           (java.util.concurrent CompletableFuture)
-           (java.util.function BiConsumer)))
+           (java.util.concurrent CompletableFuture)))
 
 (set! *warn-on-reflection* true)
 
@@ -74,22 +73,21 @@
    span as an error with error.type."
   ^CompletableFuture [^Span span ^CompletableFuture result response-attributes?]
   (.whenComplete result
-                 (reify BiConsumer
-                   (accept [_ response error]
-                     (try
-                       (if error
-                         (let [kind (exception-type error)]
-                           (.setAttribute span ^AttributeKey error-type kind)
-                           (.setStatus span StatusCode/ERROR kind))
-                         (let [status (:status response)]
-                           (when (and response-attributes? (integer? status))
-                             (.setAttribute span ^AttributeKey http-status (Long/valueOf (long status)))
-                             (when-let [id (get-in response [:headers "x-ms-request-id"])]
-                               (.setAttribute span ^AttributeKey service-request-id-key ^String id)))
-                           (when (and (integer? status) (>= (long status) 400))
-                             (.setAttribute span ^AttributeKey error-type (str status))
-                             (.setStatus span StatusCode/ERROR))))
-                       (finally (.end span)))))))
+                 (fn [response error]
+                   (try
+                     (if error
+                       (let [kind (exception-type error)]
+                         (.setAttribute span ^AttributeKey error-type kind)
+                         (.setStatus span StatusCode/ERROR kind))
+                       (let [status (:status response)]
+                         (when (and response-attributes? (integer? status))
+                           (.setAttribute span ^AttributeKey http-status (Long/valueOf (long status)))
+                           (when-let [id (get-in response [:headers "x-ms-request-id"])]
+                             (.setAttribute span ^AttributeKey service-request-id-key ^String id)))
+                         (when (and (integer? status) (>= (long status) 400))
+                           (.setAttribute span ^AttributeKey error-type (str status))
+                           (.setStatus span StatusCode/ERROR))))
+                     (finally (.end span))))))
 
 (defn- traced
   "Runs (next request) and returns a future that completes like its result

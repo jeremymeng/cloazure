@@ -9,8 +9,7 @@
             [cloazure.identity.cli :as cli]
             [cloazure.identity.managed-identity :as mi]
             [clojure.string :as str])
-  (:import (java.util.concurrent CompletableFuture)
-           (java.util.function BiConsumer)))
+  (:import (java.util.concurrent CompletableFuture)))
 
 (set! *warn-on-reflection* true)
 
@@ -57,15 +56,13 @@
                           (chained/unavailable (or (ex-message error) "Credential is unavailable"))
                           error)))]
         (.whenComplete source
-                       (reify BiConsumer
-                         (accept [_ value error]
-                           (if error
-                             (.completeExceptionally result (convert (future/unwrap error)))
-                             (.complete result value)))))
+                       (fn [value error]
+                         (if error
+                           (.completeExceptionally result (convert (future/unwrap error)))
+                           (.complete result value))))
         (.whenComplete result
-                       (reify BiConsumer
-                         (accept [_ _ _]
-                           (when (.isCancelled result) (.cancel source true)))))
+                       (fn [_ _]
+                         (when (.isCancelled result) (.cancel source true))))
         result))))
 
 (defn- managed-identity-entry [env {:keys [http-client managed-identity]}]

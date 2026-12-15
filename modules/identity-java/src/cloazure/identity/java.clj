@@ -13,7 +13,6 @@
            (java.io IOException)
            (java.time Instant)
            (java.util.concurrent CancellationException CompletableFuture TimeoutException)
-           (java.util.function BiConsumer)
            (reactor.core Exceptions)
            (reactor.core.publisher Mono)))
 
@@ -109,22 +108,20 @@
                                                (when (.completeExceptionally result reason)
                                                  (.cancel source true))))]
             (.whenComplete result
-                           (reify BiConsumer
-                             (accept [_ _ _]
-                               (unregister)
-                               (when (.isCancelled result)
-                                 (.cancel source true)))))
+                           (fn [_ _]
+                             (unregister)
+                             (when (.isCancelled result)
+                               (.cancel source true))))
             (.whenComplete source
-                           (reify BiConsumer
-                             (accept [_ value error]
-                               (when-not (.isDone result)
-                                 (try
-                                   (let [value (if error (java-error error) (token-result value))]
-                                     (if (instance? ExceptionInfo value)
-                                       (.completeExceptionally result value)
-                                       (.complete result value)))
-                                   (catch Exception e
-                                     (.completeExceptionally result (java-error e)))))))))))
+                           (fn [value error]
+                             (when-not (.isDone result)
+                               (try
+                                 (let [value (if error (java-error error) (token-result value))]
+                                   (if (instance? ExceptionInfo value)
+                                     (.completeExceptionally result value)
+                                     (.complete result value)))
+                                 (catch Exception e
+                                   (.completeExceptionally result (java-error e))))))))))
       (catch Exception e
         (.completeExceptionally result (java-error e))))
     result))

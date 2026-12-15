@@ -6,8 +6,7 @@
             #?(:clj [cloazure.core.protocols :as protocols])
             #?(:clj [cloazure.core.serde.body :as body]))
   #?(:clj (:import (clojure.lang ExceptionInfo)
-                   (java.util.concurrent CancellationException CompletableFuture TimeUnit TimeoutException)
-                   (java.util.function BiConsumer))))
+                   (java.util.concurrent CancellationException CompletableFuture TimeUnit TimeoutException))))
 
 #?(:clj (set! *warn-on-reflection* true))
 
@@ -172,30 +171,27 @@
                                    (.completeExceptionally result reason))
                      unlink (cancel/on-cancel caller cancel-call)]
                  (.whenComplete result
-                                (reify BiConsumer
-                                  (accept [_ _ _]
-                                    (when (.isCancelled result)
-                                      (cancel/cancel! token))
-                                    (unlink)
-                                    (.complete timer nil))))
+                                (fn [_ _]
+                                  (when (.isCancelled result)
+                                    (cancel/cancel! token))
+                                  (unlink)
+                                  (.complete timer nil)))
                  (when timeout-ms
                    (.whenComplete (.orTimeout timer timeout-ms TimeUnit/MILLISECONDS)
-                                  (reify BiConsumer
-                                    (accept [_ _ error]
-                                      (when (instance? TimeoutException error)
-                                        (cancel-call (timeout-reason timeout-ms)))))))
+                                  (fn [_ error]
+                                    (when (instance? TimeoutException error)
+                                      (cancel-call (timeout-reason timeout-ms))))))
                  (when-not (cancel/cancelled? token)
                    (try
                      (let [source (composed (assoc-in request [:cloazure/ctx :cancel] token))]
                        (when-not (instance? CompletableFuture source)
                          (anomaly/incorrect! "A send function must return CompletableFuture"))
                        (.whenComplete ^CompletableFuture source
-                                      (reify BiConsumer
-                                        (accept [_ response error]
-                                          (if error
-                                            (.completeExceptionally result (call-error token error))
-                                            (when-not (.complete result response)
-                                              (body/discard! response)))))))
+                                      (fn [response error]
+                                        (if error
+                                          (.completeExceptionally result (call-error token error))
+                                          (when-not (.complete result response)
+                                            (body/discard! response))))))
                      (catch Exception error
                        (.completeExceptionally result (call-error token error)))))
                  result)

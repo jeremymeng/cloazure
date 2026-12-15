@@ -5,8 +5,7 @@
   #?(:clj (:require [cloazure.core.anomaly :as anomaly]))
   #?(:clj (:import (clojure.lang ExceptionInfo)
                    (java.util.concurrent CancellationException CompletableFuture CompletionException
-                                         ExecutionException TimeUnit TimeoutException)
-                   (java.util.function BiConsumer BiFunction Function))))
+                                         ExecutionException TimeUnit TimeoutException))))
 
 #?(:clj (set! *warn-on-reflection* true))
 
@@ -38,11 +37,10 @@
         target. Cancelling target does not cancel source."
        ^CompletableFuture [^CompletableFuture source ^CompletableFuture target]
        (.whenComplete source
-                      (reify BiConsumer
-                        (accept [_ value error]
-                          (if error
-                            (.completeExceptionally target (unwrap error))
-                            (.complete target value)))))
+                      (fn [value error]
+                        (if error
+                          (.completeExceptionally target (unwrap error))
+                          (.complete target value))))
        target)
 
      (defn- as-ex-info [error]
@@ -60,12 +58,11 @@
         of f's result, flattening a returned CompletableFuture. f must not block."
        ^CompletableFuture [^CompletableFuture future f]
        (.thenCompose future
-                     (reify Function
-                       (apply [_ value]
-                         (let [result (f value)]
-                           (if (instance? CompletableFuture result)
-                             result
-                             (completed result)))))))
+                     (fn [value]
+                       (let [result (f value)]
+                         (if (instance? CompletableFuture result)
+                           result
+                           (completed result))))))
 
      (defn catch
        "Calls f with the unwrapped cause of a failed or cancelled future.
@@ -73,11 +70,10 @@
         flattening a CompletableFuture returned by f. f must not block."
        ^CompletableFuture [^CompletableFuture future f]
        (then (.handle future
-                      (reify BiFunction
-                        (apply [_ value error]
-                          (if error
-                            (f (unwrap error))
-                            (completed value)))))
+                      (fn [value error]
+                        (if error
+                          (f (unwrap error))
+                          (completed value))))
              identity))
 
      (defn all
@@ -92,7 +88,7 @@
      (defn delay
        "Returns a CompletableFuture that completes with nil after ms milliseconds."
        ^CompletableFuture [ms]
-       (CompletableFuture/runAsync (reify Runnable (run [_] nil))
+       (CompletableFuture/runAsync (fn [] nil)
                                    (CompletableFuture/delayedExecutor ms TimeUnit/MILLISECONDS)))
 
      (defn timeout

@@ -6,8 +6,7 @@
             [cloazure.core.test-transport :as transport]
             [clojure.test :refer [deftest is]])
   (:import (clojure.lang ExceptionInfo)
-           (java.util.concurrent CompletableFuture TimeUnit)
-           (java.util.function BiConsumer)))
+           (java.util.concurrent CompletableFuture TimeUnit)))
 
 (set! *warn-on-reflection* true)
 
@@ -42,8 +41,7 @@
                                              (range 20)))
         sends (mapv (fn [n]
                       (CompletableFuture/supplyAsync
-                       (reify java.util.function.Supplier
-                         (get [_] (await (protocols/send! stub (assoc request :query {"n" (str n)})))))))
+                       (fn [] (await (protocols/send! stub (assoc request :query {"n" (str n)}))))))
                     (range 20))
         responses (await (future/all sends))]
     (is (= (set (map str (range 20))) (set (map #(get-in % [:headers "script-index"]) responses))))
@@ -59,7 +57,7 @@
         reason (ex-info "stop" {:cognitect.anomalies/category :cognitect.anomalies/interrupted})]
     ;; Observers of the failed response, which may run on another thread,
     ;; must already see the pending script cancelled.
-    (.whenComplete result (reify BiConsumer (accept [_ _ _] (deliver seen (.isCancelled pending)))))
+    (.whenComplete result (fn [_ _] (deliver seen (.isCancelled pending))))
     (cancel/cancel! token reason)
     (is (true? (deref seen 0 :not-completed)))
     (is (identical? reason (try (await result) (catch ExceptionInfo cause cause))))))

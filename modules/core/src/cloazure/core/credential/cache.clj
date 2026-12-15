@@ -17,8 +17,7 @@
             [cloazure.core.credential :as credential]
             [cloazure.core.future :as future])
   (:import (java.time Instant)
-           (java.util.concurrent CompletableFuture)
-           (java.util.function BiConsumer)))
+           (java.util.concurrent CompletableFuture)))
 
 (set! *warn-on-reflection* true)
 
@@ -111,16 +110,15 @@
         (when-not (instance? CompletableFuture source)
           (anomaly/fault! "A credential's get-token must return a CompletableFuture"))
         (.whenComplete ^CompletableFuture source
-                       (reify BiConsumer
-                         (accept [_ token error]
-                           (if error
-                             (fail (future/unwrap error))
-                             (try
-                               (check-token token)
-                               (settle token)
-                               (.complete fresh token)
-                               (catch Throwable cause
-                                 (fail cause))))))))
+                       (fn [token error]
+                         (if error
+                           (fail (future/unwrap error))
+                           (try
+                             (check-token token)
+                             (settle token)
+                             (.complete fresh token)
+                             (catch Throwable cause
+                               (fail cause)))))))
       (catch Throwable cause
         (fail cause)))))
 

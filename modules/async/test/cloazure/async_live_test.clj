@@ -15,8 +15,7 @@
             [cloazure.http.jdk :as http]
             [cloazure.identity.cli :as cli])
   (:import (java.io InputStream)
-           (java.util.concurrent CompletableFuture)
-           (java.util.function Function)))
+           (java.util.concurrent CompletableFuture)))
 
 (set! *warn-on-reflection* true)
 
@@ -71,10 +70,9 @@
         out (adapter/items-chan
              (fn [request]
                (.thenApply ^CompletableFuture (supply request)
-                           (reify Function
-                             (apply [_ page]
-                               (swap! pages-seen inc)
-                               page))))
+                           (fn [page]
+                             (swap! pages-seen inc)
+                             page)))
              {:cloazure/ctx {:cancel token}})
         deadline (async/timeout 120000)]
     (try
@@ -111,14 +109,13 @@
                    ^CompletableFuture
                    (send (cond-> (dissoc request :continuation)
                            continuation (assoc :url continuation :query {})))
-                   (reify Function
-                     (apply [_ response]
-                       (let [body (json/decode (:body response))]
-                         (when-not (= 200 (:status response))
-                           (throw (ex-info "ARM page request failed"
-                                           {:cognitect.anomalies/category
-                                            :cognitect.anomalies/fault})))
-                         {:items (get body "value") :continuation (get body "nextLink")})))))
+                   (fn [response]
+                     (let [body (json/decode (:body response))]
+                       (when-not (= 200 (:status response))
+                         (throw (ex-info "ARM page request failed"
+                                         {:cognitect.anomalies/category
+                                          :cognitect.anomalies/fault})))
+                       {:items (get body "value") :continuation (get body "nextLink")}))))
         out (adapter/items-chan
              page-fn {:method :get :url "https://management.azure.com/subscriptions"
                       :query {"api-version" "2022-12-01"}

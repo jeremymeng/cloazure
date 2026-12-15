@@ -4,8 +4,7 @@
             [cloazure.core.cancel :as cancel]
             [cloazure.core.future :as future]
             [cloazure.core.protocols :as protocols])
-  (:import (java.util.concurrent CompletableFuture)
-           (java.util.function BiConsumer)))
+  (:import (java.util.concurrent CompletableFuture)))
 
 (set! *warn-on-reflection* true)
 
@@ -25,17 +24,15 @@
                                        (.cancel source true)
                                        (.completeExceptionally result reason)))]
     (.whenComplete source
-                   (reify BiConsumer
-                     (accept [_ value error]
-                       (if-let [reason (or @cancelled error)]
-                         (.completeExceptionally result reason)
-                         (try
-                           (.complete result (response request value))
-                           (catch Exception e
-                             (.completeExceptionally result e)))))))
+                   (fn [value error]
+                     (if-let [reason (or @cancelled error)]
+                       (.completeExceptionally result reason)
+                       (try
+                         (.complete result (response request value))
+                         (catch Exception e
+                           (.completeExceptionally result e))))))
     (.whenComplete result
-                   (reify BiConsumer
-                     (accept [_ _ _] (unregister))))
+                   (fn [_ _] (unregister)))
     result))
 
 (defn test-transport

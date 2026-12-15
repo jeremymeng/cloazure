@@ -11,8 +11,7 @@
            (java.net.http HttpClient HttpHeaders HttpResponse)
            (java.nio.charset StandardCharsets)
            (java.util.concurrent CompletableFuture CountDownLatch Executors ExecutorService
-                                 TimeUnit TimeoutException)
-           (java.util.function BiPredicate)))
+                                 TimeUnit TimeoutException)))
 
 (set! *warn-on-reflection* true)
 
@@ -54,7 +53,7 @@
                                  "Content-Type" ["text/plain"]
                                  "X-Multi" ["one" "two"]
                                  "X-Status:Detail" ["retained"]}
-                                (reify BiPredicate (test [_ _ _] true)))
+                                (fn [_ _] true))
         response (reify HttpResponse
                    (statusCode [_] 200)
                    (headers [_] headers)
@@ -224,10 +223,9 @@
                   (is (= 1 (.read body)))
                   (let [reading (CountDownLatch. 1)
                         read-result (CompletableFuture/supplyAsync
-                                     (reify java.util.function.Supplier
-                                       (get [_]
-                                         (.countDown reading)
-                                         (.read body))))]
+                                     (fn []
+                                       (.countDown reading)
+                                       (.read body)))]
                     (await! reading)
                     (when (#{:cancel :timeout-token} mode)
                       (is (try (.get read-result 50 TimeUnit/MILLISECONDS) false

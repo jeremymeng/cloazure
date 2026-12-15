@@ -7,8 +7,7 @@
             [cloazure.core.anomaly :as anomaly]
             [cloazure.core.cancel :as cancel]
             [cloazure.core.future :as future])
-  (:import (java.util.concurrent CompletableFuture)
-           (java.util.function BiConsumer)))
+  (:import (java.util.concurrent CompletableFuture)))
 
 (set! *warn-on-reflection* true)
 
@@ -43,12 +42,11 @@
        ;; An already-cancelled token can finish before on-cancel returns.
        (when @done? (@unlink))
        (.whenComplete ^CompletableFuture result
-                      (reify BiConsumer
-                        (accept [_ value error]
-                          (deliver! (cond
-                                      error (as-error error)
-                                      (nil? value) (anomaly/exception anomaly/incorrect "A channel result cannot be nil")
-                                      :else value)))))
+                      (fn [value error]
+                        (deliver! (cond
+                                    error (as-error error)
+                                    (nil? value) (anomaly/exception anomaly/incorrect "A channel result cannot be nil")
+                                    :else value))))
        (catch Throwable error
          (deliver! (as-error error))))
      out)))

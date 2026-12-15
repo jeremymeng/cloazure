@@ -40,8 +40,7 @@
             [cloazure.core.util :as util])
   (:import (java.net URI URLDecoder)
            (java.nio.charset StandardCharsets)
-           (java.util.concurrent CompletableFuture)
-           (java.util.function BiConsumer)))
+           (java.util.concurrent CompletableFuture)))
 
 (set! *warn-on-reflection* true)
 
@@ -219,23 +218,21 @@
            result (CompletableFuture.)]
        (when-not (instance? CompletableFuture source)
          (anomaly/incorrect! "send-fn must return a CompletableFuture"))
-       (.whenComplete result (reify BiConsumer
-                               (accept [_ _ _]
-                                 (when (.isCancelled result) (.cancel source true)))))
+       (.whenComplete result (fn [_ _]
+                               (when (.isCancelled result) (.cancel source true))))
        (.whenComplete source
-                      (reify BiConsumer
-                        (accept [_ response error]
-                          (cond
-                            error (.completeExceptionally result (with-continuation error continuation))
-                            (.isDone result) (body/discard! response)
-                            :else
-                            (try
-                              (if (success? (:status response) continuation)
-                                (.complete result (decode (read-page paging continuation response) continuation))
-                                (throw (errors/response->ex-info response)))
-                              (catch Throwable t
-                                (body/discard! response)
-                                (.completeExceptionally result (with-continuation t continuation))))))))
+                      (fn [response error]
+                        (cond
+                          error (.completeExceptionally result (with-continuation error continuation))
+                          (.isDone result) (body/discard! response)
+                          :else
+                          (try
+                            (if (success? (:status response) continuation)
+                              (.complete result (decode (read-page paging continuation response) continuation))
+                              (throw (errors/response->ex-info response)))
+                            (catch Throwable t
+                              (body/discard! response)
+                              (.completeExceptionally result (with-continuation t continuation)))))))
        result)
      (catch Exception e
        (future/failed e)))))

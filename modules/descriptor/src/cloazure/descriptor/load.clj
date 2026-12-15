@@ -8,9 +8,11 @@
            (com.fasterxml.jackson.databind DeserializationFeature)
            (java.io File IOException)
            (java.nio.file AccessDeniedException Files InvalidPathException
-                          NoSuchFileException Path)))
+                          NoSuchFileException OpenOption Path)))
 
 (set! *warn-on-reflection* true)
+
+(def ^:private no-open-options (make-array OpenOption 0))
 
 (def ^:private mapper
   (doto (json/object-mapper {:bigdecimals true})
@@ -211,7 +213,7 @@
                                    (instance? File file) (.toPath ^File file)
                                    (string? file) (.toPath (io/file file))
                                    :else (invalid! :invalid-source "Expected a descriptor file path" {}))]
-                  (with-open [in (Files/newInputStream path (make-array java.nio.file.OpenOption 0))]
+                  (with-open [in (Files/newInputStream path no-open-options)]
                     (json/read-value in mapper)))))
 
 (defn from-resource
