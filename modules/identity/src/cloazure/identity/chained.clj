@@ -9,8 +9,7 @@
             [cloazure.core.future :as future]
             [clojure.string :as str])
   (:import (clojure.lang ExceptionInfo)
-           (java.util.concurrent CompletableFuture)
-           (java.util.function BiConsumer)))
+           (java.util.concurrent CompletableFuture)))
 
 (set! *warn-on-reflection* true)
 
@@ -91,11 +90,10 @@
                 current (atom nil)
                 unlink (cancel/on-cancel t #(.completeExceptionally result %))]
             (.whenComplete result
-                           (reify BiConsumer
-                             (accept [_ _ _]
-                               (unlink)
-                               (when (or (.isCancelled result) (cancel/cancelled? t))
-                                 (some-> ^CompletableFuture @current (.cancel true))))))
+                           (fn [_ _]
+                             (unlink)
+                             (when (or (.isCancelled result) (cancel/cancelled? t))
+                               (some-> ^CompletableFuture @current (.cancel true)))))
             (letfn [(step [i attempts]
                       (cond
                         (.isDone result) nil
@@ -114,22 +112,21 @@
                           (when (.isDone result) (.cancel ^CompletableFuture pending true))
                           (.whenComplete
                            ^CompletableFuture pending
-                           (reify BiConsumer
-                             (accept [_ value error]
-                               (cond
-                                 (or (.isDone result) (cancel/cancelled? t)) nil
+                           (fn [value error]
+                             (cond
+                               (or (.isDone result) (cancel/cancelled? t)) nil
 
-                                 (nil? error)
-                                 (do (when sticky? (compare-and-set! selected nil entry))
-                                     (.complete result value))
+                               (nil? error)
+                               (do (when sticky? (compare-and-set! selected nil entry))
+                                   (.complete result value))
 
-                                 :else
-                                 (let [error (future/unwrap error)
-                                       attempts (conj attempts (attempt credential-name error))]
-                                   (if (credential-unavailable? error)
-                                     (step (inc i) attempts)
-                                     (.completeExceptionally
-                                      result (aggregate chain-name attempts true)))))))))))]
+                               :else
+                               (let [error (future/unwrap error)
+                                     attempts (conj attempts (attempt credential-name error))]
+                                 (if (credential-unavailable? error)
+                                   (step (inc i) attempts)
+                                   (.completeExceptionally
+                                    result (aggregate chain-name attempts true))))))))))]
               (step 0 []))
             result)
           (catch Exception e (future/failed e)))))))

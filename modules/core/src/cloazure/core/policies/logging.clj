@@ -11,8 +11,7 @@
   (:import (java.io InputStream)
            (java.net URI URLDecoder URLEncoder)
            (java.nio.charset StandardCharsets)
-           (java.util.concurrent CompletableFuture)
-           (java.util.function BiConsumer)))
+           (java.util.concurrent CompletableFuture)))
 
 (set! *warn-on-reflection* true)
 
@@ -197,16 +196,15 @@
                                  (throw error)))]
                (when (instance? CompletableFuture result)
                  (.whenComplete ^CompletableFuture result
-                                (reify BiConsumer
-                                  (accept [_ response error]
-                                    (try
-                                      (if error
-                                        (log-failure error)
-                                        (log/log level
-                                                 (str "Response " tag " " (:status response)
-                                                      " (" (elapsed-ms) " ms) headers: "
-                                                      (pr-str (sanitized-headers (:headers response)
-                                                                                 headers-allowed)))))
-                                      (catch Exception _ nil))))))
+                                (fn [response error]
+                                  (try
+                                    (if error
+                                      (log-failure error)
+                                      (log/log level
+                                               (str "Response " tag " " (:status response)
+                                                    " (" (elapsed-ms) " ms) headers: "
+                                                    (pr-str (sanitized-headers (:headers response)
+                                                                               headers-allowed)))))
+                                    (catch Exception _ nil)))))
                result))))))))
 

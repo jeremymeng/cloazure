@@ -2,6 +2,7 @@
   "Azure SDK test-proxy lifecycle, recording sessions, and pipeline middleware.
    See modules/test/README.md and ADR 0020."
   (:require [clojure.java.io :as io]
+            [clojure.java.process :as process]
             [clojure.string :as str]
             [cloazure.core.anomaly :as anomaly]
             [cloazure.core.serde.json :as json]
@@ -45,16 +46,13 @@
   ([] (install-proxy! {}))
   ([{:keys [directory] :or {directory (tool-directory)}}]
    (let [directory (.getAbsolutePath (io/file directory))
-         ^java.util.List command
-         ["dotnet" "tool" "install" "Azure.Sdk.Tools.TestProxy"
-          "--tool-path" directory "--version" proxy-version
-          "--add-source"
-          "https://pkgs.dev.azure.com/azure-sdk/public/_packaging/azure-sdk-for-net/nuget/v3/index.json"
-          "--ignore-failed-sources"]
-         process (-> (ProcessBuilder. command)
-                     (.inheritIO)
-                     (.start))]
-     (when-not (zero? (.waitFor process))
+         process (process/start {:in :inherit :out :inherit :err :inherit}
+                                "dotnet" "tool" "install" "Azure.Sdk.Tools.TestProxy"
+                                "--tool-path" directory "--version" proxy-version
+                                "--add-source"
+                                "https://pkgs.dev.azure.com/azure-sdk/public/_packaging/azure-sdk-for-net/nuget/v3/index.json"
+                                "--ignore-failed-sources")]
+     (when-not (zero? @(process/exit-ref process))
        (anomaly/fail! anomaly/unavailable "dotnet test-proxy installation failed"))
      (.getAbsolutePath (tool-file directory)))))
 
@@ -120,24 +118,21 @@
          executable (or executable (System/getenv "CLOAZURE_TEST_PROXY_EXE")
                         (when (.isFile installed) (.getAbsolutePath installed))
                         "test-proxy")
-         ^java.util.List command
-         [executable "start" "--storage-location"
-          (.getCanonicalPath (io/file storage-root))
-          "--" "--urls" "http://127.0.0.1:0"]
-         ^Process process (try
-                            (.start
-                             (doto (ProcessBuilder. command)
-                               (.redirectErrorStream true)))
-                            (catch IOException _
-                              (anomaly/fail! anomaly/unavailable
-                                             "Cannot start test-proxy; call install-proxy! or set CLOAZURE_TEST_PROXY_EXE")))
+         process (try
+                   (process/start {:err :stdout}
+                                  executable "start" "--storage-location"
+                                  (.getCanonicalPath (io/file storage-root))
+                                  "--" "--urls" "http://127.0.0.1:0")
+                   (catch IOException _
+                     (anomaly/fail! anomaly/unavailable
+                                    "Cannot start test-proxy; call install-proxy! or set CLOAZURE_TEST_PROXY_EXE")))
          ready (CompletableFuture.)
          reader (Thread.
                  ^Runnable
                  (fn []
                    (try
                      (with-open [lines (BufferedReader.
-                                        (InputStreamReader. (.getInputStream process)))]
+                                        (InputStreamReader. (process/stdout process)))]
                        (loop []
                          (when-let [line (.readLine lines)]
                            (when-let [[_ url] (re-find #"Now listening on: (http://127\.0\.0\.1:\d+)" line)]

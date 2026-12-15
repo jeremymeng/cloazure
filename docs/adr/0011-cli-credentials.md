@@ -106,8 +106,9 @@ therefore tested directly rather than inferred from another implementation.
 
 Fake process runners exercise commands, validation, tenant opt-in, expiry,
 claims, stderr classification and secret-free failures. Local child-JVM
-tests cover concurrent pipe draining, missing executables, timeout and
-cancellation (through cmd on Windows, checking the child's process handle).
+tests cover working directory, color-disabling environment variables, closed
+stdin, concurrent pipe draining, missing executables, timeout and cancellation
+(through cmd on Windows, checking the child's process handle).
 The injectable `:process-runner` receives
 `{:command :directory :timeout-ms :cancel}` and returns a future of
 `{:exit integer :out String :err String}`; a custom runner must honor the

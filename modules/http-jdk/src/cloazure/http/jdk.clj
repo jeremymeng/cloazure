@@ -16,8 +16,7 @@
            (java.nio.charset StandardCharsets)
            (java.time Duration)
            (java.util Locale)
-           (java.util.concurrent CancellationException CompletableFuture TimeUnit)
-           (java.util.function BiConsumer Supplier)))
+           (java.util.concurrent CancellationException CompletableFuture TimeUnit)))
 
 (set! *warn-on-reflection* true)
 
@@ -62,7 +61,7 @@
                             (when-not (instance? InputStream stream)
                               (anomaly/incorrect! "A request body function must return an InputStream"))
                             (HttpRequest$BodyPublishers/ofInputStream
-                             (reify Supplier (get [_] stream)))))
+                             (fn [] stream))))
         builder (-> (HttpRequest/newBuilder (request-uri request))
                     (.method (.toUpperCase ^String (name method) Locale/ROOT) publisher))]
     (doseq [[header value] headers]
@@ -77,8 +76,7 @@
   [ms f]
   (let [signal (CompletableFuture.)]
     (.whenCompleteAsync (.orTimeout signal ms TimeUnit/MILLISECONDS)
-                        (reify BiConsumer
-                          (accept [_ _ error] (when error (f)))))
+                        (fn [_ error] (when error (f))))
     #(.complete signal nil)))
 
 (defn- cleanup! [cleanup error]
@@ -154,35 +152,33 @@
           (register (on-timeout attempt-timeout
                                 #(finish (anomaly/exception anomaly/unavailable "HTTP attempt timed out")))))
         (.whenComplete result
-                       (reify BiConsumer
-                         (accept [_ _ _]
-                           (when (.isCancelled result)
-                             (finish (anomaly/exception anomaly/interrupted "HTTP request cancelled"))))))
+                       (fn [_ _]
+                         (when (.isCancelled result)
+                           (finish (anomaly/exception anomaly/interrupted "HTTP request cancelled")))))
         (when-not (:done? @state)
           (let [source (.sendAsync client (jdk-request request header-timeout)
                                    (HttpResponse$BodyHandlers/ofInputStream))]
             (register #(.cancel source true))
             (.whenComplete source
-                           (reify BiConsumer
-                             (accept [_ response error]
-                               (if error
-                                 (finish (transport-error error))
-                                 (let [^HttpResponse response response
-                                       ^InputStream body (.body response)]
-                                   (register #(body/close! body))
-                                   (when-not (:done? @state)
-                                     (let [wire-response
-                                           {:status (.statusCode response)
-                                            :headers (into {} (comp
-                                                               (remove (fn [[k _]] (str/starts-with? k ":")))
-                                                               (map (fn [[k vs]]
-                                                                      [(util/lower-case k)
-                                                                       (str/join ", " vs)])))
-                                                           (.map (.headers response)))
-                                            :body (response-stream body read-timeout life)
-                                            :request request}]
-                                       (when-not (.complete result wire-response)
-                                         (finish nil))))))))))))
+                           (fn [response error]
+                             (if error
+                               (finish (transport-error error))
+                               (let [^HttpResponse response response
+                                     ^InputStream body (.body response)]
+                                 (register #(body/close! body))
+                                 (when-not (:done? @state)
+                                   (let [wire-response
+                                         {:status (.statusCode response)
+                                          :headers (into {} (comp
+                                                             (remove (fn [[k _]] (str/starts-with? k ":")))
+                                                             (map (fn [[k vs]]
+                                                                    [(util/lower-case k)
+                                                                     (str/join ", " vs)])))
+                                                         (.map (.headers response)))
+                                          :body (response-stream body read-timeout life)
+                                          :request request}]
+                                     (when-not (.complete result wire-response)
+                                       (finish nil)))))))))))
       (catch Exception error
         (finish (transport-error error))))
     result))

@@ -1,19 +1,28 @@
 (ns cloazure.dev.emitter-drift
   "Checks the local emitter tree against the default descriptors release."
   (:require [clojure.edn :as edn]
-            [clojure.java.shell :as shell]
+            [clojure.java.process :as process]
             [clojure.string :as str]
             [cloazure.descriptor.typespec :as typespec]
-            [jsonista.core :as json]))
+            [jsonista.core :as json])
+  (:import (java.nio.charset Charset)))
 
 (set! *warn-on-reflection* true)
 
 (defn- command! [& args]
-  (let [{:keys [exit out err]} (apply shell/sh args)]
-    (when-not (zero? exit)
-      (throw (ex-info (str "Command failed: " (str/join " " args) "\n" err)
-                      {:command args :exit exit})))
-    (str/trim out)))
+  (let [child (apply process/start args)]
+    (.close (process/stdin child))
+    (with-open [stdout (process/stdout child)
+                stderr (process/stderr child)]
+      (let [out (future (slurp stdout :encoding "UTF-8"))
+            err (future (slurp stderr :encoding (.name (Charset/defaultCharset))))
+            exit @(process/exit-ref child)
+            output @out
+            errors @err]
+        (when-not (zero? exit)
+          (throw (ex-info (str "Command failed: " (str/join " " args) "\n" errors)
+                          {:command args :exit exit})))
+        (str/trim output)))))
 
 (defn check!
   "Returns 1 on drift (0 for a PR warning), or 0 when the trees match.

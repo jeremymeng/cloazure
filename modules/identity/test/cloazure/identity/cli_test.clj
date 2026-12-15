@@ -6,6 +6,7 @@
             [cloazure.core.serde.json :as json]
             [cloazure.identity.azd :as azd]
             [cloazure.identity.cli :as cli]
+            [clojure.edn :as edn]
             [clojure.java.io :as io]
             [clojure.string :as str]
             [clojure.test :refer [deftest is testing]])
@@ -258,6 +259,19 @@
                    :timeout-ms 10000 :cancel (cancel/token)}))]
     (is (= anomaly/fault (:cognitect.anomalies/category (ex-data e))))
     (is (nil? (ex-cause e)))))
+
+(deftest real-process-preserves-directory-environment-and-stdin
+  (let [directory (.getCanonicalFile (io/file (System/getProperty "java.io.tmpdir")))
+        command (java-command
+                 "(prn [(System/getProperty (str (name :user) \\. (name :dir)))
+                        (System/getenv (name :AZURE_CORE_NO_COLOR))
+                        (System/getenv (name :NO_COLOR))
+                        (.read System/in)])")
+        response (result (cli/run-process {:command command :directory directory
+                                           :timeout-ms 10000 :cancel (cancel/token)}))]
+    (is (zero? (:exit response)))
+    (is (= [(.getPath directory) "true" "true" -1]
+           (edn/read-string (:out response))))))
 
 (deftest real-process-is-killed-on-cancel-or-timeout
   (doseq [mode [:cancel :timeout]]

@@ -52,8 +52,7 @@
             [cloazure.core.serde.json :as json]
             [cloazure.core.util :as util])
   (:import (java.net URI)
-           (java.util.concurrent CompletableFuture)
-           (java.util.function BiConsumer)))
+           (java.util.concurrent CompletableFuture)))
 
 (set! *warn-on-reflection* true)
 
@@ -370,20 +369,18 @@
   (^CompletableFuture [source f] (follow source f identity))
   (^CompletableFuture [^CompletableFuture source f on-error]
    (let [result (CompletableFuture.)]
-     (.whenComplete result (reify BiConsumer
-                             (accept [_ _ _]
-                               (when (.isCancelled result) (.cancel source true)))))
+     (.whenComplete result (fn [_ _]
+                             (when (.isCancelled result) (.cancel source true))))
      (.whenComplete source
-                    (reify BiConsumer
-                      (accept [_ value error]
-                        (cond
-                          error (.completeExceptionally result (on-error (future/unwrap error)))
-                          (.isDone result) (body/discard! value)
-                          :else (try
-                                  (.complete result (f value))
-                                  (catch Throwable t
-                                    (body/discard! value)
-                                    (.completeExceptionally result (on-error t))))))))
+                    (fn [value error]
+                      (cond
+                        error (.completeExceptionally result (on-error (future/unwrap error)))
+                        (.isDone result) (body/discard! value)
+                        :else (try
+                                (.complete result (f value))
+                                (catch Throwable t
+                                  (body/discard! value)
+                                  (.completeExceptionally result (on-error t)))))))
      result)))
 
 (defn- checked-future
@@ -460,28 +457,24 @@
                   (let [^CompletableFuture pause (track! (future/delay (delay-ms state interval-ms)))]
                     (.whenComplete
                      pause
-                     (reify BiConsumer
-                       (accept [_ _ error]
-                         (when-not (or error (.isDone result))
-                           (let [^CompletableFuture poll (track! (step-async send-fn state))]
-                             (.whenComplete poll
-                                            (reify BiConsumer
-                                              (accept [_ value error]
-                                                (if error
-                                                  (.completeExceptionally result (future/unwrap error))
-                                                  (try
-                                                    (step value)
-                                                    (catch Throwable t
-                                                      (.completeExceptionally result t)))))))))))))))]
-     (.whenComplete result (reify BiConsumer
-                             (accept [_ _ _]
-                               (unregister)
-                               (when-let [^CompletableFuture f @current]
-                                 (when-not (.isDone f) (.cancel f true))))))
+                     (fn [_ error]
+                       (when-not (or error (.isDone result))
+                         (let [^CompletableFuture poll (track! (step-async send-fn state))]
+                           (.whenComplete poll
+                                          (fn [value error]
+                                            (if error
+                                              (.completeExceptionally result (future/unwrap error))
+                                              (try
+                                                (step value)
+                                                (catch Throwable t
+                                                  (.completeExceptionally result t)))))))))))))]
+     (.whenComplete result (fn [_ _]
+                             (unregister)
+                             (when-let [^CompletableFuture f @current]
+                               (when-not (.isDone f) (.cancel f true)))))
      (when timeout-ms
        (.whenComplete ^CompletableFuture (future/delay timeout-ms)
-                      (reify BiConsumer
-                        (accept [_ _ _] (.completeExceptionally result (timed-out timeout-ms))))))
+                      (fn [_ _] (.completeExceptionally result (timed-out timeout-ms)))))
      (try
        (cancel/throw-if-cancelled! cancel)
        (step state)

@@ -13,8 +13,7 @@
   (:import (java.nio.charset CharacterCodingException CodingErrorAction StandardCharsets)
            (java.nio ByteBuffer)
            (java.util Base64 Base64$Decoder)
-           (java.util.concurrent CompletableFuture)
-           (java.util.function BiConsumer)))
+           (java.util.concurrent CompletableFuture)))
 
 (set! *warn-on-reflection* true)
 
@@ -59,12 +58,11 @@
         source (credential/get-token cache token-request)
         unregister (cancel/on-cancel cancel-token #(.completeExceptionally result %))]
     (.whenComplete ^CompletableFuture source
-                   (reify BiConsumer
-                     (accept [_ token error]
-                       (unregister)
-                       (if error
-                         (.completeExceptionally result (future/unwrap error))
-                         (.complete result token)))))
+                   (fn [token error]
+                     (unregister)
+                     (if error
+                       (.completeExceptionally result (future/unwrap error))
+                       (.complete result token))))
     result))
 
 (defn- authorized-send [next cache request token-request]

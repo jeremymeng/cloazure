@@ -7,8 +7,7 @@
             [clojure.string :as str])
   (:import (java.io InputStream)
            (java.net URI URISyntaxException)
-           (java.util.concurrent CompletableFuture)
-           (java.util.function BiConsumer)))
+           (java.util.concurrent CompletableFuture)))
 
 (set! *warn-on-reflection* true)
 
@@ -67,22 +66,21 @@
                     (cancel/throw-if-cancelled! token)
                     (.whenComplete
                      ^CompletableFuture (next current)
-                     (reify BiConsumer
-                       (accept [_ response error]
-                         (if error
-                           (.completeExceptionally result error)
-                           (try
-                             (let [location (get-in response [:headers "location"])]
-                               (if (and (< hops 3) (#{301 302 303 307 308} (:status response))
-                                        (not (str/blank? location)))
-                                 (let [redirected (try
-                                                    (redirected-request current response location)
-                                                    (finally (body/discard! response)))]
-                                   (send-next redirected (inc hops)))
-                                 (when-not (.complete result response)
-                                   (body/discard! response))))
-                             (catch Exception cause
-                               (.completeExceptionally result cause)))))))
+                     (fn [response error]
+                       (if error
+                         (.completeExceptionally result error)
+                         (try
+                           (let [location (get-in response [:headers "location"])]
+                             (if (and (< hops 3) (#{301 302 303 307 308} (:status response))
+                                      (not (str/blank? location)))
+                               (let [redirected (try
+                                                  (redirected-request current response location)
+                                                  (finally (body/discard! response)))]
+                                 (send-next redirected (inc hops)))
+                               (when-not (.complete result response)
+                                 (body/discard! response))))
+                           (catch Exception cause
+                             (.completeExceptionally result cause))))))
                     (catch Exception error
                       (.completeExceptionally result error))))]
           (send-next request 0))

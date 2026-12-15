@@ -9,6 +9,7 @@
             [cloazure.core.serde.json :as json]
             [cloazure.core.util :as util]
             [clojure.java.io :as io]
+            [clojure.java.process :as process]
             [clojure.string :as str])
   (:import (java.io ByteArrayOutputStream IOException InputStream)
            (java.lang ProcessHandle)
@@ -19,8 +20,7 @@
            (java.util Base64 Locale)
            (java.util.concurrent Callable CompletableFuture ExecutorService Executors
                                  Future ScheduledFuture ScheduledThreadPoolExecutor
-                                 ThreadFactory TimeUnit)
-           (java.util.function BiConsumer)))
+                                 ThreadFactory TimeUnit)))
 
 (set! *warn-on-reflection* true)
 
@@ -88,11 +88,10 @@
                                         result (failure anomaly/unavailable "CLI token acquisition timed out"))
                             (long timeout-ms) TimeUnit/MILLISECONDS)]
     (.whenComplete result
-                   (reify BiConsumer
-                     (accept [_ _ _]
-                       (unlink)
-                       (.cancel ^ScheduledFuture deadline false)
-                       (stop!))))
+                   (fn [_ _]
+                     (unlink)
+                     (.cancel ^ScheduledFuture deadline false)
+                     (stop!)))
     (.execute workers
               ^Runnable
               (fn []
@@ -100,12 +99,12 @@
                   (when-let [^Process child
                              (locking lock
                                (when-not (.isDone result)
-                                 (let [builder (ProcessBuilder. ^java.util.List command)]
-                                   (.directory builder directory)
-                                   (.put (.environment builder) "AZURE_CORE_NO_COLOR" "true")
-                                   (.put (.environment builder) "NO_COLOR" "true")
-                                   (reset! process (.start builder)))))]
-                    (.close (.getOutputStream child))
+                                 (reset! process
+                                         (apply process/start {:dir directory
+                                                               :env {"AZURE_CORE_NO_COLOR" "true"
+                                                                     "NO_COLOR" "true"}}
+                                                command))))]
+                    (.close (process/stdin child))
                     (let [read! (fn [stream]
                                   (try
                                     (read-output stream)
@@ -113,8 +112,8 @@
                                       (.completeExceptionally
                                        result (failure anomaly/fault "CLI output could not be read or exceeded the 1 MiB limit"))
                                       nil)))
-                          out (.submit workers ^Callable #(read! (.getInputStream child)))
-                          err (.submit workers ^Callable #(read! (.getErrorStream child)))]
+                          out (.submit workers ^Callable #(read! (process/stdout child)))
+                          err (.submit workers ^Callable #(read! (process/stderr child)))]
                       (.waitFor child)
                       (.complete result {:exit (.exitValue child)
                                          :out (.get ^Future out)
@@ -298,11 +297,10 @@
           unlink (cancel/on-cancel caller #(cancel/cancel! signal %))
           stop-wait (cancel/on-cancel signal #(.completeExceptionally result %))]
       (.whenComplete result
-                     (reify BiConsumer
-                       (accept [_ _ _]
-                         (unlink)
-                         (stop-wait)
-                         (when (.isCancelled result) (cancel/cancel! signal)))))
+                     (fn [_ _]
+                       (unlink)
+                       (stop-wait)
+                       (when (.isCancelled result) (cancel/cancel! signal))))
       (try
         (cancel/throw-if-cancelled! signal)
         (let [^CompletableFuture pending
@@ -311,33 +309,32 @@
                                           :timeout-ms (:process-timeout-ms options)
                                           :cancel signal})]
           (.whenComplete pending
-                         (reify BiConsumer
-                           (accept [_ value error]
-                             (if error
-                               (let [data (ex-data error)
-                                     cancelled? (cancel/cancelled? signal)
-                                     marked? (and (not cancelled?)
-                                                  (true? (:cloazure/credential-unavailable data)))]
-                                 (.completeExceptionally
-                                  result
-                                  (failure (if marked?
-                                             anomaly/unavailable
-                                             (or (:cognitect.anomalies/category data) anomaly/unavailable))
-                                           (cond
-                                             cancelled? "CLI token acquisition cancelled"
-                                             marked? "CLI executable could not be started; check installation and PATH"
-                                             (= anomaly/fault (:cognitect.anomalies/category data)) "CLI process or output could not be read"
-                                             :else "CLI executable unavailable or timed out; check installation, PATH and sign-in")
-                                           marked?)))
-                               (try
-                                 (if (and (map? value) (integer? (:exit value))
-                                          (string? (:out value)) (string? (:err value)))
-                                   (if (zero? (:exit value))
-                                     (.complete result (parse-token tool (:out value)))
-                                     (.completeExceptionally result (process-error tool (:exit value) (:err value))))
-                                   (.completeExceptionally result (failure anomaly/fault "CLI process runner returned an invalid result")))
-                                 (catch Exception error
-                                   (.completeExceptionally result error))))))))
+                         (fn [value error]
+                           (if error
+                             (let [data (ex-data error)
+                                   cancelled? (cancel/cancelled? signal)
+                                   marked? (and (not cancelled?)
+                                                (true? (:cloazure/credential-unavailable data)))]
+                               (.completeExceptionally
+                                result
+                                (failure (if marked?
+                                           anomaly/unavailable
+                                           (or (:cognitect.anomalies/category data) anomaly/unavailable))
+                                         (cond
+                                           cancelled? "CLI token acquisition cancelled"
+                                           marked? "CLI executable could not be started; check installation and PATH"
+                                           (= anomaly/fault (:cognitect.anomalies/category data)) "CLI process or output could not be read"
+                                           :else "CLI executable unavailable or timed out; check installation, PATH and sign-in")
+                                         marked?)))
+                             (try
+                               (if (and (map? value) (integer? (:exit value))
+                                        (string? (:out value)) (string? (:err value)))
+                                 (if (zero? (:exit value))
+                                   (.complete result (parse-token tool (:out value)))
+                                   (.completeExceptionally result (process-error tool (:exit value) (:err value))))
+                                 (.completeExceptionally result (failure anomaly/fault "CLI process runner returned an invalid result")))
+                               (catch Exception error
+                                 (.completeExceptionally result error)))))))
         (catch Exception _
           (.completeExceptionally result
                                   (failure (if (cancel/cancelled? signal) anomaly/interrupted anomaly/unavailable)

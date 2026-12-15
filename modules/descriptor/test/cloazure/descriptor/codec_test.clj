@@ -90,6 +90,10 @@
       (is (instance? Long (dec :integer (biginteger Long/MIN_VALUE))))
       (is (= -9223372036854775809N (dec :integer (biginteger -9223372036854775809N))))
       (is (= 123456789012345678901234567890N (enc :integer 123456789012345678901234567890N))))
+    (testing "boxed fixed-width integers stay exact"
+      (doseq [n [(byte 37) (short 37) (int 37) (long 37)]]
+        (is (= 37 (enc :integer n)))
+        (is (= 37 (dec :integer n)))))
     (testing "ranges are rejected, not wrapped"
       (doseq [[kind value] [[:uint64 -1] [:uint64 18446744073709551616N] [:int32 2147483648]
                             [:int32 -2147483649] [:int64 9223372036854775808N]
@@ -108,7 +112,11 @@
       (is (= 1.5 (dec :float64 1.5M)))
       (is (= 12.5M (dec :decimal 12.5M)))
       (is (= 2.0 (dec :float32 2)))
-      (is (= :out-of-range (reason #(enc :float64 Double/NaN)))))))
+      (is (= :out-of-range (reason #(enc :float64 Double/NaN))))
+      (let [n 9223372036854775809N]
+        (is (= (biginteger n) (enc :float64 n)))
+        (is (= {"n" (biginteger n)} (enc :unknown {:n n})))
+        (is (= (bigdec n) (enc :decimal n) (dec :decimal n)))))))
 
 (deftest nullable-missing-default-and-constant
   (let [d (fixture "codec-edge-cases.json")

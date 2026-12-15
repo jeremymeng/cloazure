@@ -1,6 +1,5 @@
 (ns cloazure.dev.emitter-drift-test
-  (:require [clojure.java.shell :as shell]
-            [clojure.test :refer [deftest is testing]]
+  (:require [clojure.test :refer [deftest is testing]]
             [cloazure.dev.emitter-drift :as drift]
             [cloazure.descriptor.typespec :as typespec]
             [jsonista.core :as json]))
@@ -16,15 +15,15 @@
   (let [calls (atom [])
         result (atom nil)
         output (with-out-str
-                 (with-redefs [shell/sh (fn [& args]
-                                          (swap! calls conj (vec args))
-                                          {:exit 0
-                                           :out (cond
-                                                  (= "git" (first args)) tree
-                                                  (= "-H" (nth args 2)) (pr-str pin)
-                                                  :else (json/write-value-as-string
-                                                         {:tree [{:path "emitter" :type "tree" :sha pinned}]}))})]
-                   (reset! result (drift/check! event))))]
+                 (with-redefs-fn {#'drift/command!
+                                  (fn [& args]
+                                    (swap! calls conj (vec args))
+                                    (cond
+                                      (= "git" (first args)) tree
+                                      (= "-H" (nth args 2)) (pr-str pin)
+                                      :else (json/write-value-as-string
+                                             {:tree [{:path "emitter" :type "tree" :sha pinned}]})))}
+                   #(reset! result (drift/check! event))))]
     {:exit @result :output output :calls @calls}))
 
 (deftest compares-trees-not-commit-ids
@@ -52,6 +51,17 @@
                         (run-check "push" ""))))
 
 (deftest command-errors-are-not-drift
-  (with-redefs [shell/sh (constantly {:exit 1 :err "authentication failed"})]
-    (is (thrown-with-msg? clojure.lang.ExceptionInfo #"authentication failed"
-                          (drift/check! "pull_request")))))
+  (with-redefs-fn {#'drift/command! (fn [& _] (throw (ex-info "authentication failed" {:exit 1})))}
+    #(is (thrown-with-msg? clojure.lang.ExceptionInfo #"authentication failed"
+                           (drift/check! "pull_request")))))
+
+(deftest command-captures-output-and-reports-stderr
+  (is (re-matches #"git version .+" (#'drift/command! "git" "--version")))
+  (let [command ["git" "cloazure-no-such-command"]]
+    (try
+      (apply #'drift/command! command)
+      (is false "expected an exception for an unsuccessful command")
+      (catch clojure.lang.ExceptionInfo e
+        (is (= command (:command (ex-data e))))
+        (is (pos? (:exit (ex-data e))))
+        (is (re-find #"\n.*cloazure-no-such-command" (ex-message e)))))))

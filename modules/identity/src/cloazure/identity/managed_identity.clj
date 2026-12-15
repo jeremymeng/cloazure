@@ -19,10 +19,12 @@
            (java.nio.file Files LinkOption Path)
            (java.time Duration Instant OffsetDateTime)
            (java.time.format DateTimeFormatter)
-           (java.util.concurrent CompletableFuture)
-           (java.util.function BiConsumer Supplier)))
+           (java.util.concurrent CompletableFuture)))
 
 (set! *warn-on-reflection* true)
+
+(def ^:private no-link-options (make-array LinkOption 0))
+(def ^:private ^String/1 no-path-segments (make-array String 0))
 
 (defn- not-available
   "An unavailable failure marked so credential chains try the next credential."
@@ -50,12 +52,11 @@
 
 (defn- async-work [token f]
   (CompletableFuture/supplyAsync
-   (reify Supplier
-     (get [_]
+   (fn []
+     (cancel/throw-if-cancelled! token)
+     (let [value (f)]
        (cancel/throw-if-cancelled! token)
-       (let [value (f)]
-         (cancel/throw-if-cancelled! token)
-         value)))))
+       value))))
 
 (defn- epoch ^Instant [value]
   (Instant/ofEpochSecond
@@ -142,13 +143,13 @@
                                 (re-matches #"(?i)Basic\s+realm=(?:\"([^\"\r\n]+)\"|([^\"\r\n]+))" header))
           raw (or quoted unquoted)
           _ (when-not raw (anomaly/fault! "Invalid Azure Arc challenge"))
-          path (Path/of ^String raw (make-array String 0))
-          root (.toRealPath root (make-array LinkOption 0))
-          canonical (.toRealPath path (make-array LinkOption 0))]
+          path (Path/of ^String raw no-path-segments)
+          root (.toRealPath root no-link-options)
+          canonical (.toRealPath path no-link-options)]
       (when-not (and (.isAbsolute path)
                      (= root (.getParent canonical))
                      (str/ends-with? (str (.getFileName canonical)) ".key")
-                     (Files/isRegularFile canonical (make-array LinkOption 0)))
+                     (Files/isRegularFile canonical no-link-options))
         (anomaly/fault! "Invalid Azure Arc challenge file"))
       (with-open [in (Files/newInputStream canonical (into-array java.nio.file.OpenOption [LinkOption/NOFOLLOW_LINKS]))]
         (let [bytes (.readNBytes in 4097)
@@ -164,7 +165,7 @@
 (defn- sleep [token ms]
   (let [timer (future/delay ms)
         unregister (cancel/on-cancel token #(.completeExceptionally timer %))]
-    (.whenComplete timer (reify BiConsumer (accept [_ _ _] (unregister))))
+    (.whenComplete timer (fn [_ _] (unregister)))
     timer))
 
 (defn- retry-delay [response n]
@@ -228,7 +229,7 @@
         (anomaly/fail! anomaly/unavailable "Azure Arc token directory is unavailable"))
 
       (str/includes? os "linux")
-      (Path/of "/var/opt/azcmagent/tokens" (make-array String 0))
+      (Path/of "/var/opt/azcmagent/tokens" no-path-segments)
 
       :else (anomaly/fail! anomaly/unsupported "Azure Arc requires Windows or Linux"))))
 

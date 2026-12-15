@@ -12,8 +12,7 @@
            (java.io ByteArrayInputStream)
            (java.nio.file Files Path)
            (java.time Instant)
-           (java.util.concurrent CompletableFuture TimeUnit)
-           (java.util.function BiConsumer)))
+           (java.util.concurrent CompletableFuture TimeUnit)))
 
 (set! *warn-on-reflection* true)
 
@@ -36,8 +35,7 @@
 (defn- completion-signal [^CompletableFuture pending]
   (let [completed (promise)]
     (.whenComplete pending
-                   (reify BiConsumer
-                     (accept [_ _ _] (deliver completed true))))
+                   (fn [_ _] (deliver completed true)))
     completed))
 
 (defn- request-error [options script request]
