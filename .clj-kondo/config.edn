@@ -3,7 +3,4 @@
            :unresolved-symbol {:exclude [(cloazure.client/defservice)
                                          (cloazure.client.defservice/defservice)]}}
  :lint-as {clojure.test.check.clojure-test/defspec clojure.test/deftest}
- ;; .cljc targets the JVM and Babashka, which both read :clj branches; there
- ;; is no ClojureScript target (CONTRIBUTING.md, Code).
- :cljc {:features #{:clj}}
  :output {:linter-name true}}

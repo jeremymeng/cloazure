@@ -112,12 +112,7 @@ Namespaces live under `cloazure.core.serde.*` (architecture section 4.6's
 - `body` (`.clj`): reads any ADR 0002 body (`byte[]`, `String`,
   `InputStream`, `(fn [] InputStream)`, nil).
 
-All four are `.clj`: `scalar` and `form` were first written as `.cljc` with
-every form inside one `#?(:clj ...)` branch, which made no portable code
-available, so they were renamed (architecture §12). Their `java.time`,
-`java.util.Base64` and `java.net.URLEncoder` interop is available in
-Babashka, so a later port can return them to `.cljc`; JSON stays `.clj`
-because jsonista is JVM-only.
+All four are `.clj`, like every namespace (architecture §12).
 
 ### Scalars
 

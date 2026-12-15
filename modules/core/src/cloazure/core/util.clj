@@ -1,5 +1,5 @@
 (ns cloazure.core.util
-  "Shared normalization and host utility functions, for the JVM and Babashka."
+  "Shared normalization and JVM utility functions."
   (:require [clojure.java.io :as io])
   (:import (java.io IOException InputStream)
            (java.util HexFormat Locale Properties)))

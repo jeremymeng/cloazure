@@ -16,7 +16,7 @@ ADRs may supersede individual entries.
 
 | Area | Decision |
 |---|---|
-| Runtime | JVM Clojure **1.12+**, **JDK 17+** (CI: 17/21; raised from 11+, see note below). Pure-data namespaces that also run in Babashka are `.cljc`; JVM-only namespaces are `.clj` (architecture §12). |
+| Runtime | JVM Clojure **1.12+**, **JDK 17+** (CI: 17/21; raised from 11+, see note below). JVM only: every namespace is `.clj`, with no ClojureScript or Babashka target (architecture §12; amended 2026-12-15). |
 | HTTP | `java.net.http` (JDK 17+) behind a pluggable `HttpClient` protocol. |
 | Async | `CompletableFuture` at the core; sync = `.join`; optional `cloazure.async` core.async adapter. |
 | Identity | Pure Clojure credentials in v0, no MSAL4J. Client-secret, env, client-certificate and interactive/device-code are post-v0. The `identity-java` bridge wraps any Java `azure-identity` credential as the escape hatch. |

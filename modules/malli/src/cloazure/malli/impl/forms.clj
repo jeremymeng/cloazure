@@ -18,7 +18,7 @@
   key-style is :kebab or :wire, as for the codec's :keys option."
   (:require [cloazure.core.anomaly :refer [incorrect!]]))
 
-#?(:clj (set! *warn-on-reflection* true))
+(set! *warn-on-reflection* true)
 
 (def ^:private scalar-forms
   {:string :string

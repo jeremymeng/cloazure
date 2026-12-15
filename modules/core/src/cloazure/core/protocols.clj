@@ -37,10 +37,10 @@
     4. A policy that only transforms the request or response needs no
        cancellation code.
   Transports abort the in-flight request when the token is cancelled."
-  #?(:clj (:require [cloazure.core.http :as http]))
-  #?(:clj (:import (java.io InputStream))))
+  (:require [cloazure.core.http :as http])
+  (:import (java.io InputStream)))
 
-#?(:clj (set! *warn-on-reflection* true))
+(set! *warn-on-reflection* true)
 
 (defprotocol HttpClient
   "An asynchronous HTTP transport operating on wire request and response maps."
@@ -55,33 +55,31 @@
   (or (satisfies? HttpClient x)
       (ifn? (get (meta x) 'cloazure.core.protocols/send!))))
 
-#?(:clj
-   (do
-     (defn- lower-case-token? [x]
-       (and (string? x) (boolean (re-matches #"[!#$%&'*+.^_`|~0-9a-z-]+" x))))
+(defn- lower-case-token? [x]
+  (and (string? x) (boolean (re-matches #"[!#$%&'*+.^_`|~0-9a-z-]+" x))))
 
-     (defn- query-map? [query]
-       (and (map? query)
-            (every? (fn [[k v]]
-                      (and (string? k)
-                           (or (string? v) (and (vector? v) (every? string? v)))))
-                    query)))
+(defn- query-map? [query]
+  (and (map? query)
+       (every? (fn [[k v]]
+                 (and (string? k)
+                      (or (string? v) (and (vector? v) (every? string? v)))))
+               query)))
 
-     (defn- header-map? [headers]
-       (and (map? headers)
-            (every? (fn [[k v]] (and (lower-case-token? k) (string? v))) headers)))
+(defn- header-map? [headers]
+  (and (map? headers)
+       (every? (fn [[k v]] (and (lower-case-token? k) (string? v))) headers)))
 
-     (defn valid-request?
-       "Checks the wire request shape without Malli. Ignores extension keys and
-        does not validate the contents of :cloazure/ctx."
-       [request]
-       (and (map? request)
-            (let [{:keys [method url body]} request]
-              (and (simple-keyword? method)
-                   (lower-case-token? (name method))
-                   (http/http-url? url)
-                   (or (not (contains? request :query)) (query-map? (:query request)))
-                   (or (not (contains? request :headers)) (header-map? (:headers request)))
-                   (or (nil? body) (bytes? body) (string? body) (instance? InputStream body)
-                       (fn? body))
-                   (or (not (contains? request :cloazure/ctx)) (map? (:cloazure/ctx request)))))))))
+(defn valid-request?
+  "Checks the wire request shape without Malli. Ignores extension keys and
+   does not validate the contents of :cloazure/ctx."
+  [request]
+  (and (map? request)
+       (let [{:keys [method url body]} request]
+         (and (simple-keyword? method)
+              (lower-case-token? (name method))
+              (http/http-url? url)
+              (or (not (contains? request :query)) (query-map? (:query request)))
+              (or (not (contains? request :headers)) (header-map? (:headers request)))
+              (or (nil? body) (bytes? body) (string? body) (instance? InputStream body)
+                  (fn? body))
+              (or (not (contains? request :cloazure/ctx)) (map? (:cloazure/ctx request)))))))

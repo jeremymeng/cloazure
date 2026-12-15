@@ -7,7 +7,7 @@
   :error-code, :error (kebab-cased Azure error details), and :request-id when
   available. Failures with no HTTP response do not carry response details.")
 
-#?(:clj (set! *warn-on-reflection* true))
+(set! *warn-on-reflection* true)
 
 (def incorrect "Invalid input." :cognitect.anomalies/incorrect)
 (def forbidden "Missing or insufficient authorization." :cognitect.anomalies/forbidden)

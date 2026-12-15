@@ -8,13 +8,13 @@ Status: draft v0.2 · Repo: `jeremymeng/cloazure` (to be created) · Companion d
 2. **Core packages**: `cloazure.core` (the azure-core equivalent) and `cloazure.identity`.
 3. **No per-service code generation.** TypeSpec service descriptions (compiled to descriptors) are loaded at runtime. They add operations to the generic client: as data (`invoke`), and optionally as interned functions.
 
-Non-goals for v0: ClojureScript support, convenience-layer handwritten models, and AMQP/messaging services.
+Non-goals for v0: runtimes other than the JVM (ClojureScript, Babashka), convenience-layer handwritten models, and AMQP/messaging services.
 
 ## 2. Decisions (confirmed)
 
 | Area | Decision |
 |---|---|
-| Runtime | JVM Clojure **1.12+**, **JDK 17+** (CI: 17/21; raised from 11, see ADR 0001); pure-data namespaces that also run in Babashka are `.cljc`, checked by `bb portable` (see 12) |
+| Runtime | JVM Clojure **1.12+**, **JDK 17+** (CI: 17/21; raised from 11, see ADR 0001); JVM only, so every namespace is `.clj` (see 12) |
 | HTTP | `java.net.http` (JDK 17+) behind a pluggable `HttpClient` protocol |
 | Async | `CompletableFuture` at the core; sync = `.join`; optional `cloazure.async` core.async adapter |
 | Identity | Pure Clojure credentials in v0 (no MSAL4J). Client-secret, env, client-certificate and interactive/device-code are post-v0. The `identity-java` bridge wraps any Java `azure-identity` credential as the escape hatch. |
@@ -446,7 +446,7 @@ Shared API-surface fixes (names, access, client layout) are TCGC decorators in t
 ## 12. Engineering conventions (for every work item)
 **Code**
 - Clojure 1.12+, JDK 17+. Every namespace starts with `(set! *warn-on-reflection* true)`, and reflection warnings in `src/` fail CI.
-- `.cljc` only for namespaces that load and work on both the JVM and Babashka: anomalies, error parsing, wire and credential contracts, normalization utilities, descriptor indexing, malli derivation. Babashka reads `#?(:clj ...)` branches, so these use only host classes and libraries Babashka includes; a `:bb` branch is only for a JVM library Babashka replaces (jsonista → cheshire). Namespaces built on JVM-only machinery (futures, cancellation, the pipeline, wire serde, transports) are `.clj`. `bb portable` checks every `.cljc` namespace in CI.
+- The JVM is the only runtime, so every namespace is `.clj` and reader conditionals aren't used.
 - Public vars have docstrings. Implementation details go in `*.impl.*` namespaces or `defn-`. No `def`-level side effects such as threads, clients or I/O at load time.
 - Async code returns `CompletableFuture`. It never blocks inside a policy, and uses `cloazure.core.future` helpers. Sync wrappers deref at the outermost API only.
 - Errors follow 4.4. Never throw raw Java exceptions across a public API; wrap them in `ex-info` with an anomaly category.

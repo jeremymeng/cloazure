@@ -1,9 +1,9 @@
 (ns cloazure.core.credential
   "The credential contracts shared by core, client, and identity modules."
   (:require [cloazure.core.anomaly :as anomaly]
-            #?(:clj [clojure.pprint :as pprint])))
+            [clojure.pprint :as pprint]))
 
-#?(:clj (set! *warn-on-reflection* true))
+(set! *warn-on-reflection* true)
 
 (defprotocol TokenCredential
   "Acquires access tokens asynchronously without requiring an identity module."
@@ -30,11 +30,9 @@
   Object
   (toString [_] "KeyCredential[REDACTED]"))
 
-#?(:clj
-   (do
-     (defmethod print-method KeyCredential [credential ^java.io.Writer writer]
-       (.write writer (str credential)))
-     (defmethod pprint/simple-dispatch KeyCredential [credential] (print (str credential)))))
+(defmethod print-method KeyCredential [credential ^java.io.Writer writer]
+  (.write writer (str credential)))
+(defmethod pprint/simple-dispatch KeyCredential [credential] (print (str credential)))
 
 (defn key-credential?
   "True if x is a rotatable API-key credential."

@@ -50,7 +50,7 @@ Design: `cloazure-architecture.md` (cited as **A§n**). Descriptor contract: `cl
 ## Contracts — must merge before dependent phases (review: H5)
 | ID | Item | Owner | Deps | Owns |
 |---|---|---|---|---|
-| WC.1 | Core contracts as code | Agent | W0.1 | `modules/core/src/cloazure/core/{protocols,credential,anomaly}.cljc`, `future.clj`, `docs/adr/0002-core-contracts.md` |
+| WC.1 | Core contracts as code | Agent | W0.1 | `modules/core/src/cloazure/core/{protocols,credential,anomaly}.clj`, `future.clj`, `docs/adr/0002-core-contracts.md` |
 | WC.2 | Descriptor v1 schema + fixtures | Agent | W0.1 | `spec/descriptor/**`, `docs/descriptor-spec.md` |
 
 - **WC.1 deliverables.**
@@ -283,7 +283,6 @@ Design: `cloazure-architecture.md` (cited as **A§n**). Descriptor contract: `cl
 ## Post-v0 backlog
 - **Credentials:** `client-secret`/`env` (reuse the `entra` namespace from W2.4), client-certificate, interactive/device-code (MSAL4J or pure).
 - **Auth:** App Configuration HMAC/connection strings; SAS/key credentials.
-- **Runtimes:** babashka target; ClojureScript.
 - **Formats and services:** XML serde + Storage Blob; Event Grid/CloudEvents.
 - **Other:** ETag/conditional-request helpers; sovereign-cloud audiences; Clojars descriptor jars; AOT static `defservice` namespaces.
 
