@@ -2,8 +2,11 @@
   "Repository lint gate (docs/architecture.md §12).
 
     clojure -M:lint       clj-kondo, reflection warnings in module src/, cljfmt check
+                          (.cljfmt.edn) over modules, services/*/test, tools,
+                          build.clj and docs/demo.clj
     clojure -M:lint fix   rewrite misformatted files with cljfmt"
-  (:require [cljfmt.core :as cljfmt]
+  (:require [cljfmt.config :as config]
+            [cljfmt.core :as cljfmt]
             [clj-kondo.core :as kondo]
             [clojure.java.io :as io]
             [clojure.string :as str])
@@ -24,11 +27,28 @@
   []
   (existing (map #(str "modules/" % "/src") modules)))
 
+(defn- service-test-dirs
+  []
+  (->> (.listFiles (io/file "services"))
+       (keep (fn [^File dir] (let [test (io/file dir "test")] (when (.isDirectory test) (str test)))))
+       (sort)))
+
 (defn- lint-paths
+  "Paths checked by clj-kondo and cljfmt. Service tests and the demo aren't
+   loaded for reflection warnings: they need service fixtures and live Azure."
   []
   (existing (concat (map #(str "modules/" % "/src") modules)
                     (map #(str "modules/" % "/test") modules)
-                    ["tools/src" "tools/test" "build.clj"])))
+                    (service-test-dirs)
+                    ["tools/src" "tools/test" "build.clj" "docs/demo.clj"])))
+
+(def ^:private cljfmt-options
+  "Project cljfmt options from .cljfmt.edn, so CI matches editor formatting."
+  (delay (config/load-config ".cljfmt.edn")))
+
+(defn- reformat
+  [s]
+  (cljfmt/reformat-string s @cljfmt-options))
 
 (defn- clojure-files
   [path]
@@ -69,7 +89,7 @@
   (vec (for [path (lint-paths)
              ^File f (clojure-files path)
              :let [original (slurp f)]
-             :when (not= original (cljfmt/reformat-string original))]
+             :when (not= original (reformat original))]
          f)))
 
 (defn- check
@@ -88,7 +108,7 @@
 (defn- fix
   []
   (doseq [^File f (misformatted-files)]
-    (spit f (cljfmt/reformat-string (slurp f)))
+    (spit f (reformat (slurp f)))
     (println "Reformatted" (str f))))
 
 (defn -main

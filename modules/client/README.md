@@ -68,3 +68,17 @@ For a descriptor that declares a header API key
 - Query and cookie API keys are `unsupported`.
 
 See [ADR 0034](../../docs/adr/0034-api-key-auth-policy.md).
+
+## Linting with clj-kondo
+
+The jar exports a clj-kondo config with a hook for `az/defservice`, so calls
+such as `kv-ops/get-secret` in the namespace it creates don't report
+unresolved namespaces or symbols. Import it once per project (clojure-lsp does
+this automatically):
+
+```sh
+clj-kondo --lint "$(clojure -Spath)" --dependencies --copy-configs --skip-lint
+```
+
+The hook only declares the namespace; it doesn't know a descriptor's
+operations, so misspelled operation names are not reported.

@@ -1,0 +1,5 @@
+;; cljfmt options for `clojure -M:lint` and editors (Calva, clojure-lsp and
+;; the cljfmt CLI read this file). Default indents still apply; these add the
+;; project's own binding macros.
+{:extra-indents {cloazure.test/with-proxy [[:block 1]]
+                 cloazure.test/with-recording [[:block 1]]}}

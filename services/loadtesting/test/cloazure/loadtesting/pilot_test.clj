@@ -45,13 +45,9 @@
         (throw safe-error)))))
 
 (defn- run-case [mode {:keys [endpoint credential]} scenario]
-  (ct/call-with-proxy
-   {:mode mode}
-   (fn [proxy]
-     (ct/call-with-recording
-      proxy
-      (merge sanitizers/recording-options {:mode mode :recording-file recording-file})
-      (fn [session]
+  (let [options (merge sanitizers/recording-options {:mode mode :recording-file recording-file})]
+    (ct/with-proxy [proxy {:mode mode}]
+      (ct/with-recording [session proxy options]
         (let [bodies (atom [])
               client (az/client
                       {:descriptor (fixture/descriptor) :client fixture/client-name
@@ -63,7 +59,7 @@
               before (counters)]
           (run-scenario scenario client bodies)
           (when (and (= mode :record) (not= before (counters)))
-            (throw (ex-info "Discarding the Load Testing recording because assertions failed" {})))))))))
+            (throw (ex-info "Discarding the Load Testing recording because assertions failed" {}))))))))
 
 (defn- run-pilot [scenario]
   (if *playback?*
@@ -76,34 +72,36 @@
 (defn- patches [bodies]
   (keep (fn [[method body]] (when (= :patch method) body)) @bodies))
 
+(defn- merge-patch-removes-a-map-entry-scenario
+  [client bodies]
+  (let [created (az/invoke client {:op :create-or-update-test
+                                   :request {:test-id test-id
+                                             :body {:display-name "cloazure pilot"
+                                                    :description "merge-patch pilot"
+                                                    :environment-variables {"KEEP" "keep" "REMOVE" "remove"}}}})]
+    (try
+      (testing "the seeded test has both entries"
+        (is (= test-id (:test-id created)))
+        (is (= "merge-patch pilot" (:description created)))
+        (is (= {"KEEP" "keep" "REMOVE" "remove"} (:environment-variables created))))
+      (let [patched (az/invoke client {:op :create-or-update-test
+                                       :request {:test-id test-id
+                                                 :body {:environment-variables {"REMOVE" nil}}}})
+            current (az/invoke client {:op :get-test :request {:test-id test-id}})]
+        (testing "an explicit nil sends JSON null and omitted members stay omitted"
+          (is (= "{\"environmentVariables\":{\"REMOVE\":null}}" (second (patches bodies)))))
+        (testing "the service removes the nil entry and keeps the omitted sibling and properties"
+          (is (= {"KEEP" "keep"} (:environment-variables patched)))
+          (is (= {"KEEP" "keep"} (:environment-variables current)))
+          (is (= "cloazure pilot" (:display-name current))))
+        (testing "the service clears description on any PATCH that omits it (observed; not merge-patch semantics)"
+          (is (nil? (:description current)))))
+      (finally
+        (az/invoke client {:op :delete-test :request {:test-id test-id}})))))
+
 (deftest ^:live merge-patch-removes-a-map-entry
-  (run-pilot
-   (fn [client bodies]
-     (let [created (az/invoke client {:op :create-or-update-test
-                                      :request {:test-id test-id
-                                                :body {:display-name "cloazure pilot"
-                                                       :description "merge-patch pilot"
-                                                       :environment-variables {"KEEP" "keep" "REMOVE" "remove"}}}})]
-       (try
-         (testing "the seeded test has both entries"
-           (is (= test-id (:test-id created)))
-           (is (= "merge-patch pilot" (:description created)))
-           (is (= {"KEEP" "keep" "REMOVE" "remove"} (:environment-variables created))))
-         (let [patched (az/invoke client {:op :create-or-update-test
-                                          :request {:test-id test-id
-                                                    :body {:environment-variables {"REMOVE" nil}}}})
-               current (az/invoke client {:op :get-test :request {:test-id test-id}})]
-           (testing "an explicit nil sends JSON null and omitted members stay omitted"
-             (is (= "{\"environmentVariables\":{\"REMOVE\":null}}" (second (patches bodies)))))
-           (testing "the service removes the nil entry and keeps the omitted sibling and properties"
-             (is (= {"KEEP" "keep"} (:environment-variables patched)))
-             (is (= {"KEEP" "keep"} (:environment-variables current)))
-             (is (= "cloazure pilot" (:display-name current))))
-           (testing "the service clears description on any PATCH that omits it (observed; not merge-patch semantics)"
-             (is (nil? (:description current)))))
-         (finally
-           (az/invoke client {:op :delete-test :request {:test-id test-id}})))))))
+  (run-pilot merge-patch-removes-a-map-entry-scenario))
 
 (deftest ^:recorded merge-patch-removes-a-map-entry-playback
   (binding [*playback?* true]
-    ((:test (meta #'merge-patch-removes-a-map-entry)))))
+    (run-pilot merge-patch-removes-a-map-entry-scenario)))

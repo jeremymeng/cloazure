@@ -29,8 +29,7 @@
 
 (ns cloazure.demo
   ;; Loaded with load-file, so the namespace needn't match the file path.
-  {:clj-kondo/config '{:linters {:namespace-name-mismatch {:level :off}
-                                 :unresolved-namespace {:exclude [kv-ops]}}}}
+  {:clj-kondo/config '{:linters {:namespace-name-mismatch {:level :off}}}}
   (:require [clojure.core.async :as a]
             [clojure.java.io :as io]
             [clojure.repl :refer [doc]]

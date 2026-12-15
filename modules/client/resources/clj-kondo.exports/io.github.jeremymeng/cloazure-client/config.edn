@@ -1,0 +1,6 @@
+;; clj-kondo config for cloazure-client consumers. Import it with
+;;   clj-kondo --lint "$(clojure -Spath)" --dependencies --copy-configs
+;; (or let clojure-lsp do it). defservice interns operation vars into a
+;; namespace at load time, so the hook declares that namespace for linting.
+{:hooks {:macroexpand {cloazure.client/defservice hooks.cloazure.client/defservice
+                       cloazure.client.defservice/defservice hooks.cloazure.client/defservice}}}

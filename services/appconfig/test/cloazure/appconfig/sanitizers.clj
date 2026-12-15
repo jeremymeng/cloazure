@@ -10,6 +10,7 @@
   (ct/body-key-sanitizer {:json-path json-path :regex (ct/allow-only-regex pattern)}))
 
 (def recording-options
+  "Scoped test-proxy configuration for the App Configuration lifecycle test."
   {:sanitizers
    [(ct/general-regex-sanitizer
      {:regex "(?i)[a-z0-9-]+(?=\\.azconfig\\.io)" :value "sanitized-store"})
