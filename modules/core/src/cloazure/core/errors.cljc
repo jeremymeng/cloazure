@@ -4,11 +4,15 @@
 
    `response->ex-info` reads the response body, parses the Azure error shapes
    and returns an ex-info whose ex-data follows cloazure.core.anomaly. The
-   pure parsing functions work on decoded JSON and are portable; reading the
-   wire body is JVM-only."
+   pure parsing functions work on decoded JSON; reading the wire body uses
+   host interop and a JSON reader (jsonista on the JVM, Babashka's built-in
+   cheshire)."
   (:require [clojure.string :as str]
             [cloazure.core.util :as util]
-            #?@(:clj [[cloazure.core.anomaly :as anomaly]
+            #?@(:bb [[cloazure.core.anomaly :as anomaly]
+                     [cloazure.core.http :as http]
+                     [cheshire.core :as json]]
+                :clj [[cloazure.core.anomaly :as anomaly]
                       [cloazure.core.http :as http]
                       [jsonista.core :as json]]))
   #?(:clj (:import (java.io InputStream)
@@ -170,7 +174,8 @@
                trimmed (str/trim text)]
            (cond
              (= "" trimmed) nil
-             (#{\{ \[} (first trimmed)) (try (json/read-value trimmed)
+             (#{\{ \[} (first trimmed)) (try #?(:bb (json/parse-string trimmed)
+                                                :clj (json/read-value trimmed))
                                              (catch Exception _ text))
              :else text))))
 

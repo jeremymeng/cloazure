@@ -63,8 +63,8 @@ Citations:
   returns (doesn't throw) the `ex-info`. Deciding which statuses are errors and
   honouring `:throw?` stay with the client (W3.5). `parse-error` (decoded JSON
   → `{:error :code :message}`), `parse-www-authenticate` and `request-id` are
-  public for reuse. The namespace is `.cljc`; reading the wire body is
-  `#?(:clj)`.
+  public for reuse. The namespace is `.cljc` and runs in Babashka too, where
+  the wire body is decoded with its built-in cheshire instead of jsonista.
 - **Body reading.** An `InputStream` body is read fully and closed, like
   .NET's and Go's buffering. byte arrays and Strings are used as they are. The
   charset comes from `content-type` (UTF-8 by default) and a leading BOM is

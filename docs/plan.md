@@ -50,7 +50,7 @@ Design: `cloazure-architecture.md` (cited as **A§n**). Descriptor contract: `cl
 ## Contracts — must merge before dependent phases (review: H5)
 | ID | Item | Owner | Deps | Owns |
 |---|---|---|---|---|
-| WC.1 | Core contracts as code | Agent | W0.1 | `modules/core/src/cloazure/core/{protocols,credential,future,anomaly}.cljc`, `docs/adr/0002-core-contracts.md` |
+| WC.1 | Core contracts as code | Agent | W0.1 | `modules/core/src/cloazure/core/{protocols,credential,anomaly}.cljc`, `future.clj`, `docs/adr/0002-core-contracts.md` |
 | WC.2 | Descriptor v1 schema + fixtures | Agent | W0.1 | `spec/descriptor/**`, `docs/descriptor-spec.md` |
 
 - **WC.1 deliverables.**

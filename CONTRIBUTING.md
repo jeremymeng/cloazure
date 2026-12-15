@@ -15,6 +15,7 @@ clojure -M:lint fix                      # apply cljfmt formatting
 clojure -T:build jar :module core        # target/core/cloazure-core-<version>.jar
 clojure -T:build jar-all                 # every module
 clojure -M:dev                           # REPL with every module
+bb portable                              # .cljc namespaces in Babashka
 
 cd emitter && npm ci && npm run lint && npm test
 ```
@@ -58,10 +59,17 @@ disagree, the architecture doc wins; fix both in one PR.
 
 - Clojure 1.12+, JDK 17+. Every namespace starts with
   `(set! *warn-on-reflection* true)`, and reflection warnings in `src/` fail CI.
-- `.cljc` for pure-data namespaces: pipeline assembly, error mapping,
-  descriptor indexing, key mapping, paging/LRO state logic, malli derivation.
-  JVM interop goes in `.clj` files or `#?(:clj ...)` branches. Don't use `:bb`
-  branches yet.
+- `.cljc` only for namespaces that load and work on both the JVM and
+  [Babashka](https://babashka.org): anomalies, error parsing, wire and
+  credential contracts, normalization utilities, descriptor indexing and
+  malli derivation. Babashka reads `#?(:clj ...)` branches, so these may use
+  only host classes and libraries that Babashka includes; add a `:bb` branch
+  only for a JVM library that Babashka replaces (jsonista → cheshire in
+  `cloazure.core.errors`). Namespaces built on JVM-only machinery
+  (`CompletableFuture` composition, cancellation, the request pipeline, wire
+  serde, transports) are `.clj`. `bb portable` loads every `.cljc` namespace
+  in Babashka and exercises it; add a module's `src` to `bb.edn` when it gains
+  its first `.cljc` file.
 - Public vars have docstrings. Implementation details go in `*.impl.*`
   namespaces or `defn-`. No `def`-level side effects such as threads, clients
   or I/O at load time.
@@ -96,6 +104,7 @@ disagree, the architecture doc wins; fix both in one PR.
 - `clojure -M:lint`: `clj-kondo` with zero warnings, no reflection warnings in
   module `src/`, and `cljfmt check`. `clojure -M:lint fix` applies formatting.
 - `clojure -M:test` (unit + recorded) green.
+- `bb portable`: every `.cljc` namespace loads and works in Babashka.
 - **For Azure-facing changes, `clojure -M:test --focus-meta :live` for the
   affected modules and services is green against real Azure. This is the
   primary gate (architecture §10).** Live tests use an existing `az` or Azure

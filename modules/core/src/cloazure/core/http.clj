@@ -3,7 +3,7 @@
   (:require [clojure.string :as str])
   (:import (java.math BigDecimal RoundingMode)
            (java.net URI URISyntaxException)
-           (java.nio.charset Charset IllegalCharsetNameException StandardCharsets UnsupportedCharsetException)
+           (java.nio.charset Charset StandardCharsets)
            (java.time ZonedDateTime)
            (java.time.format DateTimeFormatter DateTimeParseException)))
 
@@ -23,9 +23,10 @@
   ^Charset [headers]
   (or (when-let [[_ name] (some->> (get headers "content-type")
                                    (re-find #"(?i);\s*charset\s*=\s*\"?([^\s;\"]+)"))]
+        ;; IllegalArgumentException covers the illegal and unsupported
+        ;; charset exceptions, which Babashka does not expose by name.
         (try (Charset/forName name)
-             (catch IllegalCharsetNameException _ nil)
-             (catch UnsupportedCharsetException _ nil)))
+             (catch IllegalArgumentException _ nil)))
       StandardCharsets/UTF_8))
 
 (defn- parse-ms [value]

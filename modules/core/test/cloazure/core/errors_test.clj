@@ -186,6 +186,12 @@
     (let [body (.getBytes "\uFEFF{\"error\":{\"code\":\"C\",\"message\":\"caf\u00e9\"}}" StandardCharsets/UTF_16LE)
           data (ex-data-for 400 {"content-type" "application/json; charset=utf-16le"} body)]
       (is (= "caf\u00e9" (:cognitect.anomalies/message data)))))
+  (testing "An illegal or unsupported charset falls back to UTF-8"
+    (let [body (.getBytes "{\"error\":{\"code\":\"C\",\"message\":\"caf\u00e9\"}}" StandardCharsets/UTF_8)]
+      (doseq [charset ["bad|name" "x-unsupported"]]
+        (is (= "caf\u00e9" (:cognitect.anomalies/message
+                            (ex-data-for 400 {"content-type" (str "application/json; charset=" charset)} body)))
+            charset))))
   (testing "A body read failure is suppressed and leaves no body"
     (let [failing (proxy [InputStream] []
                     (read ([] (throw (IOException. "reset")))

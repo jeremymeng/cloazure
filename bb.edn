@@ -1,0 +1,3 @@
+{:paths ["tools/src" "modules/core/src" "modules/descriptor/src" "modules/malli/src"]
+ :tasks {portable {:doc "Check that every .cljc namespace loads and works in Babashka"
+                   :task (exec 'cloazure.dev.portable/-main)}}}

@@ -104,18 +104,20 @@ a missing offset is accepted, and on whether the decoders are strict.
 Namespaces live under `cloazure.core.serde.*` (architecture section 4.6's
 "`cloazure.core.serde` owns wire codecs"):
 
-- `scalar` (`.cljc`): `encode-*`/`decode-*` per encoding, `codecs` keyed by
+- `scalar` (`.clj`): `encode-*`/`decode-*` per encoding, `codecs` keyed by
   descriptor `[kind encoding wire-type]` tokens, `codec` (which also takes a
   TypeRef map), and `wire-string`.
 - `json` (`.clj`, jsonista): `encode`, `encode-string`, `decode`.
-- `form` (`.cljc`): `encode`, `decode`.
+- `form` (`.clj`): `encode`, `decode`.
 - `body` (`.clj`): reads any ADR 0002 body (`byte[]`, `String`,
   `InputStream`, `(fn [] InputStream)`, nil).
 
-The `.cljc` files keep their JVM interop in one `#?(:clj ...)` branch, as
-`cancel.cljc` does; they are pure interop today, so a babashka port only
-needs that branch (`java.time`, `java.util.Base64` and `java.net.URLEncoder`
-are available in babashka). JSON stays `.clj` because jsonista is JVM-only.
+All four are `.clj`: `scalar` and `form` were first written as `.cljc` with
+every form inside one `#?(:clj ...)` branch, which made no portable code
+available, so they were renamed (architecture §12). Their `java.time`,
+`java.util.Base64` and `java.net.URLEncoder` interop is available in
+Babashka, so a later port can return them to `.cljc`; JSON stays `.clj`
+because jsonista is JVM-only.
 
 ### Scalars
 
