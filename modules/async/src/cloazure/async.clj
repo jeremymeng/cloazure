@@ -12,9 +12,7 @@
 (set! *warn-on-reflection* true)
 
 (defn- as-error [error]
-  (try
-    (future/deref-unwrapped (future/failed error))
-    (catch Throwable cause cause)))
+  (future/as-ex-info (future/unwrap error)))
 
 (defn- finish! [out value]
   (async/put! out value (fn [_] (async/close! out))))

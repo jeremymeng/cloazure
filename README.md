@@ -248,6 +248,10 @@ HTTP request. `cloazure.async` adapts both to core.async channels.
 pages with their `:continuation`, so you can stop and resume later. Pages are
 fetched only as you consume them.
 
+For transducers, use `az/items-reducible` or `az/pages-reducible`. They
+fetch pages afresh on each traversal and stop fetching when a reduction
+finishes early, for example with `into` and `(take 10)`.
+
 ### Long-running operations
 
 `az/begin` starts an operation and returns a poller; `az/wait` polls it to

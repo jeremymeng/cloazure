@@ -254,9 +254,45 @@
   "A lazy seq of the :items of a seq of pages. The next page is realized only
    after the current page's items are consumed."
   [pages]
-  (lazy-seq
-   (when-let [s (seq pages)]
-     (concat (:items (first s)) (lazy-items (rest s))))))
+  (letfn [(step [pages items]
+            (lazy-seq
+             (loop [pages pages, items items]
+               (if-let [items (seq items)]
+                 (cons (first items) (step pages (rest items)))
+                 (when-let [pages (seq pages)]
+                   (recur (rest pages) (:items (first pages))))))))]
+    (step pages nil)))
+
+(defn pages-reducible
+  "A Seqable and IReduceInit view of (fetch continuation). Each traversal
+   fetches pages afresh; reduction stops without fetching ahead."
+  [fetch continuation]
+  (reify
+    clojure.lang.Seqable
+    (seq [_] (seq (lazy-pages fetch continuation)))
+    clojure.lang.IReduceInit
+    (reduce [_ rf init]
+      (loop [acc init, position continuation]
+        (let [page (future/deref-unwrapped (fetch position))
+              acc (rf acc page)]
+          (cond
+            (reduced? acc) @acc
+            (:continuation page) (recur acc (:continuation page))
+            :else acc))))))
+
+(defn items-reducible
+  "A Seqable and IReduceInit view of the items of reducible pages. A reduced
+   item accumulator stops both the item and page reductions."
+  [pages]
+  (reify
+    clojure.lang.Seqable
+    (seq [_] (seq (lazy-items pages)))
+    clojure.lang.IReduceInit
+    (reduce [_ rf init]
+      (let [step (fn [acc item]
+                   (let [acc (rf acc item)]
+                     (if (reduced? acc) (reduced acc) acc)))]
+        (reduce (fn [acc page] (reduce step acc (:items page))) init pages)))))
 
 (defn pages
   "A lazy, unchunked seq of wire pages (see page-async), from continuation

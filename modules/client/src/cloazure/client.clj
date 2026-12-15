@@ -990,6 +990,15 @@
         (core-lro/poller (poll-sender client opts (operation-ctx client token-op)) state
                          #(client-lro/decode-result descriptor % (get opts :keys :kebab)))))))
 
+(defn- start-poller-async
+  [client opts {:keys [spec wire success? finish operation]}]
+  (let [send-fn (poll-sender client opts operation)]
+    (send-async client wire opts operation
+                (fn [response]
+                  (if (success? (:status response))
+                    (core-lro/poller send-fn (core-lro/start spec wire response) finish)
+                    (throw (errors/response->ex-info response)))))))
+
 (defn begin-async
   "Starts a long-running operation (LRO) and returns a CompletableFuture of
    its poller, once the service accepted it. invocation is one of:
@@ -1029,15 +1038,9 @@
     (let [opts (lro-opts client (:opts invocation))]
       (if (contains? invocation :resume-token)
         (future/completed (resume client invocation opts))
-        (let [{:keys [spec wire success? finish operation]} (if (contains? invocation :op)
-                                                              (operation-lro client invocation opts)
-                                                              (request-lro client invocation))
-              send-fn (poll-sender client opts operation)]
-          (send-async client wire opts operation
-                      (fn [response]
-                        (if (success? (:status response))
-                          (core-lro/poller send-fn (core-lro/start spec wire response) finish)
-                          (throw (errors/response->ex-info response))))))))
+        (start-poller-async client opts (if (contains? invocation :op)
+                                          (operation-lro client invocation opts)
+                                          (request-lro client invocation)))))
     (catch Exception error
       (future/failed error))))
 
@@ -1140,9 +1143,14 @@
         {:keys [paging next-op]} (client-paging/operation-paging descriptor op request key-style wire-request)
         first-request (wire-request op request)
         page-op #(if (and % next-op) next-op op)
-        send-fn #((:send client) (with-ctx % opts (operation-ctx client op)))
+        operation (operation-ctx client op)
+        declared? #(declared-status? (get-in descriptor [:operations op]) %)
         lro (when (= :lro-paging (get-in descriptor [:operations op :kind]))
               (get-in descriptor [:operations op :lro]))
+        initial-lro (when lro
+                      {:spec (assoc (client-lro/operation-spec descriptor op false)
+                                    :context {:service (get-in descriptor [:service :id]) :op op})
+                       :wire first-request :operation operation :success? declared? :finish identity})
         typed-page (fn [page data]
                      (client-paging/decode-typed-page descriptor (:final-type lro) (:item-path paging)
                                                       data page key-style))
@@ -1156,17 +1164,18 @@
                                      result (client-paging/decode-page descriptor op (:item-path paging) page key-style)]
                                  (validate! opts :response descriptor op (:body result))
                                  result))})]
-    (fn [continuation]
-      (if (and lro (nil? continuation))
-        (future/then (begin-async client (select-keys invocation [:op :request :opts]))
-                     (fn [poller]
-                       (future/then (core-lro/wait-async (assoc poller :finish identity)
-                                                         (select-keys opts [:cancel]))
-                                    (fn [{:keys [response]}]
-                                      (let [page (core-paging/read-page paging nil response (:result-path lro))]
-                                        (typed-page page (client-lro/final-data (:body (:response page))
-                                                                                (:result-path lro))))))))
-        (core-paging/page-async send-fn paging first-request continuation page-opts)))))
+    (fn [continuation cancel-token]
+      (let [opts (cond-> opts cancel-token (assoc :cancel cancel-token))]
+        (if (and lro (nil? continuation))
+          (future/then (start-poller-async client opts initial-lro)
+                       (fn [poller]
+                         (future/then (core-lro/wait-async poller (select-keys opts [:cancel]))
+                                      (fn [{:keys [response]}]
+                                        (let [page (core-paging/read-page paging nil response (:result-path lro))]
+                                          (typed-page page (client-lro/final-data (:body (:response page))
+                                                                                  (:result-path lro))))))))
+          (core-paging/page-async #((:send client) (with-ctx % opts operation))
+                                  paging first-request continuation page-opts))))))
 
 (defn- request-page-source
   [client invocation]
@@ -1174,23 +1183,34 @@
   (let [opts (paging-opts client (:opts invocation))
         paging (core-paging/check-paging! (or (:paging invocation)
                                               {:item-path ["value"] :next-link-path ["nextLink"]}))
-        first-request (raw-wire-request client invocation)
-        send-fn #((:send client) (with-ctx % opts))]
-    (fn [continuation]
-      (core-paging/page-async send-fn paging first-request continuation
-                              {:decode (fn [page _] (client-paging/raw-page page))}))))
+        first-request (raw-wire-request client invocation)]
+    (fn [continuation cancel-token]
+      (let [opts (cond-> opts cancel-token (assoc :cancel cancel-token))]
+        (core-paging/page-async #((:send client) (with-ctx % opts))
+                                paging first-request continuation
+                                {:decode (fn [page _] (client-paging/raw-page page))})))))
 
 (defn- page-source
-  "(fn [continuation] -> CompletableFuture<page>) for an invocation. Throws
-   for an invalid invocation."
+  "Prepares an invocation or throws if it is invalid. The returned function
+   fetches a continuation with an optional per-page cancel token."
   [client invocation]
   (check-client! client)
   (when-not (map? invocation)
     (incorrect! "The paging invocation must be a map"))
   (check-continuation! invocation)
-  (if (contains? invocation :op)
-    (operation-page-source client invocation)
-    (request-page-source client invocation)))
+  (let [source (if (contains? invocation :op)
+                 (operation-page-source client invocation)
+                 (request-page-source client invocation))]
+    (fn fetch
+      ([continuation] (fetch continuation nil))
+      ([continuation cancel-token]
+       (try
+         (check-continuation! {:continuation continuation})
+         (when (and (some? cancel-token) (not (cancel/token? cancel-token)))
+           (incorrect! ":cancel must be a cloazure.core.cancel token"))
+         (source continuation cancel-token)
+         (catch Exception error
+           (future/failed error)))))))
 
 (defn page-async
   "Fetches one page and returns a CompletableFuture of it. A page is
@@ -1237,6 +1257,20 @@
   [client invocation]
   (core-paging/lazy-items (pages client invocation)))
 
+(defn pages-reducible
+  "Like `pages`, but also supports transduce, into and reduce with an
+   initial value. Each traversal fetches pages afresh; reduced stops
+   before the next page is fetched."
+  [client invocation]
+  (core-paging/pages-reducible (page-source client invocation) (:continuation invocation)))
+
+(defn items-reducible
+  "Like `items`, but also supports transduce, into and reduce with an
+   initial value. Each traversal fetches pages afresh; reduced stops
+   as soon as the reducing function has enough items."
+  [client invocation]
+  (core-paging/items-reducible (pages-reducible client invocation)))
+
 (defn page-fn
   "A page supplier for cloazure.async/items-chan (ADR 0017):
    (fn [request] -> CompletableFuture<page>) that fetches the page at the
@@ -1245,8 +1279,6 @@
 
      (async/items-chan (az/page-fn kv {:op :get-secrets}) {})"
   [client invocation]
-  (page-source client invocation)
-  (fn [request]
-    (let [cancel (get-in request [:cloazure/ctx :cancel])]
-      (page-async client (cond-> (assoc invocation :continuation (:continuation request))
-                           cancel (assoc-in [:opts :cancel] cancel))))))
+  (let [source (page-source client invocation)]
+    (fn [request]
+      (source (:continuation request) (get-in request [:cloazure/ctx :cancel])))))

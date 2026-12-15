@@ -8,10 +8,10 @@
 
    Functions that read a token accept nil as a token that is never cancelled.
 
-   Exceptions thrown by on-cancel callbacks go to set-callback-error-handler!;
-   creating a logging-policy installs a handler that logs them at warning
-   level when no handler is set (ADR 0006)."
-  #?(:clj (:require [cloazure.core.anomaly :as anomaly]))
+   Exceptions thrown by on-cancel callbacks are logged at warning level
+   without stopping the other callbacks (ADR 0006)."
+  #?(:clj (:require [cloazure.core.anomaly :as anomaly]
+                    [clojure.tools.logging :as log]))
   #?(:clj (:import (clojure.lang ExceptionInfo)
                    (java.util.concurrent CompletableFuture))))
 
@@ -42,33 +42,12 @@
        (when-let [^CancelToken t (checked t)]
          (.getNow ^CompletableFuture (.-signal t) nil)))
 
-     (defonce ^:private handler-atom (atom nil))
-
-     (defn set-callback-error-handler!
-       "Sets (handler exception reason), called when an on-cancel callback
-        throws; nil clears it. Creating a cloazure.core.policies.logging
-        logging-policy installs one that logs at warning level if none is set;
-        without a handler they are swallowed. The handler's own exceptions are
-        ignored. Returns the previous handler."
-       [handler]
-       (first (reset-vals! handler-atom handler)))
-
-     (defn callback-error-handler
-       "Returns the current on-cancel callback error handler, or nil."
-       []
-       @handler-atom)
-
-     (defn compare-and-set-callback-error-handler!
-       "Sets the callback error handler to new only if the current one is
-        identical to old (nil for none). Returns true if it was set."
-       [old new]
-       (compare-and-set! handler-atom old new))
-
      (defn- run-callback [f reason]
        (try (f reason)
             (catch Exception e
-              (when-let [handler @handler-atom]
-                (try (handler e reason) (catch Exception _ nil))))))
+              (try
+                (log/warn e (str "An on-cancel callback threw; cancel reason: " (ex-message reason)))
+                (catch Exception _ nil)))))
 
      (defn cancelled?
        "True once the token has been cancelled."
@@ -99,7 +78,7 @@
      (defn on-cancel
        "Registers (f reason) to run once when the token is cancelled, or right
         away on this thread if it already is. An exception thrown by f doesn't
-        stop other callbacks; it goes to set-callback-error-handler!.
+        stop other callbacks; it is logged at warning level.
         Returns a function that unregisters f; it returns true if f was removed
         before running. Always unregister when the guarded work completes."
        [t f]

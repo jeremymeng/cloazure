@@ -94,41 +94,41 @@
                              (unlink)
                              (when (or (.isCancelled result) (cancel/cancelled? t))
                                (some-> ^CompletableFuture @current (.cancel true)))))
-            (letfn [(step [i attempts]
+            (future/run-steps!
+             result [0 []]
+             (fn [[i attempts]]
+               (cond
+                 (cancel/cancelled? t) nil
+                 (= i (count entries)) (do (.completeExceptionally result (aggregate chain-name attempts false)) nil)
+                 :else
+                 (let [[credential-name cred :as entry] (nth entries i)
+                       ^CompletableFuture pending (try
+                                                    (let [p (credential/get-token cred request)]
+                                                      (if (instance? CompletableFuture p)
+                                                        p
+                                                        (future/failed (anomaly/exception anomaly/fault "Credential returned no CompletableFuture"))))
+                                                    (catch Exception e (future/failed e)))]
+                   (reset! current pending)
+                   (when (.isDone result) (.cancel ^CompletableFuture pending true))
+                   (.handle
+                    pending
+                    (fn [value error]
                       (cond
-                        (.isDone result) nil
-                        (cancel/cancelled? t) nil
-                        (= i (count entries))
-                        (.completeExceptionally result (aggregate chain-name attempts false))
+                        (or (.isDone result) (cancel/cancelled? t)) nil
+
+                        (nil? error)
+                        (do (when sticky? (compare-and-set! selected nil entry))
+                            (.complete result value)
+                            nil)
+
                         :else
-                        (let [[credential-name cred :as entry] (nth entries i)
-                              pending (try
-                                        (let [p (credential/get-token cred request)]
-                                          (if (instance? CompletableFuture p)
-                                            p
-                                            (future/failed (anomaly/exception anomaly/fault "Credential returned no CompletableFuture"))))
-                                        (catch Exception e (future/failed e)))]
-                          (reset! current pending)
-                          (when (.isDone result) (.cancel ^CompletableFuture pending true))
-                          (.whenComplete
-                           ^CompletableFuture pending
-                           (fn [value error]
-                             (cond
-                               (or (.isDone result) (cancel/cancelled? t)) nil
-
-                               (nil? error)
-                               (do (when sticky? (compare-and-set! selected nil entry))
-                                   (.complete result value))
-
-                               :else
-                               (let [error (future/unwrap error)
-                                     attempts (conj attempts (attempt credential-name error))]
-                                 (if (credential-unavailable? error)
-                                   (step (inc i) attempts)
-                                   (.completeExceptionally
-                                    result (aggregate chain-name attempts true))))))))))]
-              (step 0 []))
-            result)
+                        (let [error (future/unwrap error)
+                              attempts (conj attempts (attempt credential-name error))]
+                          (if (credential-unavailable? error)
+                            [(inc i) attempts]
+                            (do (.completeExceptionally
+                                 result (aggregate chain-name attempts true))
+                                nil)))))))))))
           (catch Exception e (future/failed e)))))))
 
 (defn chained-credential

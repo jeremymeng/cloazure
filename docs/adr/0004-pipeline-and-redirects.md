@@ -140,10 +140,8 @@ functions.
   that isn't a positive integer, makes the call fail with `incorrect`.
   `on-cancel` runs callbacks in registration order on the cancelling thread,
   or at once if the token is already cancelled. A throwing callback doesn't
-  stop the others, and its exception isn't silently dropped: it goes to the
-  handler set with `cancel/set-callback-error-handler!`. W1.4 (logging) must
-  install a handler that logs these exceptions at warning level; until then
-  they are swallowed. `cancel!` requires an `ex-info` reason with an anomaly
+  stop the others; `cloazure.core.cancel` logs its exception at warning level
+  independently of HTTP logging. `cancel!` requires an `ex-info` reason with an anomaly
   category.
   Per-attempt timeout belongs to W1.1 and overall retry deadlines to W1.3.
 - The test transport derefs to recorded requests and consumes finite scripted

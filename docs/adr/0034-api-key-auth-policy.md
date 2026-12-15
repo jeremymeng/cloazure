@@ -69,9 +69,9 @@ Search is used as the example client because every language ships one with both 
    other schemes). This is Go's rule and the same option name and
    behavior as the accepted bearer amendment (#62). Java has no opt-out;
    Python and JS don't check.
-4. **No key to a different origin.** The policy records the first
-   origin it authorizes for each pipeline call, keyed by the call's cancel
-   token. That's the same rule as the bearer policy, now in the shared
+4. **No key to a different origin.** The redirect policy carries the original
+   scheme, host and port at `[:cloazure/ctx :origin]` across redirect hops.
+   That's the same rule as the bearer policy, in the shared
    internal helper `cloazure.core.policies.auth/origin-check`. A request to
    any other origin in that call has the key header removed and is never
    HTTPS-checked. No other SDK does this for keys. We do it for parity with

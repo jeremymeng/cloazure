@@ -15,7 +15,7 @@ default list"), `REDACTED` for other values, and bodies off by default. The
 captured logs. ADR 0004 adds two requirements: logging plugs into the existing
 `:logging` slot (inside retry and redirect, so it runs once per HTTP attempt),
 and `cloazure.core.cancel/on-cancel` callback exceptions must be logged at
-warning level through `cancel/set-callback-error-handler!`.
+warning level, independently of HTTP logging.
 
 The work item doesn't say which list is "the Azure default", which levels
 other events use, what a record looks like, or how to describe bodies without
@@ -112,13 +112,10 @@ through options; bodies off by default.
   swallowed (Python does the same). The policy passes the request through
   unchanged and returns `next`'s future itself, so the ADR 0004 cancellation
   contract holds with no cancel code (rule 4: an observe-only policy).
-- **Cancel callback handler.** `log-cancel-callback-error` is public.
-  Loading the namespace has no side effects. Creating a `logging-policy` calls
-  `install-cancel-callback-logger!`, which installs the logger only when no
-  handler is set (`cancel/compare-and-set-callback-error-handler!` with `nil`),
-  so a user's own handler is never replaced, and repeated calls are no-ops.
-  `cancel/callback-error-handler` returns the current handler. A user can
-  still replace the logger later with `cancel/set-callback-error-handler!`.
+- **Cancel callback failures (amended in #115).** `cloazure.core.cancel` logs
+  them directly at warning level via `tools.logging`, even without a
+  `logging-policy`. Configure the `cloazure.core.cancel` logger in the
+  logging backend rather than installing a process-wide callback handler.
 - **Retry attempt numbers.** The retry policy sets `[:cloazure/ctx :attempt]`
   on each attempt's request (ADR 0005, 2026-12-11 note), and the request,
   response and failure records include it. It's 1-based: 1 for the first try,
@@ -142,7 +139,7 @@ through options; bodies off by default.
    warning level for error statuses or failures: accepted.
 3. Cancel-callback handler: changed from "installed when the namespace loads"
    to "installed when a `logging-policy` is created, only if no handler is
-   set".
+   set". #115 superseded this decision by removing the global handler.
 4. Retry attempt number: changed from "not logged" to "retry sets
    `[:cloazure/ctx :attempt]` and logging includes it". The user approved
    changing the W1.3 retry files in this PR.
@@ -150,10 +147,9 @@ through options; bodies off by default.
 
 ## Consequences
 
-Adds `cloazure.core.policies.logging` to core, `callback-error-handler` and
-`compare-and-set-callback-error-handler!` to `cloazure.core.cancel`, and the
+Adds `cloazure.core.policies.logging` to core and the
 `:attempt` key to retry's per-attempt requests. Acceptance is unit tests that
 capture `tools.logging` output with `clojure.tools.logging.test` while sending
 `authorization`, `set-cookie`, `sig` in the URL and `SIG` in `:query` through
 the pipeline, and check that none of the secret values appear. Further tests
-cover attempt numbers in the records and the handler installation.
+cover attempt numbers and warnings for cancel callback failures.

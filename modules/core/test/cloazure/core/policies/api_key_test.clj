@@ -1,13 +1,13 @@
 (ns cloazure.core.policies.api-key-test
   (:refer-clojure :exclude [await])
-  (:require [cloazure.core.cancel :as cancel]
-            [cloazure.core.credential :as credential]
+  (:require [cloazure.core.credential :as credential]
             [cloazure.core.errors :as errors]
             [cloazure.core.future :as future]
             [cloazure.core.pipeline :as pipeline]
             [cloazure.core.policies.api-key :as api-key]
             [cloazure.core.policies.logging :as logging]
             [cloazure.core.policies.redirect :as redirect]
+            [cloazure.core.protocols :as protocols]
             [cloazure.core.test-transport :as transport]
             [clojure.string :as str]
             [clojure.test :refer [deftest is testing]]
@@ -83,15 +83,15 @@
                                           {:status 200}])]
       (await ((send-fn (credential/key-credential "k") stub {:redirect? true}) request))
       (is (= ["k" "k" nil] (keys-sent stub)))))
-  (testing "the policy strips a copied header for another origin in the same call"
-    (let [sent (atom [])
-          send ((api-key/api-key-policy (credential/key-credential "k") {:header "x-api-key"})
-                (fn [req] (swap! sent conj req) (future/completed {:status 200})))
-          ctx {:cancel (cancel/token)}]
-      (await (send (assoc request :cloazure/ctx ctx)))
-      (await (send {:method :get :url "https://cs.example.test:8443/x"
-                    :headers {"x-api-key" "k"} :cloazure/ctx ctx}))
-      (is (= ["k" nil] (map #(get-in % [:headers "x-api-key"]) @sent))))))
+  (testing "a chain keeps the original origin without a pipeline cancel token"
+    (let [stub (transport/test-transport [{:status 307 :headers {"location" "https://other.example.test/x"}}
+                                          {:status 307 :headers {"location" "/same-foreign-origin"}}
+                                          {:status 307 :headers {"location" "https://cs.example.test:443/back"}}
+                                          {:status 200}])
+          auth (api-key/api-key-policy (credential/key-credential "k") {:header "Ocp-Apim-Subscription-Key"})
+          send ((redirect/redirect-policy) (auth #(protocols/send! stub %)))]
+      (await (send request))
+      (is (= ["k" nil nil "k"] (keys-sent stub))))))
 
 (deftest the-key-is-redacted-from-logs
   (let [entries (log-test/atomic-log log-test/->LogEntry)

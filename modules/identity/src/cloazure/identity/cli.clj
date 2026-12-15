@@ -18,8 +18,8 @@
            (java.time.format DateTimeFormatter DateTimeFormatterBuilder)
            (java.time.temporal ChronoField)
            (java.util Base64 Locale)
-           (java.util.concurrent Callable CompletableFuture ExecutorService Executors
-                                 Future ScheduledFuture ScheduledThreadPoolExecutor
+           (java.util.concurrent Callable CompletableFuture Executor ExecutorService Executors
+                                 Future RejectedExecutionException ScheduledFuture ScheduledThreadPoolExecutor
                                  ThreadFactory TimeUnit)))
 
 (set! *warn-on-reflection* true)
@@ -40,12 +40,13 @@
       (doto (Thread. runnable "cloazure-identity-cli")
         (.setDaemon true)))))
 
-(defonce ^:private ^ExecutorService workers
-  (Executors/newCachedThreadPool thread-factory))
+(defonce ^:private workers
+  (delay (Executors/newCachedThreadPool thread-factory)))
 
-(defonce ^:private ^ScheduledThreadPoolExecutor timer
-  (doto (ScheduledThreadPoolExecutor. 1 thread-factory)
-    (.setRemoveOnCancelPolicy true)))
+(defonce ^:private timer
+  (delay
+    (doto (ScheduledThreadPoolExecutor. 1 thread-factory)
+      (.setRemoveOnCancelPolicy true))))
 
 (defn- read-output [^InputStream stream]
   (with-open [stream stream
@@ -75,15 +76,16 @@
           :cancel CancelToken}, returns CompletableFuture<{:exit int :out :err}>.
    Timeout/cancellation kills the process tree. stdin is closed; stdout and
    stderr are drained concurrently with separate 1 MiB limits."
-  ^CompletableFuture [{:keys [command directory timeout-ms cancel]}]
-  (let [result (CompletableFuture.)
+  ^CompletableFuture [{:keys [command directory timeout-ms cancel executor]}]
+  (let [^Executor executor (or executor @workers)
+        result (CompletableFuture.)
         process (atom nil)
         lock (Object.)
         stop! #(locking lock (kill-process! @process))
         unlink (cancel/on-cancel cancel
                                  (fn [reason]
                                    (.completeExceptionally result reason)))
-        deadline (.schedule timer
+        deadline (.schedule ^ScheduledThreadPoolExecutor @timer
                             ^Runnable #(.completeExceptionally
                                         result (failure anomaly/unavailable "CLI token acquisition timed out"))
                             (long timeout-ms) TimeUnit/MILLISECONDS)]
@@ -92,40 +94,44 @@
                      (unlink)
                      (.cancel ^ScheduledFuture deadline false)
                      (stop!)))
-    (.execute workers
-              ^Runnable
-              (fn []
-                (try
-                  (when-let [^Process child
-                             (locking lock
-                               (when-not (.isDone result)
-                                 (reset! process
-                                         (apply process/start {:dir directory
-                                                               :env {"AZURE_CORE_NO_COLOR" "true"
-                                                                     "NO_COLOR" "true"}}
-                                                command))))]
-                    (.close (process/stdin child))
-                    (let [read! (fn [stream]
-                                  (try
-                                    (read-output stream)
-                                    (catch Exception _
-                                      (.completeExceptionally
-                                       result (failure anomaly/fault "CLI output could not be read or exceeded the 1 MiB limit"))
-                                      nil)))
-                          out (.submit workers ^Callable #(read! (process/stdout child)))
-                          err (.submit workers ^Callable #(read! (process/stderr child)))]
-                      (.waitFor child)
-                      (.complete result {:exit (.exitValue child)
-                                         :out (.get ^Future out)
-                                         :err (.get ^Future err)})))
-                  (catch IOException _
-                    (.completeExceptionally result
-                                            (not-available "CLI executable could not be started; check installation and PATH")))
-                  (catch InterruptedException _
-                    (.interrupt (Thread/currentThread))
-                    (.completeExceptionally result (failure anomaly/interrupted "CLI token acquisition interrupted")))
-                  (catch Exception _
-                    (.completeExceptionally result (failure anomaly/fault "CLI process or output could not be read"))))))
+    (try
+      (.execute executor
+                ^Runnable
+                (fn []
+                  (try
+                    (when-let [^Process child
+                               (locking lock
+                                 (when-not (.isDone result)
+                                   (reset! process
+                                           (apply process/start {:dir directory
+                                                                 :env {"AZURE_CORE_NO_COLOR" "true"
+                                                                       "NO_COLOR" "true"}}
+                                                  command))))]
+                      (.close (process/stdin child))
+                      (let [^ExecutorService readers @workers
+                            read! (fn [stream]
+                                    (try
+                                      (read-output stream)
+                                      (catch Exception _
+                                        (.completeExceptionally
+                                         result (failure anomaly/fault "CLI output could not be read or exceeded the 1 MiB limit"))
+                                        nil)))
+                            out (.submit readers ^Callable #(read! (process/stdout child)))
+                            err (.submit readers ^Callable #(read! (process/stderr child)))]
+                        (.waitFor child)
+                        (.complete result {:exit (.exitValue child)
+                                           :out (.get ^Future out)
+                                           :err (.get ^Future err)})))
+                    (catch IOException _
+                      (.completeExceptionally result
+                                              (not-available "CLI executable could not be started; check installation and PATH")))
+                    (catch InterruptedException _
+                      (.interrupt (Thread/currentThread))
+                      (.completeExceptionally result (failure anomaly/interrupted "CLI token acquisition interrupted")))
+                    (catch Exception _
+                      (.completeExceptionally result (failure anomaly/fault "CLI process or output could not be read"))))))
+      (catch RejectedExecutionException _
+        (.completeExceptionally result (failure anomaly/unavailable "CLI process executor rejected the task"))))
     result))
 
 (defn- windows? []
@@ -156,7 +162,7 @@
     (into [tool] args)))
 
 (defn- check-options [tool {:keys [tenant-id subscription process-timeout-ms
-                                   process-runner additionally-allowed-tenants]
+                                   process-runner executor additionally-allowed-tenants]
                             :or {process-timeout-ms 10000 process-runner run-process}
                             :as options}]
   (when tenant-id (tenant! tenant-id))
@@ -171,6 +177,9 @@
     (throw (failure anomaly/incorrect ":process-timeout-ms must be a positive integer")))
   (when-not (ifn? process-runner)
     (throw (failure anomaly/incorrect ":process-runner must be a function")))
+  (when (and (some? executor)
+             (not (and (instance? Executor executor) (identical? process-runner run-process))))
+    (throw (failure anomaly/incorrect ":executor must be a java.util.concurrent.Executor for the built-in process runner")))
   (when-not (or (nil? additionally-allowed-tenants)
                 (and (sequential? additionally-allowed-tenants)
                      (every? string? additionally-allowed-tenants)))
@@ -304,10 +313,11 @@
       (try
         (cancel/throw-if-cancelled! signal)
         (let [^CompletableFuture pending
-              ((:process-runner options) {:command (command tool args)
-                                          :directory (safe-directory)
-                                          :timeout-ms (:process-timeout-ms options)
-                                          :cancel signal})]
+              ((:process-runner options) (cond-> {:command (command tool args)
+                                                  :directory (safe-directory)
+                                                  :timeout-ms (:process-timeout-ms options)
+                                                  :cancel signal}
+                                           (:executor options) (assoc :executor (:executor options))))]
           (.whenComplete pending
                          (fn [value error]
                            (if error
@@ -353,6 +363,8 @@
   "Uses the account signed in with az login. Returns an uncached TokenCredential.
    Options: :tenant-id, :subscription (name or ID), :process-timeout-ms (10000),
    :additionally-allowed-tenants (explicit IDs or [\"*\"]), :process-runner.
+   The built-in runner also accepts :executor, a caller-owned Executor that
+   must run work asynchronously. Pipe readers use a separate executor.
    get-token accepts one scope, e.g. https://management.azure.com/.default.
    Azure CLI accepts tenant or subscription selection, not both together.
    A different request tenant requires opt-in when :tenant-id is configured.

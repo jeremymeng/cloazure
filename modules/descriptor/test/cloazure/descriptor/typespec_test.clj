@@ -35,6 +35,20 @@
 ;; cloazure-descriptors' 2026.12.2 commit, which default-ref resolves to.
 (def ^:private released-commit "0cd0fad2b16e46df628aaa8b62ef4882d7dab33e9ef5a337144ae7e55d205019")
 
+(deftest unused-file-monitors-are-forgotten
+  (let [dir (temp-dir)
+        file (io/file dir "toolchain.lock")
+        key (.getCanonicalPath file)]
+    (try
+      (is (thrown-with-msg? ExceptionInfo #"body failed"
+                            (#'typespec/with-lock file #(throw (ex-info "body failed" {})))))
+      (is (not (contains? @@#'typespec/jvm-locks key)))
+      (is (= :ok (#'typespec/with-lock file (constantly :ok))))
+      (is (not (contains? @@#'typespec/jvm-locks key)))
+      (finally
+        (Files/deleteIfExists (.toPath file))
+        (Files/deleteIfExists (.toPath dir))))))
+
 (deftest validates-options
   (let [spec {:commit sha1 :directory "specification/keyvault/data-plane/Secrets"}]
     (is (validate! {:source :typespec :spec spec :api-version "7.5" :ref sha256}))

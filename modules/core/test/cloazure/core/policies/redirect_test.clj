@@ -56,7 +56,7 @@
       (is (= expected-url (:url followed)))
       (is (= {} (:query followed)))
       (is (= followed (:request response)))
-      (is (= (:cloazure/ctx initial) (:cloazure/ctx followed)))
+      (is (= (:cloazure/ctx initial) (dissoc (:cloazure/ctx followed) :origin)))
       (is (= {:id 1} (get-in followed [:cloazure/ctx :trace-ctx])))
       (is (= (get-in initial [:headers "x-ms-client-request-id"])
              (get-in followed [:headers "x-ms-client-request-id"])))

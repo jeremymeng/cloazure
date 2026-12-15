@@ -85,10 +85,9 @@
    :insecure-allow-credential-with-http? to true also allows HTTP and sends
    the bearer token in clear text. Use it only for trusted HTTP endpoints.
    Other schemes fail with incorrect when authorization would apply.
-   The policy records the scheme, host and port it first authorized for each
-   call (keyed by the call's [:cloazure/ctx :cancel] token). A request with a
-   different origin, such as a followed cross-origin redirect, is sent with no
-   authorization header and its challenges are ignored.
+   The redirect policy records the original scheme, host and port in
+   [:cloazure/ctx :origin]. If the redirect target has a different origin,
+   the request is sent with no authorization header and its challenges are ignored.
 
    A 401 CAE claims challenge (see `claims-challenge`) is answered once: the
    401 body is closed, the cached token for :scopes and :tenant-id is dropped,
@@ -111,12 +110,11 @@
   (let [cache (if (cache/token-cache? credential)
                 credential
                 (cache/token-cache credential (or cache-options {})))
-        token-request (cond-> {:scopes scopes} tenant-id (assoc :tenant-id tenant-id))
-        check-origin (auth/origin-check)]
+        token-request (cond-> {:scopes scopes} tenant-id (assoc :tenant-id tenant-id))]
     (fn [next]
       (fn [request]
         (try
-          (let [[scheme same-origin?] (check-origin request)]
+          (let [[scheme same-origin?] (auth/origin-check request)]
             (cond
               (not same-origin?)
               (next (cond-> request

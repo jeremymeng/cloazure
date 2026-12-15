@@ -216,7 +216,7 @@
           sent (atom [])
           send ((bearer/bearer-token-policy credential {:scopes scopes})
                 (fn [req] (swap! sent conj req) (future/completed (challenge))))
-          ctx {:cancel (cancel/token)}]
+          ctx {:origin ["https" "management.azure.com" 443]}]
       (await (send (assoc request :cloazure/ctx ctx)))
       (await (send {:method :get :url "https://management.azure.com:8443/x"
                     :headers {"authorization" "Bearer leaked"} :cloazure/ctx ctx}))

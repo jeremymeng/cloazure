@@ -16,7 +16,7 @@
            (java.nio.file Files)
            (java.time Instant LocalDateTime ZoneId)
            (java.util Base64)
-           (java.util.concurrent CompletableFuture TimeUnit)))
+           (java.util.concurrent CompletableFuture Executor Executors TimeUnit)))
 
 (set! *warn-on-reflection* true)
 
@@ -231,13 +231,22 @@
           :else (do (Thread/sleep 20) (recur)))))))
 
 (deftest real-process-drains-both-streams-and-fails-safely
-  (let [response (result (cli/run-process
-                          {:command (java-command "(do (print (apply str (repeat 100000 \\x))) (flush) (binding [*out* *err*] (print (apply str (repeat 100000 \\y))) (flush)))")
-                           :directory (io/file (System/getProperty "java.io.tmpdir"))
-                           :timeout-ms 10000 :cancel (cancel/token)}))]
-    (is (zero? (:exit response)))
-    (is (= 100000 (count (:out response))))
-    (is (= 100000 (count (:err response)))))
+  (let [pool (Executors/newSingleThreadExecutor)
+        submitted (atom 0)
+        executor (reify Executor
+                   (execute [_ task]
+                     (swap! submitted inc)
+                     (.execute pool task)))]
+    (try
+      (let [response (result (cli/run-process
+                              {:command (java-command "(do (print (apply str (repeat 100000 \\x))) (flush) (binding [*out* *err*] (print (apply str (repeat 100000 \\y))) (flush)))")
+                               :directory (io/file (System/getProperty "java.io.tmpdir"))
+                               :timeout-ms 10000 :cancel (cancel/token) :executor executor}))]
+        (is (zero? (:exit response)))
+        (is (= 100000 (count (:out response))))
+        (is (= 100000 (count (:err response))))
+        (is (= 1 @submitted)))
+      (finally (.shutdownNow pool))))
   (let [e (error (cli/run-process {:command ["cloazure-nonexistent-executable"]
                                    :directory (io/file (System/getProperty "java.io.tmpdir"))
                                    :timeout-ms 10000 :cancel (cancel/token)}))]

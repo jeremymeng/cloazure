@@ -119,21 +119,25 @@
                      (if error
                        (.completeExceptionally result error)
                        (when-not (.complete result response)
-                         (body/discard! response))))
+                         (body/discard! response)))
+                     nil)
                    (send-attempt [n]
-                     (try
-                       (cancel/throw-if-cancelled! token)
-                       (let [attempt (next (assoc-in request [:cloazure/ctx :attempt] (inc n)))]
-                         (when-not (instance? CompletableFuture attempt)
-                           (anomaly/incorrect! "A send function must return CompletableFuture"))
-                         (.whenComplete ^CompletableFuture attempt
-                                        (fn [response error]
-                                          (on-attempt n response (future/unwrap error)))))
-                       (catch Exception error
-                         (on-attempt n nil error))))
+                     (let [^CompletableFuture attempt
+                           (try
+                             (cancel/throw-if-cancelled! token)
+                             (let [attempt (next (assoc-in request [:cloazure/ctx :attempt] (inc n)))]
+                               (when-not (instance? CompletableFuture attempt)
+                                 (anomaly/incorrect! "A send function must return CompletableFuture"))
+                               attempt)
+                             (catch Exception error (future/failed error)))]
+                       (future/then (.handle attempt
+                                             (fn [response error]
+                                               (on-attempt n response (future/unwrap error))))
+                                    identity)))
                    (on-attempt [n response error]
                      (try
                        (if-not (and (< n max-retries)
+                                    (not (.isDone result))
                                     (not (cancel/cancelled? token))
                                     (if error
                                       (retryable-error? error)
@@ -159,7 +163,8 @@
                                  (sleep-then n delay)))))
                        (catch Exception cause
                          (body/discard! response)
-                         (.completeExceptionally result cause))))
+                         (.completeExceptionally result cause)
+                         nil)))
                    (sleep-then [n delay]
                      (let [slept (CompletableFuture.)
                            ^CompletableFuture timer (sleep delay)
@@ -168,11 +173,6 @@
                                                           (.completeExceptionally slept reason)
                                                           (.cancel timer false)))]
                        (future/pipe! timer slept)
-                       (.whenComplete slept
-                                      (fn [_ error]
-                                        (unregister)
-                                        (if error
-                                          (.completeExceptionally result error)
-                                          (send-attempt (inc n)))))))]
-             (send-attempt 0))
-           result))))))
+                       (future/then (.whenComplete slept (fn [_ _] (unregister)))
+                                    (fn [_] (inc n)))))]
+             (future/run-steps! result 0 send-attempt))))))))

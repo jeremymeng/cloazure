@@ -205,6 +205,14 @@
     (testing "function schemas compose from the provider's schemas"
       (is (m/validate [:=> [:cat request] result] (fn [_] {}))))))
 
+(deftest schemas-are-cached-by-descriptor-identity
+  (let [d (load/from-file (io/file fixtures "kv-secrets-mini.json"))
+        equal-copy (with-meta d {:copy true})
+        schema (cm/result-schema d :get-secret)]
+    (is (identical? schema (cm/result-schema d :get-secret)))
+    (is (= d equal-copy))
+    (is (not (identical? schema (cm/result-schema equal-copy :get-secret))))))
+
 (deftest validate!-reports-without-values
   (let [kv (load/from-file (io/file goldens "keyvault.secrets" "7.6.json"))
         secret "s3cr3t-value"]
