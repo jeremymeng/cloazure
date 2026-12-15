@@ -9,13 +9,9 @@
 
 (set! *warn-on-reflection* true)
 
-(defn- failure [category message]
-  (ex-info message {:cognitect.anomalies/category category
-                    :cognitect.anomalies/message message}))
-
 (defn- response [request value]
   (when-not (and (map? value) (integer? (:status value)) (<= 100 (:status value) 599))
-    (throw (failure anomaly/incorrect "Invalid test transport script response")))
+    (anomaly/incorrect! "Invalid test transport script response"))
   (assoc (merge {:headers {} :body nil} value) :request request))
 
 (defn- scripted-future [request token ^CompletableFuture source]
@@ -60,7 +56,7 @@
       protocols/HttpClient
       (send! [_ request]
         (if-not (protocols/valid-request? request)
-          (future/failed (failure anomaly/incorrect "Invalid wire request"))
+          (future/failed (anomaly/exception anomaly/incorrect "Invalid wire request"))
           (try
             (let [token (get-in request [:cloazure/ctx :cancel])
                   _ (cancel/throw-if-cancelled! token)
@@ -71,7 +67,7 @@
                                                (assoc :remaining (if (seq remaining)
                                                                    (subvec remaining 1) remaining)))))]
               (if (empty? (:remaining before))
-                (future/failed (failure anomaly/fault "Test transport script exhausted"))
+                (future/failed (anomaly/exception anomaly/fault "Test transport script exhausted"))
                 (let [step (first (:remaining before))
                       value (if (fn? step) (step request) step)]
                   (cond

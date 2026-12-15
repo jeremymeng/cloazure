@@ -4,11 +4,14 @@
    message format."
   (:require [cloazure.core.anomaly :as anomaly]
             [cloazure.core.cancel :as cancel]
+            [cloazure.core.future :as future]
+            [cloazure.core.util :as util]
             [clojure.string :as str]
             [clojure.tools.logging :as log])
   (:import (java.io InputStream)
            (java.net URI URLDecoder URLEncoder)
-           (java.util.concurrent CompletableFuture CompletionException ExecutionException)
+           (java.nio.charset StandardCharsets)
+           (java.util.concurrent CompletableFuture)
            (java.util.function BiConsumer)))
 
 (set! *warn-on-reflection* true)
@@ -34,15 +37,11 @@
 
 (def ^:private levels #{:trace :debug :info :warn :error :fatal})
 
-(defn- incorrect [message]
-  (ex-info message {:cognitect.anomalies/category anomaly/incorrect
-                    :cognitect.anomalies/message message}))
-
 (defn- lower-names [names]
-  (into #{} (map str/lower-case) names))
+  (into #{} (map util/lower-case) names))
 
 (defn- allowed? [allowed ^String name]
-  (contains? allowed (str/lower-case name)))
+  (contains? allowed (util/lower-case name)))
 
 (defn sanitized-headers
   "Returns headers as a sorted map with every value whose name (compared
@@ -54,11 +53,11 @@
         headers))
 
 (defn- decode [^String s]
-  (try (URLDecoder/decode s "UTF-8")
+  (try (URLDecoder/decode s StandardCharsets/UTF_8)
        (catch IllegalArgumentException _ s)))
 
 (defn- encode [^String s]
-  (str/replace (URLEncoder/encode s "UTF-8") "+" "%20"))
+  (str/replace (URLEncoder/encode s StandardCharsets/UTF_8) "+" "%20"))
 
 (defn- sanitized-raw-query [^String raw allowed]
   (->> (str/split raw #"&")
@@ -120,19 +119,13 @@
     (fn? body) "InputStream function"
     :else (.getName (class body))))
 
-(defn- unwrap [^Throwable error]
-  (if (and (or (instance? CompletionException error) (instance? ExecutionException error))
-           (.getCause error))
-    (recur (.getCause error))
-    error))
-
 (defn- check-options [{:keys [level additional-allowed-headers additional-allowed-query-params]
                        :as options}]
   (when-not (and (contains? levels level)
                  (every? string? additional-allowed-headers)
                  (every? string? additional-allowed-query-params))
-    (throw (incorrect (str "Logging options need :level in " levels " and string collections for "
-                           ":additional-allowed-headers and :additional-allowed-query-params"))))
+    (anomaly/incorrect! (str "Logging options need :level in " levels " and string collections for "
+                             ":additional-allowed-headers and :additional-allowed-query-params")))
   options)
 
 (defn log-cancel-callback-error
@@ -185,7 +178,7 @@
                  start (System/nanoTime)
                  elapsed-ms #(quot (- (System/nanoTime) start) 1000000)
                  log-failure (fn [error]
-                               (let [error (unwrap error)
+                               (let [error (future/unwrap error)
                                      category (some-> (ex-data error) :cognitect.anomalies/category name)]
                                  (log/log level
                                           (str "Request " tag " failed (" (elapsed-ms) " ms): "

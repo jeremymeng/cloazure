@@ -4,13 +4,11 @@
   (:require [cloazure.core.anomaly :as anomaly]
             [cloazure.core.cancel :as cancel]
             [cloazure.core.future :as future]
-            [clojure.string :as str])
+            [cloazure.core.http :as http]
+            [cloazure.core.serde.body :as body])
   (:import (clojure.lang ExceptionInfo)
-           (java.io IOException InputStream)
-           (java.time ZonedDateTime)
-           (java.time.format DateTimeFormatter DateTimeParseException)
-           (java.util.concurrent CompletableFuture CompletionException ExecutionException
-                                 ThreadLocalRandom TimeoutException)
+           (java.io IOException)
+           (java.util.concurrent CompletableFuture ThreadLocalRandom TimeoutException)
            (java.util.function BiConsumer)))
 
 (set! *warn-on-reflection* true)
@@ -30,31 +28,13 @@
   {:now-ms #(System/currentTimeMillis)
    :sleep future/delay})
 
-(defn- failure
-  ([category message] (failure category message nil))
-  ([category message cause]
-   (ex-info message {:cognitect.anomalies/category category
-                     :cognitect.anomalies/message message}
-            cause)))
-
 (defn- check-options [{:keys [mode max-retries base-delay-ms max-delay-ms clock random] :as options}]
   (when-not (and (#{:exponential :fixed} mode)
                  (nat-int? max-retries) (nat-int? base-delay-ms) (nat-int? max-delay-ms)
                  (ifn? (:now-ms clock)) (ifn? (:sleep clock)) (ifn? random))
-    (throw (failure anomaly/incorrect
-                    (str "Retry options need :mode :exponential or :fixed and non-negative "
-                         "integer :max-retries, :base-delay-ms and :max-delay-ms"))))
+    (anomaly/incorrect! (str "Retry options need :mode :exponential or :fixed and non-negative "
+                             "integer :max-retries, :base-delay-ms and :max-delay-ms")))
   options)
-
-(defn- unwrap [^Throwable error]
-  (if (and (or (instance? CompletionException error) (instance? ExecutionException error))
-           (.getCause error))
-    (recur (.getCause error))
-    error))
-
-(defn- close-body [response]
-  (when (instance? InputStream (:body response))
-    (.close ^InputStream (:body response))))
 
 (defn- retryable-error?
   "Connection failures: unavailable/busy anomalies (the JDK transport reports
@@ -65,9 +45,6 @@
     (contains? #{anomaly/unavailable anomaly/busy}
                (:cognitect.anomalies/category (ex-data error)))
     (or (instance? IOException error) (instance? TimeoutException error))))
-
-(defn- replayable? [body]
-  (or (nil? body) (string? body) (bytes? body) (fn? body)))
 
 (defn- skipped-error
   "Annotates a retryable failure that wasn't retried because the request body
@@ -82,30 +59,6 @@
                        :cognitect.anomalies/message (or (ex-message error) "HTTP attempt failed")})
                   :cloazure/retry-skipped :non-replayable-body)
            error))
-
-(defn- parse-ms [value]
-  (when (and (string? value) (re-matches #"\s*\d+(\.\d+)?\s*" value))
-    (long (Math/ceil (Double/parseDouble (str/trim value))))))
-
-(defn- parse-retry-after [value now-ms]
-  (when (string? value)
-    (if (re-matches #"\s*\d+\s*" value)
-      (* 1000 (Long/parseLong (str/trim value)))
-      (try
-        (let [at (.toEpochMilli (.toInstant (ZonedDateTime/parse (str/trim value)
-                                                                 DateTimeFormatter/RFC_1123_DATE_TIME)))]
-          (max 0 (- at now-ms)))
-        (catch DateTimeParseException _ nil)))))
-
-(defn- server-delay-ms
-  "Delay requested by the response: retry-after-ms, then x-ms-retry-after-ms
-   (milliseconds), then retry-after (seconds or an HTTP date). Invalid values
-   are ignored."
-  [response now-ms]
-  (let [headers (:headers response)]
-    (or (parse-ms (get headers "retry-after-ms"))
-        (parse-ms (get headers "x-ms-retry-after-ms"))
-        (parse-retry-after (get headers "retry-after") now-ms))))
 
 (defn- backoff-ms
   "Delay before retry number n (1-based). Exponential mode jitters the base
@@ -167,17 +120,17 @@
                      (if error
                        (.completeExceptionally result error)
                        (when-not (.complete result response)
-                         (close-body response))))
+                         (body/discard! response))))
                    (send-attempt [n]
                      (try
                        (cancel/throw-if-cancelled! token)
                        (let [attempt (next (assoc-in request [:cloazure/ctx :attempt] (inc n)))]
                          (when-not (instance? CompletableFuture attempt)
-                           (throw (failure anomaly/incorrect "A send function must return CompletableFuture")))
+                           (anomaly/incorrect! "A send function must return CompletableFuture"))
                          (.whenComplete ^CompletableFuture attempt
                                         (reify BiConsumer
                                           (accept [_ response error]
-                                            (on-attempt n response (some-> error unwrap))))))
+                                            (on-attempt n response (future/unwrap error))))))
                        (catch Exception error
                          (on-attempt n nil error))))
                    (on-attempt [n response error]
@@ -189,14 +142,14 @@
                                       (contains? retryable-statuses (:status response))))
                          (finish response error)
                          (let [now (long (now-ms))
-                               delay (long (or (some-> (when response (server-delay-ms response now))
+                               delay (long (or (some-> (http/retry-after-ms response now)
                                                        (min (long max-delay-ms)))
                                                (backoff-ms options (inc n))))]
                            (cond
                              (and deadline (>= (+ now delay) (long deadline)))
                              (finish response error)
 
-                             (not (replayable? (:body request)))
+                             (not (body/replayable? (:body request)))
                              (if error
                                (finish nil (skipped-error error))
                                (finish (vary-meta response assoc :cloazure/retry-skipped
@@ -204,10 +157,10 @@
                                        nil))
 
                              :else
-                             (do (close-body response)
+                             (do (body/discard! response)
                                  (sleep-then n delay)))))
                        (catch Exception cause
-                         (close-body response)
+                         (body/discard! response)
                          (.completeExceptionally result cause))))
                    (sleep-then [n delay]
                      (let [slept (CompletableFuture.)
@@ -216,12 +169,7 @@
                                                         (fn [reason]
                                                           (.completeExceptionally slept reason)
                                                           (.cancel timer false)))]
-                       (.whenComplete timer
-                                      (reify BiConsumer
-                                        (accept [_ _ error]
-                                          (if error
-                                            (.completeExceptionally slept (unwrap error))
-                                            (.complete slept nil)))))
+                       (future/pipe! timer slept)
                        (.whenComplete slept
                                       (reify BiConsumer
                                         (accept [_ _ error]

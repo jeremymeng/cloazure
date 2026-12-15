@@ -7,6 +7,7 @@
             [cloazure.core.credential :as credential]
             [cloazure.core.future :as future]
             [cloazure.core.serde.json :as json]
+            [cloazure.core.util :as util]
             [clojure.java.io :as io]
             [clojure.string :as str])
   (:import (java.io ByteArrayOutputStream IOException InputStream)
@@ -24,13 +25,9 @@
 (set! *warn-on-reflection* true)
 
 (defn- failure
-  ([category message]
-   (ex-info message {:cognitect.anomalies/category category
-                     :cognitect.anomalies/message message}))
+  ([category message] (anomaly/exception category message))
   ([category message marked?]
-   (ex-info message (cond-> {:cognitect.anomalies/category category
-                             :cognitect.anomalies/message message}
-                      marked? (assoc :cloazure/credential-unavailable true)))))
+   (anomaly/exception category message (when marked? {:cloazure/credential-unavailable true}))))
 
 (defn- not-available
   "Marked so credential chains try the next credential (ADR 0018)."
@@ -133,7 +130,7 @@
     result))
 
 (defn- windows? []
-  (str/starts-with? (str/lower-case (System/getProperty "os.name")) "windows"))
+  (str/starts-with? (util/lower-case (System/getProperty "os.name")) "windows"))
 
 (defn- valid-text! [value pattern label]
   (when-not (and (string? value) (re-matches pattern value)
@@ -194,9 +191,9 @@
         allowed (set (:additionally-allowed-tenants options))]
     (when (and tenant (:subscription options))
       (throw (failure anomaly/incorrect "Azure CLI accepts either :tenant-id or :subscription, not both")))
-    (when (and configured tenant-id (not= (str/lower-case configured) (str/lower-case tenant-id))
+    (when (and configured tenant-id (not= (util/lower-case configured) (util/lower-case tenant-id))
                (not (contains? allowed "*"))
-               (not (contains? (set (map str/lower-case allowed)) (str/lower-case tenant-id))))
+               (not (contains? (set (map util/lower-case allowed)) (util/lower-case tenant-id))))
       (throw (failure anomaly/incorrect "Requested tenant is not in :additionally-allowed-tenants")))
     (when (some? claims)
       (when-not (and (string? claims) (not (str/blank? claims)))
@@ -266,7 +263,7 @@
 
 (defn- process-error [tool exit stderr]
   (let [text (str (stderr-message tool stderr))
-        lower (str/lower-case text)
+        lower (util/lower-case text)
         aadsts (re-find #"AADSTS[0-9]+" text)
         label (if (= tool "az") "Azure CLI" "Azure Developer CLI")
         login (if (= tool "az") "az login" "azd auth login")

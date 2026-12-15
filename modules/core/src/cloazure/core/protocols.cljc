@@ -37,8 +37,8 @@
     4. A policy that only transforms the request or response needs no
        cancellation code.
   Transports abort the in-flight request when the token is cancelled."
-  #?(:clj (:import (java.io InputStream)
-                   (java.net URI URISyntaxException))))
+  #?(:clj (:require [cloazure.core.http :as http]))
+  #?(:clj (:import (java.io InputStream))))
 
 #?(:clj (set! *warn-on-reflection* true))
 
@@ -52,14 +52,6 @@
    (do
      (defn- lower-case-token? [x]
        (and (string? x) (boolean (re-matches #"[!#$%&'*+.^_`|~0-9a-z-]+" x))))
-
-     (defn- http-url? [url]
-       (and (string? url)
-            (try
-              (let [uri (URI. url)]
-                (boolean (and (re-matches #"(?i)https?" (or (.getScheme uri) ""))
-                              (.getHost uri))))
-              (catch URISyntaxException _ false))))
 
      (defn- query-map? [query]
        (and (map? query)
@@ -80,7 +72,7 @@
             (let [{:keys [method url body]} request]
               (and (simple-keyword? method)
                    (lower-case-token? (name method))
-                   (http-url? url)
+                   (http/http-url? url)
                    (or (not (contains? request :query)) (query-map? (:query request)))
                    (or (not (contains? request :headers)) (header-map? (:headers request)))
                    (or (nil? body) (bytes? body) (string? body) (instance? InputStream body)

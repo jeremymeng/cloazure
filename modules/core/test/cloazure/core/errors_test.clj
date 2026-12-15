@@ -4,7 +4,8 @@
             [clojure.test :refer [deftest is testing]])
   (:import (clojure.lang ExceptionInfo)
            (java.io ByteArrayInputStream FilterInputStream IOException InputStream)
-           (java.nio.charset StandardCharsets)))
+           (java.nio.charset StandardCharsets)
+           (java.util Locale Locale$Category)))
 
 (set! *warn-on-reflection* true)
 
@@ -216,6 +217,19 @@
     (is (= :cognitect.anomalies/busy (:cognitect.anomalies/category data)))
     (is (= {:cloazure/retry-skipped :non-replayable-body} (meta (:cloazure/response data)))))
   (is (not (contains? (ex-data-for 503 nil) :cloazure/retry-skipped))))
+
+(deftest locale-independent-auth-parameter-names
+  (let [default (Locale/getDefault)
+        display (Locale/getDefault Locale$Category/DISPLAY)
+        format (Locale/getDefault Locale$Category/FORMAT)]
+    (try
+      (Locale/setDefault (Locale/forLanguageTag "tr-TR"))
+      (is (= [{:scheme "Bearer" :params {"authorization" "example"}}]
+             (errors/parse-www-authenticate "Bearer AUTHORIZATION=\"example\"")))
+      (finally
+        (Locale/setDefault default)
+        (Locale/setDefault Locale$Category/DISPLAY display)
+        (Locale/setDefault Locale$Category/FORMAT format)))))
 
 (deftest www-authenticate-parsing
   (is (= [{:scheme "Basic" :params {"realm" "a \"quoted\" realm"}}

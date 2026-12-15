@@ -15,7 +15,8 @@
                  requiredness without read-only properties. Used by
                  generative tests.
 
-  key-style is :kebab or :wire, as for the codec's :keys option.")
+  key-style is :kebab or :wire, as for the codec's :keys option."
+  (:require [cloazure.core.anomaly :refer [incorrect!]]))
 
 #?(:clj (set! *warn-on-reflection* true))
 
@@ -35,12 +36,6 @@
    :time :cloazure/local-time
    :duration :cloazure/duration
    :unknown :cloazure/json})
-
-(defn- incorrect!
-  [message data]
-  (throw (ex-info message (merge {:cognitect.anomalies/category :cognitect.anomalies/incorrect
-                                  :cognitect.anomalies/message message}
-                                 data))))
 
 (defn- context
   [descriptor mode key-style]

@@ -3,47 +3,44 @@
   (:require [clojure.string :as str]
             [cloazure.core.anomaly :as anomaly]
             [cloazure.core.cancel :as cancel]
-            [cloazure.core.protocols :as protocols])
+            [cloazure.core.future :as future]
+            [cloazure.core.protocols :as protocols]
+            [cloazure.core.serde.body :as body]
+            [cloazure.core.util :as util])
   (:import (clojure.lang ExceptionInfo)
            (java.io IOException InputStream)
            (java.net URI URLEncoder)
            (java.net.http HttpClient HttpClient$Redirect HttpClient$Version
                           HttpRequest HttpRequest$BodyPublishers
                           HttpResponse HttpResponse$BodyHandlers)
+           (java.nio.charset StandardCharsets)
            (java.time Duration)
            (java.util Locale)
-           (java.util.concurrent CancellationException CompletableFuture CompletionException
-                                 ExecutionException TimeUnit)
+           (java.util.concurrent CancellationException CompletableFuture TimeUnit)
            (java.util.function BiConsumer Supplier)))
 
 (set! *warn-on-reflection* true)
 
-(defn- failure [category message cause]
-  (ex-info message {:cognitect.anomalies/category category
-                    :cognitect.anomalies/message message}
-           cause))
-
 (defn- transport-error [error]
-  (cond
-    (or (instance? CompletionException error) (instance? ExecutionException error))
-    (recur (ex-cause error))
-    (instance? ExceptionInfo error) error
-    :else (failure (cond
-                     (instance? CancellationException error) anomaly/interrupted
-                     (instance? InterruptedException error) anomaly/interrupted
-                     (instance? IllegalArgumentException error) anomaly/incorrect
-                     (instance? IOException error) anomaly/unavailable
-                     :else anomaly/fault)
-                   (or (ex-message error) "HTTP transport failed") error)))
+  (let [error (future/unwrap error)]
+    (if (instance? ExceptionInfo error)
+      error
+      (anomaly/exception (cond
+                           (instance? CancellationException error) anomaly/interrupted
+                           (instance? InterruptedException error) anomaly/interrupted
+                           (instance? IllegalArgumentException error) anomaly/incorrect
+                           (instance? IOException error) anomaly/unavailable
+                           :else anomaly/fault)
+                         (or (ex-message error) "HTTP transport failed") nil error))))
 
 (defn- timeout-ms [value option]
   (when (some? value)
     (when-not (and (integer? value) (pos? value) (<= value Long/MAX_VALUE))
-      (throw (failure anomaly/incorrect (str option " must be a positive millisecond integer") nil)))
+      (anomaly/incorrect! (str option " must be a positive millisecond integer")))
     (long value)))
 
 (defn- encode-query [value]
-  (-> (URLEncoder/encode ^String value "UTF-8")
+  (-> (URLEncoder/encode ^String value StandardCharsets/UTF_8)
       (str/replace "+" "%20")))
 
 (defn- request-uri ^URI [{:keys [url query]}]
@@ -63,8 +60,7 @@
                     (bytes? body) (HttpRequest$BodyPublishers/ofByteArray body)
                     :else (let [stream (if (fn? body) (body) body)]
                             (when-not (instance? InputStream stream)
-                              (throw (failure anomaly/incorrect
-                                              "A request body function must return an InputStream" nil)))
+                              (anomaly/incorrect! "A request body function must return an InputStream"))
                             (HttpRequest$BodyPublishers/ofInputStream
                              (reify Supplier (get [_] stream)))))
         builder (-> (HttpRequest/newBuilder (request-uri request))
@@ -117,8 +113,8 @@
                 (check)
                 (let [stop (when read-timeout
                              (on-timeout read-timeout
-                                         #(finish (failure anomaly/unavailable
-                                                           "HTTP response read timed out" nil))))]
+                                         #(finish (anomaly/exception anomaly/unavailable
+                                                                     "HTTP response read timed out"))))]
                   (try
                     (let [n (f)]
                       (when stop (stop))
@@ -146,7 +142,7 @@
         {:keys [state finish register] :as life} (lifecycle result)]
     (try
       (when-not (protocols/valid-request? request)
-        (throw (failure anomaly/incorrect "Invalid wire request" nil)))
+        (anomaly/incorrect! "Invalid wire request"))
       (let [token (get-in request [:cloazure/ctx :cancel])
             attempt-timeout (timeout-ms (get-in request [:cloazure/ctx :try-timeout-ms])
                                         ":try-timeout-ms")
@@ -156,12 +152,12 @@
         (register (cancel/on-cancel token finish))
         (when attempt-timeout
           (register (on-timeout attempt-timeout
-                                #(finish (failure anomaly/unavailable "HTTP attempt timed out" nil)))))
+                                #(finish (anomaly/exception anomaly/unavailable "HTTP attempt timed out")))))
         (.whenComplete result
                        (reify BiConsumer
                          (accept [_ _ _]
                            (when (.isCancelled result)
-                             (finish (failure anomaly/interrupted "HTTP request cancelled" nil))))))
+                             (finish (anomaly/exception anomaly/interrupted "HTTP request cancelled"))))))
         (when-not (:done? @state)
           (let [source (.sendAsync client (jdk-request request header-timeout)
                                    (HttpResponse$BodyHandlers/ofInputStream))]
@@ -173,14 +169,14 @@
                                  (finish (transport-error error))
                                  (let [^HttpResponse response response
                                        ^InputStream body (.body response)]
-                                   (register #(.close body))
+                                   (register #(body/close! body))
                                    (when-not (:done? @state)
                                      (let [wire-response
                                            {:status (.statusCode response)
                                             :headers (into {} (comp
                                                                (remove (fn [[k _]] (str/starts-with? k ":")))
                                                                (map (fn [[k vs]]
-                                                                      [(.toLowerCase ^String k Locale/ROOT)
+                                                                      [(util/lower-case k)
                                                                        (str/join ", " vs)])))
                                                            (.map (.headers response)))
                                             :body (response-stream body read-timeout life)
@@ -214,7 +210,7 @@
          http-version (case version
                         :http-1.1 HttpClient$Version/HTTP_1_1
                         :http-2 HttpClient$Version/HTTP_2
-                        (throw (failure anomaly/incorrect "Unsupported HTTP version" nil)))
+                        (anomaly/incorrect! "Unsupported HTTP version"))
          builder (-> (HttpClient/newBuilder)
                      (.version http-version)
                      (.followRedirects HttpClient$Redirect/NEVER))]

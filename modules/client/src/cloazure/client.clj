@@ -35,16 +35,16 @@
   responses become ex-info from cloazure.core.errors. Paging uses
   cloazure.core.paging (ADR 0023) and LROs cloazure.core.lro (ADR 0024).
   defservice lives in cloazure.client.defservice (ADR 0026)."
-  (:require [clojure.java.io :as io]
-            [clojure.pprint :as pprint]
+  (:require [clojure.pprint :as pprint]
             [clojure.string :as str]
             [cloazure.client.lro :as client-lro]
             [cloazure.client.paging :as client-paging]
-            [cloazure.core.anomaly :as anomaly]
+            [cloazure.core.anomaly :as anomaly :refer [check-keys! fail! incorrect!]]
             [cloazure.core.cancel :as cancel]
             [cloazure.core.credential :as credential]
             [cloazure.core.errors :as errors]
             [cloazure.core.future :as future]
+            [cloazure.core.http :as core-http]
             [cloazure.core.lro :as core-lro]
             [cloazure.core.paging :as core-paging]
             [cloazure.core.pipeline :as pipeline]
@@ -57,29 +57,15 @@
             [cloazure.core.policies.user-agent :as user-agent]
             [cloazure.core.serde.body :as body]
             [cloazure.core.serde.json :as json]
+            [cloazure.core.util :as util]
             [cloazure.descriptor.codec :as codec]
             [cloazure.http.jdk :as http])
   (:import (clojure.lang ExceptionInfo IObj)
            (java.io InputStream Writer)
-           (java.net URI)
-           (java.nio.charset Charset StandardCharsets)
-           (java.util Locale Properties)
-           (java.util.concurrent CompletableFuture CompletionException ExecutionException)
+           (java.util.concurrent CompletableFuture)
            (java.util.function BiConsumer)))
 
 (set! *warn-on-reflection* true)
-
-;; Errors ----------------------------------------------------------------------
-
-(defn- fail!
-  [category message data]
-  (throw (ex-info message (merge {:cognitect.anomalies/category category
-                                  :cognitect.anomalies/message message}
-                                 data))))
-
-(defn- incorrect!
-  ([message] (incorrect! message nil))
-  ([message data] (fail! anomaly/incorrect message data)))
 
 ;; Options ---------------------------------------------------------------------
 
@@ -96,14 +82,6 @@
 (def ^:private opt-keys
   #{:return :throw? :keys :validate :timeout-ms :try-timeout-ms :cancel :headers})
 
-(defn- check-keys!
-  [m allowed what]
-  (when-not (or (nil? m) (map? m))
-    (incorrect! (str what " must be a map")))
-  (when-let [unknown (seq (remove allowed (keys m)))]
-    (incorrect! (str "Unknown " what " keys " (pr-str (vec unknown)) "; expected some of "
-                     (pr-str (vec (sort allowed)))))))
-
 (defn- wire-name
   [k what]
   (cond
@@ -111,38 +89,26 @@
     (simple-keyword? k) (name k)
     :else (incorrect! (str what " names must be strings or unqualified keywords"))))
 
-(defn- lower-case
-  ^String [^String s]
-  (.toLowerCase s Locale/ROOT))
-
 (defn- wire-headers
   [headers]
   (when-not (or (nil? headers) (and (map? headers) (every? string? (vals headers))))
     (incorrect! ":headers must be a map of header names to strings"))
-  (into {} (map (fn [[k v]] [(lower-case (wire-name k "Header")) v])) headers))
+  (into {} (map (fn [[k v]] [(util/lower-case (wire-name k "Header")) v])) headers))
 
 (defn- check-opts!
   "Validates an :opts map (architecture section 7) and returns it with
    :headers normalized to lower-case string names."
   [opts]
   (check-keys! opts opt-keys ":opts")
-  (let [{:keys [return throw? validate timeout-ms try-timeout-ms cancel headers]} opts
-        key-style (:keys opts)]
-    (when-not (contains? #{nil :body :response :raw} return)
-      (incorrect! ":return must be :body, :response or :raw"))
-    (when-not (or (nil? throw?) (boolean? throw?))
-      (incorrect! ":throw? must be a boolean"))
-    (when-not (contains? #{nil :kebab :wire} key-style)
-      (incorrect! ":keys must be :kebab or :wire"))
-    (when-not (contains? #{nil :request :response :both} validate)
-      (incorrect! ":validate must be nil, :request, :response or :both"))
-    (doseq [[k v] [[:timeout-ms timeout-ms] [:try-timeout-ms try-timeout-ms]]]
-      (when-not (or (nil? v) (pos-int? v))
-        (incorrect! (str k " must be a positive integer"))))
-    (when-not (or (nil? cancel) (cancel/token? cancel))
-      (incorrect! ":cancel must be a cloazure.core.cancel token"))
-    (cond-> opts
-      (some? headers) (assoc :headers (wire-headers headers)))))
+  (anomaly/check-options! opts [[:return #{:body :response :raw} ":return must be :body, :response or :raw"]
+                                [:throw? boolean? ":throw? must be a boolean"]
+                                [:keys #{:kebab :wire} ":keys must be :kebab or :wire"]
+                                [:validate #{:request :response :both} ":validate must be nil, :request, :response or :both"]
+                                [:timeout-ms pos-int? ":timeout-ms must be a positive integer"]
+                                [:try-timeout-ms pos-int? ":try-timeout-ms must be a positive integer"]
+                                [:cancel cancel/token? ":cancel must be a cloazure.core.cancel token"]])
+  (cond-> opts
+    (some? (:headers opts)) (update :headers wire-headers)))
 
 (defn- call-opts
   "Client :opts with per-call opts merged over them (headers merged too)."
@@ -188,14 +154,7 @@
   (delay (http/http-client)))
 
 (def ^:private version
-  (delay
-    (or (when-let [resource (io/resource "META-INF/maven/io.github.jeremymeng/cloazure-client/pom.properties")]
-          (try
-            (with-open [in (io/input-stream resource)]
-              (let [props (doto (Properties.) (.load ^InputStream in))]
-                (.getProperty props "version")))
-            (catch Exception _ nil)))
-        "dev")))
+  (delay (util/module-version "cloazure-client")))
 
 (def ^:private http-token #"[!#$%&'*+.^_`|~0-9A-Za-z-]+")
 
@@ -206,29 +165,21 @@
         ver (if (re-matches http-token @version) @version "dev")]
     {:name :user-agent :policy (user-agent/user-agent-policy package ver)}))
 
-(defn- http-url?
-  [s]
-  (and (string? s)
-       (try
-         (let [uri (URI. ^String s)]
-           (boolean (and (re-matches #"(?i)https?" (or (.getScheme uri) "")) (.getHost uri))))
-         (catch Exception _ false))))
-
 (defn- unsupported-key-location!
   []
   (fail! anomaly/unsupported "Only header API-key authentication is supported" nil))
 
 (defn- auth-entry
-  [descriptor {:keys [credential scopes tenant-id api-key-header insecure-allow-credential-with-http?]}]
+  [descriptor {:keys [credential scopes tenant-id api-key-header insecure-allow-credential-with-http?] :as options}]
   (let [{keys-auth :api-key oauth :oauth2 :as schemes} (group-by :type (:auth descriptor))
         header-auth (filter #(= :header (:in %)) keys-auth)
         anonymous? (or (empty? schemes) (contains? schemes :none))
         key? (credential/key-credential? credential)
         policy-options {:insecure-allow-credential-with-http? insecure-allow-credential-with-http?}]
-    (when-not (or (nil? tenant-id) (string? tenant-id))
-      (incorrect! ":tenant-id must be a string"))
-    (when-not (or (nil? insecure-allow-credential-with-http?) (boolean? insecure-allow-credential-with-http?))
-      (incorrect! ":insecure-allow-credential-with-http? must be a boolean"))
+    (anomaly/check-options! options
+                            [[:tenant-id string? ":tenant-id must be a string"]
+                             [:insecure-allow-credential-with-http? boolean?
+                              ":insecure-allow-credential-with-http? must be a boolean"]])
     (when (and (some? api-key-header) (not key?))
       (incorrect! ":api-key-header requires an API-key :credential"))
     (cond
@@ -456,7 +407,7 @@
     (when-not descriptor
       (when-let [k (some #(when (contains? options %) %) [:client :params])]
         (incorrect! (str k " needs a :descriptor")))
-      (when-not (or (nil? endpoint) (http-url? endpoint))
+      (when-not (or (nil? endpoint) (core-http/http-url? endpoint))
         (incorrect! ":endpoint must be an absolute http(s) URL string")))
     (when-not (or (nil? api-version) (string? api-version))
       (incorrect! ":api-version must be a string"))
@@ -572,18 +523,6 @@
      (cond-> (update wire :headers merge (:headers opts))
        (seq ctx) (assoc :cloazure/ctx ctx)))))
 
-(defn- close-body
-  [response]
-  (when (instance? InputStream (:body response))
-    (.close ^InputStream (:body response))))
-
-(defn- unwrap
-  [^Throwable error]
-  (if (and (or (instance? CompletionException error) (instance? ExecutionException error))
-           (.getCause error))
-    (recur (.getCause error))
-    error))
-
 (defn- send-async
   "The single request path: sends a wire request through the client's
    pipeline and completes the returned future with (handle response).
@@ -601,12 +540,12 @@
                     (reify BiConsumer
                       (accept [_ response error]
                         (cond
-                          error (.completeExceptionally result (unwrap error))
-                          (.isDone result) (close-body response)
+                          error (.completeExceptionally result (future/unwrap error))
+                          (.isDone result) (body/discard! response)
                           :else (try
                                   (.complete result (handle response))
                                   (catch Throwable t
-                                    (close-body response)
+                                    (body/discard! response)
                                     (.completeExceptionally result t)))))))
      result)))
 
@@ -656,19 +595,12 @@
 
 (defn- media-type
   [headers]
-  (some-> (get headers "content-type") (str/split #";" 2) first str/trim lower-case))
+  (some-> (get headers "content-type") (str/split #";" 2) first str/trim util/lower-case))
 
 (defn- json-media?
   [media]
   (boolean (and media (or (= "application/json" media) (= "text/json" media)
                           (and (str/starts-with? media "application/") (str/ends-with? media "+json"))))))
-
-(defn- charset
-  ^Charset [headers]
-  (or (when-let [[_ cs] (some->> (get headers "content-type")
-                                 (re-find #"(?i);\s*charset\s*=\s*\"?([^\s;\"]+)"))]
-        (try (Charset/forName cs) (catch Exception _ nil)))
-      StandardCharsets/UTF_8))
 
 (defn- decode-raw-body
   "JSON bodies decode with string keys, text/* and XML bodies to a String,
@@ -680,7 +612,7 @@
       (cond
         (json-media? media) (json/decode bytes)
         (and media (or (str/starts-with? media "text/") (str/ends-with? media "xml")))
-        (String. ^bytes bytes (charset headers))
+        (String. ^bytes bytes (core-http/charset headers))
         :else bytes))))
 
 (defn- with-response-meta
@@ -715,7 +647,7 @@
             (incorrect! ":method must be an unqualified keyword such as :get"))
         base (:endpoint client)
         url (cond
-              url (if (http-url? url) url (incorrect! ":url must be an absolute http(s) URL"))
+              url (if (core-http/http-url? url) url (incorrect! ":url must be an absolute http(s) URL"))
               base (join-url base (or path ""))
               :else (incorrect! "This client has no :endpoint; pass an absolute :url"))
         _ (when-not (or (nil? query) (map? query))
@@ -728,7 +660,7 @@
         json? (or (map? body) (vector? body))]
     (when-not (or (nil? body) json? (bytes? body) (string? body) (instance? InputStream body) (fn? body))
       (incorrect! ":body must be a map or vector (sent as JSON), bytes, a String, an InputStream or a function"))
-    (cond-> {:method (keyword (lower-case (name method))) :url url :query query :headers headers}
+    (cond-> {:method (keyword (util/lower-case (name method))) :url url :query query :headers headers}
       json? (assoc :body (json/encode-string (json-data body)))
       (and json? (not (contains? headers "content-type"))) (assoc-in [:headers "content-type"] "application/json")
       (and (some? body) (not json?)) (assoc :body body))))

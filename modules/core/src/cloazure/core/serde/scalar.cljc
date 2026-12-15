@@ -25,18 +25,13 @@
    (do
      (defn- incorrect
        [message value]
-       (ex-info message {:cognitect.anomalies/category anomaly/incorrect
-                         :cognitect.anomalies/message message
-                         :cloazure.serde/value value}))
+       (anomaly/exception anomaly/incorrect message {:cloazure.serde/value value}))
 
      (defn- fault
        ([message value]
         (fault message value nil))
        ([message value cause]
-        (ex-info message {:cognitect.anomalies/category anomaly/fault
-                          :cognitect.anomalies/message message
-                          :cloazure.serde/value value}
-                 cause)))
+        (anomaly/exception anomaly/fault message {:cloazure.serde/value value} cause)))
 
      (defn- decoding*
        [what value f]

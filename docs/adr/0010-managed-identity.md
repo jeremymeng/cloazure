@@ -90,8 +90,9 @@ and avoids a source-specific spelling for object IDs.
    reachability. Normal requests use Metadata:true on IMDS/Arc. Use 3 exponential
    retries starting at 800ms for 408/429/500/502/503/504 and unavailable transport
    failures; IMDS additionally retries 404/410/all 5xx. IMDS 410 gets at most
-   7 retries, 10s apart, following MSAL.NET/JS. Retry-After seconds/date overrides
-   the delay, capped at 60s. Unlike core's general retry, this narrow loop needs
+   7 retries, 10s apart, following MSAL.NET/JS. The first valid `retry-after-ms`,
+   `x-ms-retry-after-ms`, or `Retry-After` header overrides the delay, capped at
+   60s. Unlike core's general retry, this narrow loop needs
    source-specific 404/410 classification without changing ADR 0005 or its API.
    One cancellation-aware pipeline wraps the entire acquisition, including
    body decoding and the Arc exchange. Default overall/attempt bounds are

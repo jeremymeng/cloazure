@@ -19,12 +19,15 @@
             [clojure.java.io :as io]
             [clojure.string :as str]
             [cloazure.core.anomaly :as anomaly]
+            [cloazure.core.util :as util]
+            [cloazure.descriptor.cache :as cache]
+            [cloazure.descriptor.fetch :as fetch]
             [cloazure.descriptor.load :as load]
             [clojure.tools.logging :as log]
             [jsonista.core :as json])
   (:import (java.io File IOException)
            (java.net URI)
-           (java.net.http HttpClient HttpClient$Redirect HttpRequest HttpResponse$BodyHandlers)
+           (java.net.http HttpRequest HttpResponse$BodyHandlers)
            (java.nio.channels FileChannel)
            (java.nio.charset StandardCharsets)
            (java.nio.file CopyOption FileAlreadyExistsException FileVisitOption Files LinkOption
@@ -75,19 +78,10 @@
   ([category reason message] (fail! category reason message {} nil))
   ([category reason message data] (fail! category reason message data nil))
   ([category reason message data cause]
-   (throw (ex-info message
-                   (assoc data
-                          :cognitect.anomalies/category category
-                          :cognitect.anomalies/message message
-                          :cloazure.descriptor/reason reason)
-                   cause))))
+   (anomaly/fail! category message (assoc data :cloazure.descriptor/reason reason) cause)))
 
 ;; ---------------------------------------------------------------------------
 ;; Hashing and files
-
-(defn- hex
-  [^bytes bs]
-  (apply str (map #(format "%02x" (bit-and (long %) 0xff)) bs)))
 
 (defn- digest
   ^MessageDigest [algorithm]
@@ -101,7 +95,7 @@
     (doseq [part parts]
       (.update md (if (bytes? part) ^bytes part (utf8 (str part))))
       (.update md (byte-array [0])))
-    (hex (.digest md))))
+    (util/hex (.digest md))))
 
 (defn git-blob-sha1
   "Git's SHA-1 blob id of a file, after the CRLF to LF normalization that
@@ -116,7 +110,7 @@
         md (digest "SHA-1")]
     (.update md (utf8 (str "blob " (alength bs) "\u0000")))
     (.update md bs)
-    (hex (.digest md))))
+    (util/hex (.digest md))))
 
 (defn- path ^Path [x & more]
   (.toPath ^File (apply io/file x more)))
@@ -156,7 +150,7 @@
             :let [bs (Files/readAllBytes (path root rel))]]
       (.update md (utf8 (str rel "\u0000" (alength ^bytes bs) "\u0000")))
       (.update md ^bytes bs))
-    (hex (.digest md))))
+    (util/hex (.digest md))))
 
 (defn- move-into!
   "Atomically moves a staged file or directory to target. Returns false when
@@ -306,11 +300,9 @@
 
 (defn- derive-service-id
   [name]
-  (let [id (-> (str/lower-case (str name)) (str/replace #"[^a-z0-9.]+" "-")
+  (let [id (-> (util/lower-case (str name)) (str/replace #"[^a-z0-9.]+" "-")
                (str/replace #"^[.-]+|[.-]+$" ""))]
     (if (re-matches service-id-pattern id) id "local")))
-
-(defn- default-cache-dir [] (io/file (System/getProperty "user.home") ".cloazure" "cache"))
 
 ;; ---------------------------------------------------------------------------
 ;; Sources
@@ -342,7 +334,7 @@
 
 (def ^:private no-commit
   "spec-commit of a source without one; the schema requires 40 hex digits."
-  (apply str (repeat 40 "0")))
+  (.repeat "0" 40))
 
 (defn- in-place-source
   "A :path inside a cloazure-descriptors checkout compiles in place with that
@@ -421,12 +413,6 @@
 ;; ---------------------------------------------------------------------------
 ;; Toolchain
 
-(def ^:private http-client
-  (delay (-> (HttpClient/newBuilder)
-             (.followRedirects HttpClient$Redirect/NORMAL)
-             (.connectTimeout (Duration/ofSeconds 30))
-             .build)))
-
 (defn- http-get
   "GETs url and returns its body; sends GITHUB_TOKEN when auth? is set."
   ^bytes [url & {:keys [auth? accept]}]
@@ -438,7 +424,7 @@
                   true .build)
         ^java.net.http.HttpResponse response
         (try
-          (.send ^HttpClient @http-client ^HttpRequest request (HttpResponse$BodyHandlers/ofByteArray))
+          (.send (fetch/http-client) ^HttpRequest request (HttpResponse$BodyHandlers/ofByteArray))
           (catch IOException e
             (fail! anomaly/unavailable :fetch-failed (str "Could not fetch " url) {:cloazure.descriptor/url url} e)))
         status (.statusCode response)]
@@ -649,8 +635,6 @@
                 "against the notes of release" tag "instead")
       {:sha256 from-notes :verified-against :release-notes})))
 
-(defn- sha256-bytes [^bytes bs] (hex (.digest (digest "SHA-256") bs)))
-
 (defn- build-from-source!
   "Builds and packs the emitter from source into staged; returns its origin."
   [dir {:keys [commit sha256] :as emitter} ^File staged]
@@ -660,7 +644,7 @@
       (delete-tree! src)
       (delete-tree! stage)
       (build-emitter! emitter src stage staged)
-      (let [actual (sha256-bytes (Files/readAllBytes (.toPath staged)))]
+      (let [actual (cache/sha256-hex (Files/readAllBytes (.toPath staged)))]
         ;; This packs like scripts/emitter.mjs but not byte for byte (package.json
         ;; formatting differs), so a differing hash is expected and only noted.
         (when (and sha256 (not= sha256 actual))
@@ -693,7 +677,7 @@
               (let [source
                     (if-let [{body :bytes :keys [tag url] :as release} (release-tarball pin asset-name)]
                       (let [{:keys [sha256 verified-against]} (expected-sha256 pin release asset-name)
-                            actual (sha256-bytes body)]
+                            actual (cache/sha256-hex body)]
                         (when-not (= sha256 actual)
                           (fail! anomaly/fault :emitter-checksum-mismatch
                                  (str asset-name " from release " tag " has sha256 " actual "; "
@@ -860,7 +844,7 @@
   [opts]
   (validate! opts)
   (check-node!)
-  (let [cache-dir (io/file (str (or (:cache-dir opts) (default-cache-dir))))
+  (let [cache-dir (io/file (str (or (:cache-dir opts) (cache/default-dir))))
         source (if (:path opts) (path-source opts) (spec-source opts))
         compile-opts {:service-id (:service-id source)
                       :api-version (:api-version opts)

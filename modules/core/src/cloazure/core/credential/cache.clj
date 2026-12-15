@@ -17,7 +17,7 @@
             [cloazure.core.credential :as credential]
             [cloazure.core.future :as future])
   (:import (java.time Instant)
-           (java.util.concurrent CompletableFuture CompletionException ExecutionException)
+           (java.util.concurrent CompletableFuture)
            (java.util.function BiConsumer)))
 
 (set! *warn-on-reflection* true)
@@ -27,16 +27,6 @@
    after a background refresh attempt before starting another."
   {:refresh-window-ms 300000
    :retry-delay-ms 30000})
-
-(defn- failure [category message]
-  (ex-info message {:cognitect.anomalies/category category
-                    :cognitect.anomalies/message message}))
-
-(defn- unwrap [^Throwable error]
-  (if (and (or (instance? CompletionException error) (instance? ExecutionException error))
-           (.getCause error))
-    (recur (.getCause error))
-    error))
 
 (defn- optional-string? [x]
   (or (nil? x) (string? x)))
@@ -48,9 +38,8 @@
     (when-not (and (map? request)
                    (sequential? scopes) (seq scopes) (every? #(and (string? %) (seq %)) scopes)
                    (optional-string? tenant-id) (optional-string? claims))
-      (throw (failure anomaly/incorrect
-                      (str "A token request needs :scopes, a non-empty vector of non-blank "
-                           "strings, and optional :tenant-id and :claims strings"))))
+      (anomaly/incorrect! (str "A token request needs :scopes, a non-empty vector of non-blank "
+                               "strings, and optional :tenant-id and :claims strings")))
     {:scopes (vec scopes) :tenant-id tenant-id :claims claims}))
 
 (defn- ms ^long [^Instant instant]
@@ -64,10 +53,9 @@
                  (string? (:token token)) (seq (:token token))
                  (instance? Instant (:expires-on token))
                  (or (nil? (:refresh-on token)) (instance? Instant (:refresh-on token))))
-    (throw (failure anomaly/fault
-                    (str "The credential returned an invalid access token: expected a map with "
+    (anomaly/fault! (str "The credential returned an invalid access token: expected a map with "
                          "a non-blank :token string, an :expires-on Instant and an optional "
-                         ":refresh-on Instant"))))
+                         ":refresh-on Instant")))
   token)
 
 (defn- valid? [{:keys [token]} now]
@@ -121,12 +109,12 @@
     (try
       (let [source (credential/get-token cred request)]
         (when-not (instance? CompletableFuture source)
-          (throw (failure anomaly/fault "A credential's get-token must return a CompletableFuture")))
+          (anomaly/fault! "A credential's get-token must return a CompletableFuture"))
         (.whenComplete ^CompletableFuture source
                        (reify BiConsumer
                          (accept [_ token error]
                            (if error
-                             (fail (unwrap error))
+                             (fail (future/unwrap error))
                              (try
                                (check-token token)
                                (settle token)
@@ -179,12 +167,11 @@
   ([credential] (token-cache credential {}))
   ([credential options]
    (when-not (satisfies? credential/TokenCredential credential)
-     (throw (failure anomaly/incorrect "token-cache needs a TokenCredential")))
+     (anomaly/incorrect! "token-cache needs a TokenCredential"))
    (let [options (merge defaults {:now-ms #(System/currentTimeMillis)} options)]
      (when-not (and (nat-int? (:refresh-window-ms options)) (nat-int? (:retry-delay-ms options))
                     (ifn? (:now-ms options)))
-       (throw (failure anomaly/incorrect
-                       "Token cache options need non-negative integer :refresh-window-ms and :retry-delay-ms")))
+       (anomaly/incorrect! "Token cache options need non-negative integer :refresh-window-ms and :retry-delay-ms"))
      (->TokenCache credential (atom {}) options))))
 
 (defn token-cache?

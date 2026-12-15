@@ -3,16 +3,10 @@
    operation's descriptor paging metadata into a cloazure.core.paging spec and
    decodes wire pages with the model codec. Use it through
    cloazure.client/pages, items, page-async and page-fn."
-  (:require [cloazure.core.anomaly :as anomaly]
+  (:require [cloazure.core.anomaly :as anomaly :refer [fail!]]
             [cloazure.descriptor.codec :as codec]))
 
 (set! *warn-on-reflection* true)
-
-(defn- fail!
-  [category message data]
-  (throw (ex-info message (merge {:cognitect.anomalies/category category
-                                  :cognitect.anomalies/message message}
-                                 data))))
 
 (defn- param-key
   [key-style {:keys [name wire]}]

@@ -7,7 +7,9 @@
    pure parsing functions work on decoded JSON and are portable; reading the
    wire body is JVM-only."
   (:require [clojure.string :as str]
+            [cloazure.core.util :as util]
             #?@(:clj [[cloazure.core.anomaly :as anomaly]
+                      [cloazure.core.http :as http]
                       [jsonista.core :as json]]))
   #?(:clj (:import (java.io InputStream)
                    (java.nio.charset Charset StandardCharsets))))
@@ -23,7 +25,7 @@
   (->> (str/split s #"[_\-.\s]+")
        (mapcat #(str/split % camel-boundary))
        (remove str/blank?)
-       (map str/lower-case)
+       (map util/lower-case)
        (str/join "-")))
 
 (defn- kebab-keys
@@ -123,7 +125,7 @@
           (if-let [[m k quoted plain] (when current (re-find auth-param-re s))]
             (recur (subs s (count m))
                    (conj (pop challenges)
-                         (assoc-in current [:params (str/lower-case k)]
+                         (assoc-in current [:params (util/lower-case k)]
                                    (if quoted (str/replace quoted #"\\(.)" "$1") plain))))
             (if-let [[m scheme] (re-find scheme-re s)]
               (let [s (subs s (count m))
@@ -145,12 +147,6 @@
 
 #?(:clj
    (do
-     (defn- charset ^Charset [headers]
-       (or (when-let [[_ name] (some->> (get headers "content-type")
-                                        (re-find #"(?i);\s*charset\s*=\s*\"?([^\s;\"]+)"))]
-             (try (Charset/forName name) (catch Exception _ nil)))
-           StandardCharsets/UTF_8))
-
      (defn- read-body
        "Returns [bytes read-error]. An InputStream is read fully and closed."
        [body]
@@ -168,9 +164,9 @@
      (defn- decode-body
        "Decodes body bytes to JSON (string keys) when they parse as a JSON
         object or array, otherwise to text. Blank bodies decode to nil."
-       [^bytes bytes headers]
+       [^bytes bytes ^Charset encoding]
        (when (and bytes (pos? (alength bytes)))
-         (let [text (str/replace-first (String. bytes (charset headers)) "\uFEFF" "")
+         (let [text (str/replace-first (String. bytes encoding) "\uFEFF" "")
                trimmed (str/trim text)]
            (cond
              (= "" trimmed) nil
@@ -209,33 +205,36 @@
         exception."
        [response]
        (let [{:keys [status headers body]} response
-             redact (::redact-error-body (meta response))
+             response-meta (meta response)
+             redact (::redact-error-body response-meta)
              [bytes read-error] (read-body body)
+             ^Charset encoding (when (and bytes (or redact (pos? (alength ^bytes bytes))))
+                                 (http/charset headers))
              bytes (if (and redact bytes)
-                     (let [encoding (charset headers)
-                           text (String. ^bytes bytes encoding)
+                     (let [text (String. ^bytes bytes encoding)
                            ^String sanitized (redact text)]
                        (if (= text sanitized) bytes (.getBytes sanitized encoding)))
                      bytes)
-             decoded (decode-body bytes headers)
+             decoded (decode-body bytes encoding)
              {:keys [error code message]} (parse-error decoded)
              error-code (or (not-empty (get headers "x-ms-error-code")) code)
              message (or message default-message)
              category (or (anomaly/status->category status) anomaly/fault)
+             id (request-id headers)
+             challenges (parse-www-authenticate (get headers "www-authenticate"))
+             retry-skipped (:cloazure/retry-skipped response-meta)
              data (cond-> {:cognitect.anomalies/category category
                            :cognitect.anomalies/message message
                            :status status
                            :headers headers
                            :cloazure/response (with-meta (assoc response :body bytes)
-                                                (dissoc (meta response) ::redact-error-body))}
+                                                (dissoc response-meta ::redact-error-body))}
                     (some? decoded) (assoc :body decoded)
                     error-code (assoc :error-code error-code)
                     error (assoc :error error)
-                    (request-id headers) (assoc :request-id (request-id headers))
-                    (parse-www-authenticate (get headers "www-authenticate"))
-                    (assoc :www-authenticate (parse-www-authenticate (get headers "www-authenticate")))
-                    (:cloazure/retry-skipped (meta response))
-                    (assoc :cloazure/retry-skipped (:cloazure/retry-skipped (meta response))))
+                    id (assoc :request-id id)
+                    challenges (assoc :www-authenticate challenges)
+                    retry-skipped (assoc :cloazure/retry-skipped retry-skipped))
              ^Throwable ex (ex-info (str "HTTP " status (when error-code (str " " error-code)) ": " message) data)]
          (when read-error
            (.addSuppressed ex (if redact

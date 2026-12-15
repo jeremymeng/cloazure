@@ -24,6 +24,7 @@
   from a conforming service (required properties are required). nil is
   only valid where the descriptor type is nullable or unknown."
   (:require [cloazure.core.anomaly :as anomaly]
+            [cloazure.core.util :as util]
             [cloazure.descriptor.codec :as codec]
             [cloazure.malli.impl.forms :as forms]
             [clojure.string :as str]
@@ -260,7 +261,7 @@
          default-patch? (boolean (codec/merge-patch-request? descriptor op {} {} {:keys style}))
          header-key (when (get-in descriptor [:operations op :body])
                       (some (fn [[k {:keys [in wire] :as param}]]
-                              (when (and (= :header in) (= "content-type" (str/lower-case wire))
+                              (when (and (= :header in) (= "content-type" (util/lower-case wire))
                                          (not (contains? param :constant)))
                                 k))
                             (forms/request-fields descriptor op style)))]

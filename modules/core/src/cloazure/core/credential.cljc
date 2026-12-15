@@ -23,9 +23,7 @@
 
 (defn- checked-key [key]
   (when-not (and (string? key) (re-matches #"[!-~]+" key))
-    (let [message "API key must be a non-empty string of visible ASCII characters"]
-      (throw (ex-info message {:cognitect.anomalies/category anomaly/incorrect
-                               :cognitect.anomalies/message message}))))
+    (anomaly/incorrect! "API key must be a non-empty string of visible ASCII characters"))
   key)
 
 (defn key-credential
@@ -34,8 +32,11 @@
   (KeyCredential. (atom (checked-key key))))
 
 (defn update-key!
-  "Atomically replaces the API key. Returns the credential, not the key."
+  "Atomically replaces the API key. Returns the credential, not the key.
+   Throws an incorrect anomaly if credential is not a KeyCredential."
   [^KeyCredential credential key]
+  (when-not (key-credential? credential)
+    (anomaly/incorrect! "Expected a KeyCredential"))
   (reset! (.-state credential) (checked-key key))
   credential)
 

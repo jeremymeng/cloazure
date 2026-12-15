@@ -24,18 +24,18 @@
 
 (defn- fail!
   [category reason message data cause]
-  (throw (ex-info message
-                  (assoc data
-                         :cognitect.anomalies/category category
-                         :cognitect.anomalies/message message
-                         :cloazure.descriptor/reason reason)
-                  cause)))
+  (anomaly/fail! category message (assoc data :cloazure.descriptor/reason reason) cause))
 
-(def ^:private http-client
+(def ^:private default-client
   (delay (-> (HttpClient/newBuilder)
              (.followRedirects HttpClient$Redirect/NORMAL)
              (.connectTimeout (Duration/ofSeconds 30))
              .build)))
+
+(defn ^:no-doc http-client
+  "Shared HTTP client for descriptor and TypeSpec fetches."
+  ^HttpClient []
+  @default-client)
 
 (def ^:private ^:dynamic *getenv*
   (fn [k] (System/getenv ^String k)))
@@ -53,7 +53,7 @@
                   true .build)
         ^HttpResponse response
         (try
-          (.send ^HttpClient @http-client ^HttpRequest request (HttpResponse$BodyHandlers/ofByteArray))
+          (.send (http-client) ^HttpRequest request (HttpResponse$BodyHandlers/ofByteArray))
           (catch IOException e
             (fail! anomaly/unavailable :fetch-failed (str "Could not fetch " url)
                    {:cloazure.descriptor/url url} e))

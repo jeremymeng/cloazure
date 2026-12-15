@@ -9,22 +9,10 @@
             [cloazure.identity.cli :as cli]
             [cloazure.identity.managed-identity :as mi]
             [clojure.string :as str])
-  (:import (java.util.concurrent CompletableFuture CompletionException ExecutionException)
+  (:import (java.util.concurrent CompletableFuture)
            (java.util.function BiConsumer)))
 
 (set! *warn-on-reflection* true)
-
-(defn- unwrap [error]
-  (loop [^Throwable error error]
-    (if-let [cause (when (or (instance? CompletionException error)
-                             (instance? ExecutionException error))
-                     (.getCause error))]
-      (recur cause)
-      error)))
-
-(defn- failure [category message]
-  (ex-info message {:cognitect.anomalies/category category
-                    :cognitect.anomalies/message message}))
 
 (defn- nonblank? [s]
   (and (string? s) (not (str/blank? s))))
@@ -47,7 +35,7 @@
    silently authenticate as the node's managed identity."
   [env]
   (failing (if (nonblank? (get env "AZURE_FEDERATED_TOKEN_FILE"))
-             (failure anomaly/unsupported workload-identity-unsupported)
+             (anomaly/exception anomaly/unsupported workload-identity-unsupported)
              (chained/unavailable "Workload identity is not configured: AZURE_FEDERATED_TOKEN_FILE is not set"))))
 
 (defn- continue-on
@@ -72,7 +60,7 @@
                        (reify BiConsumer
                          (accept [_ value error]
                            (if error
-                             (.completeExceptionally result (convert (unwrap error)))
+                             (.completeExceptionally result (convert (future/unwrap error)))
                              (.complete result value)))))
         (.whenComplete result
                        (reify BiConsumer
@@ -124,11 +112,11 @@
   ([] (default-credential {}))
   ([options]
    (when-not (map? options)
-     (throw (failure anomaly/incorrect "Default credential options must be a map")))
+     (anomaly/incorrect! "Default credential options must be a map"))
    (let [{:keys [environment managed-identity]} options
          _ (when-not (and (or (nil? environment) (map? environment))
                           (or (nil? managed-identity) (map? managed-identity)))
-             (throw (failure anomaly/incorrect ":environment and :managed-identity must be maps")))
+             (anomaly/incorrect! ":environment and :managed-identity must be maps"))
          env (or environment (into {} (System/getenv)))
          cli-options (select-keys options [:tenant-id :additionally-allowed-tenants
                                            :process-timeout-ms :process-runner])

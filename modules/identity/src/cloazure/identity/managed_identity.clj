@@ -6,32 +6,28 @@
             [cloazure.core.credential :as credential]
             [cloazure.core.errors :as errors]
             [cloazure.core.future :as future]
+            [cloazure.core.http :as http]
             [cloazure.core.pipeline :as pipeline]
             [cloazure.core.protocols :as protocols]
+            [cloazure.core.serde.body :as body]
             [cloazure.core.serde.json :as json]
+            [cloazure.core.util :as util]
             [cloazure.http.jdk :as jdk]
             [clojure.string :as str])
-  (:import (java.io InputStream)
-           (java.net URI)
+  (:import (java.net URI)
            (java.nio.charset StandardCharsets)
            (java.nio.file Files LinkOption Path)
-           (java.time Duration Instant OffsetDateTime ZonedDateTime)
+           (java.time Duration Instant OffsetDateTime)
            (java.time.format DateTimeFormatter)
            (java.util.concurrent CompletableFuture)
            (java.util.function BiConsumer Supplier)))
 
 (set! *warn-on-reflection* true)
 
-(defn- failure [category message]
-  (ex-info message {:cognitect.anomalies/category category
-                    :cognitect.anomalies/message message}))
-
 (defn- not-available
   "An unavailable failure marked so credential chains try the next credential."
   [message]
-  (ex-info message {:cognitect.anomalies/category anomaly/unavailable
-                    :cognitect.anomalies/message message
-                    :cloazure/credential-unavailable true}))
+  (anomaly/exception anomaly/unavailable message {:cloazure/credential-unavailable true}))
 
 (def ^:private no-identity "Managed identity is unavailable: IMDS has no assigned identity")
 (def ^:private no-probe-response "Managed identity is unavailable: IMDS did not respond to the probe")
@@ -44,12 +40,12 @@
 
 (defn- checked-resource [{:keys [scopes claims tenant-id]}]
   (when-not (and (vector? scopes) (= 1 (count scopes)) (nonblank? (first scopes)))
-    (throw (failure anomaly/incorrect "Managed identity requires exactly one nonblank scope")))
+    (anomaly/incorrect! "Managed identity requires exactly one nonblank scope"))
   (when (or (some? claims) (some? tenant-id))
-    (throw (failure anomaly/unsupported "Managed identity does not support claims or tenant overrides")))
+    (anomaly/fail! anomaly/unsupported "Managed identity does not support claims or tenant overrides"))
   (let [resource (str/replace (first scopes) #"/\.default$" "")]
     (when (str/blank? resource)
-      (throw (failure anomaly/incorrect "Managed identity requires a nonblank resource")))
+      (anomaly/incorrect! "Managed identity requires a nonblank resource"))
     resource))
 
 (defn- async-work [token f]
@@ -66,7 +62,7 @@
    (cond
      (integer? value) (long value)
      (and (string? value) (re-matches #"\d+" value)) (Long/parseLong value)
-     :else (throw (failure anomaly/fault "Managed identity returned an invalid token expiry")))))
+     :else (anomaly/fault! "Managed identity returned an invalid token expiry"))))
 
 (defn- expiry ^Instant [value]
   (if (and (string? value) (not (re-matches #"\d+" value)))
@@ -86,32 +82,28 @@
                     (expiry expiry-value)
                     (.plusSeconds ^Instant now (Long/parseLong (str (get data "expires_in")))))]
       (when-not (and (nonblank? token) (.isAfter expires now))
-        (throw (failure anomaly/fault "Managed identity returned an invalid token")))
+        (anomaly/fault! "Managed identity returned an invalid token"))
       (when (and (= :arc source) selector)
         (let [echo (case selector
                      :client-id (get data "client_id")
                      :object-id (get data "object_id")
                      :resource-id (or (get data "msi_res_id") (get data "mi_res_id")))]
           (when-not (and (string? echo) (.equalsIgnoreCase ^String value echo))
-            (throw (failure anomaly/unsupported "Azure Arc did not honour the requested identity")))))
+            (anomaly/fail! anomaly/unsupported "Azure Arc did not honour the requested identity"))))
       (let [lifetime (.getSeconds (Duration/between now expires))]
         (cond-> {:token token :expires-on expires}
           (> lifetime 7200) (assoc :refresh-on (.plusSeconds ^Instant now (quot lifetime 2))))))
     (catch clojure.lang.ExceptionInfo error
       (let [category (:cognitect.anomalies/category (ex-data error))]
-        (throw (if (#{anomaly/unsupported anomaly/unavailable anomaly/interrupted} category)
-                 (failure category "Managed identity response could not be accepted")
-                 (failure anomaly/fault "Managed identity returned an invalid token response")))))
+        (if (#{anomaly/unsupported anomaly/unavailable anomaly/interrupted} category)
+          (anomaly/fail! category "Managed identity response could not be accepted")
+          (anomaly/fault! "Managed identity returned an invalid token response"))))
     (catch Exception _
       ;; JSON parser causes may contain token contents. Never retain them.
-      (throw (failure anomaly/fault "Managed identity returned an invalid token response")))))
-
-(defn- discard! [response]
-  (when (instance? InputStream (:body response))
-    (.close ^InputStream (:body response))))
+      (anomaly/fault! "Managed identity returned an invalid token response"))))
 
 (defn- service-error [response source]
-  (discard! response)
+  (body/discard! response)
   (let [error (errors/response->ex-info {:status (:status response) :headers {}})
         unavailable? (and (= :imds source) (#{400 404} (:status response)))
         message (if unavailable?
@@ -128,10 +120,10 @@
       (when-not (and (#{"http" "https"} (.getScheme uri))
                      (.getHost uri) (nil? (.getUserInfo uri))
                      (nil? (.getRawQuery uri)) (nil? (.getFragment uri)))
-        (throw (failure anomaly/incorrect "Invalid managed identity endpoint")))
+        (anomaly/incorrect! "Invalid managed identity endpoint"))
       uri)
     (catch Exception _
-      (throw (failure anomaly/incorrect "Invalid managed identity endpoint")))))
+      (anomaly/incorrect! "Invalid managed identity endpoint"))))
 
 (defn- imds-url [env]
   (let [override (get env "AZURE_POD_IDENTITY_AUTHORITY_HOST")
@@ -141,7 +133,7 @@
                                  override))]
     (when-not (and (#{"" "/"} (.getRawPath base))
                    (or (= -1 (.getPort base)) (<= 1 (.getPort base) 65535)))
-      (throw (failure anomaly/incorrect "AZURE_POD_IDENTITY_AUTHORITY_HOST must be an HTTP(S) base URL")))
+      (anomaly/incorrect! "AZURE_POD_IDENTITY_AUTHORITY_HOST must be an HTTP(S) base URL"))
     (str (.resolve base "/metadata/identity/oauth2/token"))))
 
 (defn- challenge-secret [header ^Path root]
@@ -149,7 +141,7 @@
     (let [[_ quoted unquoted] (when (string? header)
                                 (re-matches #"(?i)Basic\s+realm=(?:\"([^\"\r\n]+)\"|([^\"\r\n]+))" header))
           raw (or quoted unquoted)
-          _ (when-not raw (throw (failure anomaly/fault "Invalid Azure Arc challenge")))
+          _ (when-not raw (anomaly/fault! "Invalid Azure Arc challenge"))
           path (Path/of ^String raw (make-array String 0))
           root (.toRealPath root (make-array LinkOption 0))
           canonical (.toRealPath path (make-array LinkOption 0))]
@@ -157,17 +149,17 @@
                      (= root (.getParent canonical))
                      (str/ends-with? (str (.getFileName canonical)) ".key")
                      (Files/isRegularFile canonical (make-array LinkOption 0)))
-        (throw (failure anomaly/fault "Invalid Azure Arc challenge file")))
+        (anomaly/fault! "Invalid Azure Arc challenge file"))
       (with-open [in (Files/newInputStream canonical (into-array java.nio.file.OpenOption [LinkOption/NOFOLLOW_LINKS]))]
         (let [bytes (.readNBytes in 4097)
               secret (String. bytes StandardCharsets/UTF_8)]
           (when-not (and (<= 1 (alength bytes) 4096)
                          (not (str/blank? secret))
                          (not (re-find #"[\r\n]" secret)))
-            (throw (failure anomaly/fault "Invalid Azure Arc challenge file")))
+            (anomaly/fault! "Invalid Azure Arc challenge file"))
           secret)))
     (catch Exception _
-      (throw (failure anomaly/fault "Invalid or unreadable Azure Arc challenge file")))))
+      (anomaly/fault! "Invalid or unreadable Azure Arc challenge file"))))
 
 (defn- sleep [token ms]
   (let [timer (future/delay ms)
@@ -176,18 +168,8 @@
     timer))
 
 (defn- retry-delay [response n]
-  (let [headers (:headers response)
-        retry-after (get headers "retry-after")]
-    (min 60000
-         (or (when (and (string? retry-after) (re-matches #"\d+" retry-after))
-               (* 1000.0 (Double/parseDouble retry-after)))
-             (when (string? retry-after)
-               (try
-                 (max 0 (- (.toEpochMilli (.toInstant (ZonedDateTime/parse retry-after
-                                                                           DateTimeFormatter/RFC_1123_DATE_TIME)))
-                           (System/currentTimeMillis)))
-                 (catch Exception _ nil)))
-             (if (= 410 (:status response)) 10000 (* 800 (bit-shift-left 1 n)))))))
+  (min 60000 (or (http/retry-after-ms response)
+                 (if (= 410 (:status response)) 10000 (* 800 (bit-shift-left 1 n))))))
 
 (defn- retry-send [send request source]
   (let [token (get-in request [:cloazure/ctx :cancel])]
@@ -208,7 +190,7 @@
                        limit (if (and imds? (= 410 status)) 7 3)]
                    (if (and retry? (< n limit) (not (cancel/cancelled? token)))
                      (let [ms (long (retry-delay response n))]
-                       (discard! response)
+                       (body/discard! response)
                        (future/then (sleep token ms) (fn [_] (attempt (inc n)))))
                      (if error (future/failed error) response))))))]
       (attempt 0))))
@@ -219,7 +201,7 @@
         arc (get env "IMDS_ENDPOINT")]
     (cond
       (nonblank? (get env "IDENTITY_SERVER_THUMBPRINT"))
-      (throw (failure anomaly/unsupported "Service Fabric managed identity is not supported"))
+      (anomaly/fail! anomaly/unsupported "Service Fabric managed identity is not supported")
 
       (and (nonblank? endpoint) (nonblank? header))
       {:source :app-service :url (str (checked-endpoint endpoint))
@@ -238,17 +220,17 @@
        :headers {"metadata" "true"} :api-version "2018-02-01"})))
 
 (defn- arc-directory ^Path [env]
-  (let [os (str/lower-case (System/getProperty "os.name"))]
+  (let [os (util/lower-case (System/getProperty "os.name"))]
     (cond
       (str/includes? os "win")
       (if-let [program-data (get env "ProgramData")]
         (Path/of ^String program-data (into-array String ["AzureConnectedMachineAgent" "Tokens"]))
-        (throw (failure anomaly/unavailable "Azure Arc token directory is unavailable")))
+        (anomaly/fail! anomaly/unavailable "Azure Arc token directory is unavailable"))
 
       (str/includes? os "linux")
       (Path/of "/var/opt/azcmagent/tokens" (make-array String 0))
 
-      :else (throw (failure anomaly/unsupported "Azure Arc requires Windows or Linux")))))
+      :else (anomaly/fail! anomaly/unsupported "Azure Arc requires Windows or Linux"))))
 
 (defn- selector-query [source selector value]
   (when selector
@@ -289,7 +271,7 @@
    (fn [response]
      (if (and (= :arc source) (= 401 (:status response)))
        (let [challenge (get-in response [:headers "www-authenticate"])
-             _ (discard! response)
+             _ (body/discard! response)
              token (get-in request [:cloazure/ctx :cancel])]
          (future/then
           (async-work token #(challenge-secret challenge (arc-directory env)))
@@ -319,21 +301,21 @@
   ([] (managed-identity {}))
   ([options]
    (when-not (map? options)
-     (throw (failure anomaly/incorrect "Managed identity options must be a map")))
+     (anomaly/incorrect! "Managed identity options must be a map"))
    (let [{:keys [http-client environment client-id object-id resource-id probe-imds?]} options
          _ (when-not (and (or (nil? environment) (map? environment))
                           (or (nil? probe-imds?) (boolean? probe-imds?)))
-             (throw (failure anomaly/incorrect "Invalid managed identity environment or probe option")))
+             (anomaly/incorrect! "Invalid managed identity environment or probe option"))
          env (or environment (into {} (System/getenv)))
          selected (filter (comp some? val) {:client-id client-id :object-id object-id
                                             :resource-id resource-id})
          _ (when-not (and (<= (count selected) 1) (every? (comp nonblank? val) selected))
-             (throw (failure anomaly/incorrect "Specify at most one nonblank managed identity selector")))
+             (anomaly/incorrect! "Specify at most one nonblank managed identity selector"))
          [selector value] (first selected)
          {:keys [source url headers api-version]} (detect-source env)
          transport (or http-client (jdk/http-client {:connect-timeout-ms 1000 :read-timeout-ms 10000}))
          _ (when-not (satisfies? protocols/HttpClient transport)
-             (throw (failure anomaly/incorrect ":http-client must implement HttpClient")))
+             (anomaly/incorrect! ":http-client must implement HttpClient"))
          send #(protocols/send! transport %)
          probe (pipeline/build-pipeline [] transport)
          ;; Like the other SDKs, stop probing once IMDS has answered.
@@ -360,7 +342,7 @@
                                     (assoc-in [:cloazure/ctx :try-timeout-ms] 1000)))
                          #(future/failed (probe-failure %)))
                         (fn [response]
-                          (discard! response)
+                          (body/discard! response)
                           (reset! imds-answered? true)
                           (fetch)))
                        (fetch))
@@ -373,9 +355,9 @@
        (get-token [_ token-request]
          (try
            (when-not (map? token-request)
-             (throw (failure anomaly/incorrect "Token request must be a map")))
+             (anomaly/incorrect! "Token request must be a map"))
            (when-not (or (nil? (:cloazure/ctx token-request)) (map? (:cloazure/ctx token-request)))
-             (throw (failure anomaly/incorrect ":cloazure/ctx must be a map")))
+             (anomaly/incorrect! ":cloazure/ctx must be a map"))
            (let [resource (checked-resource token-request)]
              (run {:method :get :url url :headers headers
                    :query (merge {"api-version" api-version "resource" resource}

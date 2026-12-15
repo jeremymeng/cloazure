@@ -209,6 +209,9 @@
     (is (= "/search/a%2Cb,c%20d"
            (:path (codec/encode-request edge :search {} {:segments ["a,b" "c d"]})))
         "array items are escaped individually and joined with a literal comma")
+    (is (= "/search/%C3%A9%2F"
+           (:path (codec/encode-request edge :search {} {:segments ["\u00e9/"]})))
+        "each UTF-8 byte is escaped using two uppercase hex digits")
     (let [{:keys [query headers]} (codec/encode-request edge :search {} {:segments [] :csv [] :multi [] :enabled false})]
       (is (= {"csv" "" "multi" [] "enabled" "false"} query))
       (is (= {} headers)))

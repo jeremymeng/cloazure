@@ -2,10 +2,26 @@
   "Reads wire bodies (ADR 0002): byte[], String, InputStream, a zero-arg
   function returning a fresh InputStream, or nil. Strings are UTF-8."
   (:require [cloazure.core.anomaly :as anomaly])
-  (:import (java.io ByteArrayInputStream InputStream)
+  (:import (java.io ByteArrayInputStream Closeable InputStream)
            (java.nio.charset StandardCharsets)))
 
 (set! *warn-on-reflection* true)
+
+(defn close!
+  "Closes an already-open body without opening a stream or calling a factory."
+  [body]
+  (when (instance? Closeable body)
+    (.close ^Closeable body)))
+
+(defn discard!
+  "Closes the body of an unused wire response without reading it."
+  [response]
+  (close! (:body response)))
+
+(defn replayable?
+  "True if the request body may be sent more than once."
+  [body]
+  (or (nil? body) (string? body) (bytes? body) (fn? body)))
 
 (defn input-stream
   "Returns an InputStream over a wire body, or nil for a nil body. The caller
@@ -17,10 +33,7 @@
     (bytes? body) (ByteArrayInputStream. ^bytes body)
     (string? body) (ByteArrayInputStream. (.getBytes ^String body StandardCharsets/UTF_8))
     (fn? body) (input-stream (body))
-    :else (throw (ex-info "Unsupported wire body type"
-                          {:cognitect.anomalies/category anomaly/incorrect
-                           :cognitect.anomalies/message "Unsupported wire body type"
-                           :cloazure.serde/body-type (type body)}))))
+    :else (anomaly/incorrect! "Unsupported wire body type" {:cloazure.serde/body-type (type body)})))
 
 (defn ->bytes
   "Reads a wire body fully into a byte array, closing any stream. nil stays nil."

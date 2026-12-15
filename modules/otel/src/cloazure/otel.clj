@@ -9,8 +9,9 @@
    traceparent header. Only the OpenTelemetry API is used: without an
    OpenTelemetry SDK (or with GlobalOpenTelemetry unset) spans are no-ops and
    no header is sent."
-  (:require [cloazure.core.policies.logging :as logging]
-            [clojure.java.io :as io]
+  (:require [cloazure.core.future :as future]
+            [cloazure.core.policies.logging :as logging]
+            [cloazure.core.util :as util]
             [clojure.string :as str])
   (:import (io.opentelemetry.api GlobalOpenTelemetry OpenTelemetry)
            (io.opentelemetry.api.common AttributeKey)
@@ -18,10 +19,9 @@
            (io.opentelemetry.api.trace.propagation W3CTraceContextPropagator)
            (io.opentelemetry.context Context ContextKey Scope)
            (io.opentelemetry.context.propagation TextMapPropagator TextMapSetter)
-           (java.io InputStream)
            (java.net URI)
-           (java.util HashMap Locale Map Properties)
-           (java.util.concurrent CompletableFuture CompletionException ExecutionException)
+           (java.util HashMap Map)
+           (java.util.concurrent CompletableFuture)
            (java.util.function BiConsumer)))
 
 (set! *warn-on-reflection* true)
@@ -31,13 +31,7 @@
   "cloazure")
 
 (def ^:private version
-  (delay
-    (or (when-let [resource (io/resource "META-INF/maven/io.github.jeremymeng/cloazure-otel/pom.properties")]
-          (try
-            (with-open [in (io/input-stream resource)]
-              (.getProperty (doto (Properties.) (.load ^InputStream in)) "version"))
-            (catch Exception _ nil)))
-        "dev")))
+  (delay (util/module-version "cloazure-otel")))
 
 (def ^:private resource-provider-namespace (AttributeKey/stringKey "azure.resource_provider.namespace"))
 (def ^:private client-request-id-key (AttributeKey/stringKey "azure.client.request.id"))
@@ -59,20 +53,13 @@
   (reify TextMapSetter
     (set [_ carrier k v]
       (when carrier
-        (.put ^Map carrier (.toLowerCase ^String k Locale/ROOT) v)))))
-
-(defn- unwrap
-  [^Throwable error]
-  (if (and (or (instance? CompletionException error) (instance? ExecutionException error))
-           (.getCause error))
-    (recur (.getCause error))
-    error))
+        (.put ^Map carrier (util/lower-case k) v)))))
 
 (defn- exception-type
   "error.type for a failure: the anomaly category when there is one (e.g.
    cognitect.anomalies/unavailable), otherwise the exception class name."
   [error]
-  (let [error (unwrap error)]
+  (let [error (future/unwrap error)]
     (if-let [category (:cognitect.anomalies/category (ex-data error))]
       (subs (str category) 1)
       (.getName (class error)))))
@@ -114,14 +101,7 @@
                       (end-span! span (CompletableFuture/failedFuture t) false)
                       (throw t)))]
     (if (instance? CompletableFuture result)
-      (let [out (CompletableFuture.)]
-        (.whenComplete (end-span! span result response-attributes?)
-                       (reify BiConsumer
-                         (accept [_ response error]
-                           (if error
-                             (.completeExceptionally out (unwrap error))
-                             (.complete out response)))))
-        out)
+      (future/pipe! (end-span! span result response-attributes?) (CompletableFuture.))
       (do (.end span) result))))
 
 (defn- check-options
@@ -186,7 +166,7 @@
   [^URI uri]
   (if (not= -1 (.getPort uri))
     (.getPort uri)
-    (case (some-> (.getScheme uri) (.toLowerCase Locale/ROOT))
+    (case (some-> (.getScheme uri) util/lower-case)
       "https" 443
       "http" 80
       nil)))
@@ -208,7 +188,7 @@
          tracer (tracer-fn open-telemetry)
          ^TextMapPropagator propagator (or propagator (W3CTraceContextPropagator/getInstance))
          query-allowed (into logging/default-allowed-query-params
-                             (map #(str/lower-case %)) additional-allowed-query-params)]
+                             (map util/lower-case) additional-allowed-query-params)]
      (fn [next]
        (fn [request]
          (let [parent (parent-context request)

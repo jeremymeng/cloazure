@@ -97,6 +97,9 @@
            [{"x-ms-retry-after-ms" "20" "retry-after" "30"} 20]
            [{"retry-after" "soon"} 800]
            [{"retry-after-ms" "-5"} 800]
+           [{"retry-after-ms" "9223372036854775808" "x-ms-retry-after-ms" "10"} 10]
+           [{"retry-after" "9223372036854775807"} 800]
+           [{"retry-after" "9223372036854775808"} 800]
            [{"retry-after" "120"} 60000]]]
     (testing headers
       (let [clock (fake-clock)

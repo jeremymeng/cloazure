@@ -30,10 +30,7 @@
 
 (defn- incorrect!
   [message data]
-  (throw (ex-info message (assoc data
-                                 :cognitect.anomalies/category anomaly/incorrect
-                                 :cognitect.anomalies/message message
-                                 :cloazure.descriptor/reason :invalid-config))))
+  (anomaly/incorrect! message (assoc data :cloazure.descriptor/reason :invalid-config)))
 
 (defn- read-config
   [file]

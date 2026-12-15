@@ -292,10 +292,13 @@
       (let [[_ requests] (acquire {} (concat (repeat 7 {:status 410}) [token-response]))]
         (is (= 8 (count requests)))
         (is (= (vec (repeat 7 10000)) @delays)))
-      (reset! delays [])
-      (let [[_ requests] (acquire {} [{:status 429 :headers {"retry-after" "999"}} token-response])]
-        (is (= 2 (count requests)))
-        (is (= [60000] @delays)))
+      (doseq [[headers expected] [[{"retry-after" "999"} 60000]
+                                  [{"retry-after-ms" "12.5" "x-ms-retry-after-ms" "50" "retry-after" "1"} 13]
+                                  [{"retry-after-ms" "invalid" "x-ms-retry-after-ms" "50" "retry-after" "1"} 50]]]
+        (reset! delays [])
+        (let [[_ requests] (acquire {} [{:status 429 :headers headers} token-response])]
+          (is (= 2 (count requests)))
+          (is (= [expected] @delays))))
       (let [[error requests] (request-error {} (repeat 4 {:status 503}) scopes)]
         (is (= 4 (count requests)))
         (is (= anomaly/busy (:cognitect.anomalies/category (ex-data error)))))

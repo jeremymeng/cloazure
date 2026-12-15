@@ -3,18 +3,12 @@
    operation's descriptor lro metadata into a cloazure.core.lro spec and
    decodes the final result with the model codec. Use it through
    cloazure.client/begin, begin-async and wait."
-  (:require [cloazure.core.anomaly :as anomaly]
+  (:require [cloazure.core.anomaly :as anomaly :refer [fail!]]
             [cloazure.core.serde.json :as json]
             [cloazure.descriptor.codec :as codec])
   (:import (clojure.lang IObj)))
 
 (set! *warn-on-reflection* true)
-
-(defn- fail!
-  [category message data]
-  (throw (ex-info message (merge {:cognitect.anomalies/category category
-                                  :cognitect.anomalies/message message}
-                                 data))))
 
 (defn declared-statuses
   "The statuses an operation declares, as a set."

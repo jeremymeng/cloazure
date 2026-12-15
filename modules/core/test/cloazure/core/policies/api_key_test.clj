@@ -144,3 +144,11 @@
   (doseq [bad [nil "" "has space" "line\nbreak"]]
     (is (thrown? ExceptionInfo (credential/key-credential bad)))
     (is (thrown? ExceptionInfo (credential/update-key! (credential/key-credential "k") bad)))))
+
+(deftest rotation-requires-a-key-credential
+  (doseq [invalid [nil "raw-key" {}]]
+    (let [error (try (credential/update-key! invalid "new-secret")
+                     (catch ExceptionInfo error error))]
+      (is (= {:cognitect.anomalies/category :cognitect.anomalies/incorrect
+              :cognitect.anomalies/message "Expected a KeyCredential"}
+             (ex-data error))))))

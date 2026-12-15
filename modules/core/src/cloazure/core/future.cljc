@@ -6,7 +6,7 @@
   #?(:clj (:import (clojure.lang ExceptionInfo)
                    (java.util.concurrent CancellationException CompletableFuture CompletionException
                                          ExecutionException TimeUnit TimeoutException)
-                   (java.util.function BiFunction Function))))
+                   (java.util.function BiConsumer BiFunction Function))))
 
 #?(:clj (set! *warn-on-reflection* true))
 
@@ -22,13 +22,28 @@
        ^CompletableFuture [^Throwable error]
        (CompletableFuture/failedFuture error))
 
-     (defn- unwrap [error]
+     (defn unwrap
+       "Returns the cause after peeling ExecutionException and
+        CompletionException wrappers that have causes."
+       ^Throwable [error]
        (loop [^Throwable cause error]
          (if-let [inner (when (or (instance? CompletionException cause)
                                   (instance? ExecutionException cause))
                           (.getCause cause))]
            (recur inner)
            cause)))
+
+     (defn pipe!
+       "Completes target with source's value or unwrapped failure and returns
+        target. Cancelling target does not cancel source."
+       ^CompletableFuture [^CompletableFuture source ^CompletableFuture target]
+       (.whenComplete source
+                      (reify BiConsumer
+                        (accept [_ value error]
+                          (if error
+                            (.completeExceptionally target (unwrap error))
+                            (.complete target value)))))
+       target)
 
      (defn- as-ex-info [error]
        (if (or (instance? ExceptionInfo error) (instance? Error error))
@@ -38,9 +53,7 @@
                                      (instance? CancellationException error) [anomaly/interrupted "Operation cancelled"]
                                      :else [anomaly/fault "Operation failed"])
                message (or (ex-message error) fallback)]
-           (ex-info message {:cognitect.anomalies/category category
-                             :cognitect.anomalies/message message}
-                    error))))
+           (anomaly/exception category message nil error))))
 
      (defn then
        "Calls f on successful completion of future. Returns a CompletableFuture

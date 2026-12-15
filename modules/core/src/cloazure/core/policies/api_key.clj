@@ -5,16 +5,12 @@
             [cloazure.core.errors :as errors]
             [cloazure.core.future :as future]
             [cloazure.core.policies.auth :as auth]
+            [cloazure.core.util :as util]
             [clojure.string :as str])
   (:import (java.io IOException)
-           (java.util Locale)
            (java.util.concurrent CancellationException TimeoutException)))
 
 (set! *warn-on-reflection* true)
-
-(defn- failure [category message]
-  (ex-info message {:cognitect.anomalies/category category
-                    :cognitect.anomalies/message message}))
 
 (defn- protect-response [response header redact]
   (cond-> (errors/with-error-body-redactor response redact)
@@ -26,13 +22,13 @@
 
 (defn- safe-error [error redact]
   ;; A downstream exception can carry the authenticated request in its data or cause.
-  (failure (or (:cognitect.anomalies/category (ex-data error))
-               (cond
-                 (instance? CancellationException error) anomaly/interrupted
-                 (or (instance? IOException error) (instance? TimeoutException error)) anomaly/unavailable
-                 (instance? IllegalArgumentException error) anomaly/incorrect
-                 :else anomaly/fault))
-           (redact (or (ex-message error) "API-key request failed"))))
+  (anomaly/exception (or (:cognitect.anomalies/category (ex-data error))
+                         (cond
+                           (instance? CancellationException error) anomaly/interrupted
+                           (or (instance? IOException error) (instance? TimeoutException error)) anomaly/unavailable
+                           (instance? IllegalArgumentException error) anomaly/incorrect
+                           :else anomaly/fault))
+                     (redact (or (ex-message error) "API-key request failed"))))
 
 (defn- send-authorized [next request header key]
   (let [redact #(str/replace % key "REDACTED")
@@ -52,14 +48,14 @@
    is case-insensitive. With :insecure-allow-credential-with-http? true, sends
    the key in clear text on HTTP; otherwise requires HTTPS. On cross-origin
    redirects within a pipeline call, removes the header instead of setting it."
-  [credential {:keys [header insecure-allow-credential-with-http?]}]
+  [credential {:keys [header insecure-allow-credential-with-http?] :as options}]
   (when-not (credential/key-credential? credential)
-    (throw (failure anomaly/incorrect "API-key auth needs a KeyCredential")))
+    (anomaly/incorrect! "API-key auth needs a KeyCredential"))
   (when-not (and (string? header) (re-matches #"[!#$%&'*+.^_`|~0-9A-Za-z-]+" header))
-    (throw (failure anomaly/incorrect "API-key auth requires a valid HTTP header name")))
-  (when-not (or (nil? insecure-allow-credential-with-http?) (boolean? insecure-allow-credential-with-http?))
-    (throw (failure anomaly/incorrect ":insecure-allow-credential-with-http? must be a boolean")))
-  (let [header (.toLowerCase ^String header Locale/ROOT)
+    (anomaly/incorrect! "API-key auth requires a valid HTTP header name"))
+  (anomaly/check-options! options [[:insecure-allow-credential-with-http? boolean?
+                                    ":insecure-allow-credential-with-http? must be a boolean"]])
+  (let [header (util/lower-case header)
         check-origin (auth/origin-check)]
     (fn [next]
       (fn [request]
@@ -72,4 +68,4 @@
             (send-authorized next request header (credential/key-value credential))
 
             :else
-            (future/failed (failure anomaly/incorrect "API-key authentication requires an HTTPS URL"))))))))
+            (future/failed (anomaly/exception anomaly/incorrect "API-key authentication requires an HTTPS URL"))))))))

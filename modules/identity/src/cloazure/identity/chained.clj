@@ -9,14 +9,10 @@
             [cloazure.core.future :as future]
             [clojure.string :as str])
   (:import (clojure.lang ExceptionInfo)
-           (java.util.concurrent CompletableFuture CompletionException ExecutionException)
+           (java.util.concurrent CompletableFuture)
            (java.util.function BiConsumer)))
 
 (set! *warn-on-reflection* true)
-
-(defn- failure [category message]
-  (ex-info message {:cognitect.anomalies/category category
-                    :cognitect.anomalies/message message}))
 
 (defn credential-unavailable?
   "True if error is an unavailable anomaly carrying
@@ -34,14 +30,6 @@
   (ex-info message {:cognitect.anomalies/category anomaly/unavailable
                     :cognitect.anomalies/message message
                     :cloazure/credential-unavailable true}))
-
-(defn- unwrap [error]
-  (loop [^Throwable error error]
-    (if-let [cause (when (or (instance? CompletionException error)
-                             (instance? ExecutionException error))
-                     (.getCause error))]
-      (recur cause)
-      error)))
 
 (defn- attempt
   "A safe summary of one credential's failure. Keeps only the anomaly
@@ -120,7 +108,7 @@
                                         (let [p (credential/get-token cred request)]
                                           (if (instance? CompletableFuture p)
                                             p
-                                            (future/failed (failure anomaly/fault "Credential returned no CompletableFuture"))))
+                                            (future/failed (anomaly/exception anomaly/fault "Credential returned no CompletableFuture"))))
                                         (catch Exception e (future/failed e)))]
                           (reset! current pending)
                           (when (.isDone result) (.cancel ^CompletableFuture pending true))
@@ -136,7 +124,7 @@
                                      (.complete result value))
 
                                  :else
-                                 (let [error (unwrap error)
+                                 (let [error (future/unwrap error)
                                        attempts (conj attempts (attempt credential-name error))]
                                    (if (credential-unavailable? error)
                                      (step (inc i) attempts)
@@ -167,9 +155,9 @@
   ([credentials {:keys [sticky?] :as options}]
    (when-not (and (sequential? credentials) (seq credentials)
                   (every? #(satisfies? credential/TokenCredential %) credentials))
-     (throw (failure anomaly/incorrect "Expected a nonempty sequence of TokenCredentials")))
+     (anomaly/incorrect! "Expected a nonempty sequence of TokenCredentials"))
    (when-not (and (map? options) (or (nil? sticky?) (boolean? sticky?)))
-     (throw (failure anomaly/incorrect "Chained credential options must be a map with optional boolean :sticky?")))
+     (anomaly/incorrect! "Chained credential options must be a map with optional boolean :sticky?"))
    (chain "chained-credential"
           (vec (map-indexed (fn [i c] [(credential-name c i) c]) credentials))
           {:sticky? (boolean sticky?)})))

@@ -4,11 +4,13 @@
   (:require [clojure.java.io :as io]
             [clojure.string :as str]
             [cloazure.core.anomaly :as anomaly]
-            [cloazure.core.serde.json :as json])
+            [cloazure.core.serde.json :as json]
+            [cloazure.core.util :as util])
   (:import (java.io BufferedReader File IOException InputStreamReader)
            (java.net URI URLEncoder)
            (java.net.http HttpClient HttpRequest HttpRequest$BodyPublishers
                           HttpResponse HttpResponse$BodyHandlers)
+           (java.nio.charset StandardCharsets)
            (java.time Duration)
            (java.util.concurrent CompletableFuture TimeUnit TimeoutException)))
 
@@ -18,19 +20,15 @@
   "Pinned Azure.Sdk.Tools.TestProxy package version (ADR 0020)."
   "1.0.0-dev.20260521.2")
 
-(defn- failure [category message]
-  (ex-info message {:cognitect.anomalies/category category
-                    :cognitect.anomalies/message message}))
-
 (defn test-mode
   "Returns :playback (default), :record, or :live. Invalid modes fail closed.
    With no argument, reads CLOAZURE_TEST_MODE."
   ([] (test-mode (or (System/getenv "CLOAZURE_TEST_MODE") "playback")))
   ([mode]
    (let [mode (if (keyword? mode) mode
-                  (when (string? mode) (keyword (str/lower-case mode))))]
+                  (when (string? mode) (keyword (util/lower-case mode))))]
      (when-not (#{:record :playback :live} mode)
-       (throw (failure anomaly/incorrect "Test mode must be record, playback, or live")))
+       (anomaly/incorrect! "Test mode must be record, playback, or live"))
      mode)))
 
 (defn- tool-directory ^File []
@@ -57,15 +55,15 @@
                      (.inheritIO)
                      (.start))]
      (when-not (zero? (.waitFor process))
-       (throw (failure anomaly/unavailable "dotnet test-proxy installation failed")))
+       (anomaly/fail! anomaly/unavailable "dotnet test-proxy installation failed"))
      (.getAbsolutePath (tool-file directory)))))
 
 (defn- parse-uri ^URI [url]
   (when-not (string? url)
-    (throw (failure anomaly/incorrect "Expected an HTTP(S) URL")))
+    (anomaly/incorrect! "Expected an HTTP(S) URL"))
   (try (URI. ^String url)
        (catch java.net.URISyntaxException _
-         (throw (failure anomaly/incorrect "Invalid HTTP(S) URL")))))
+         (anomaly/incorrect! "Invalid HTTP(S) URL"))))
 
 (defn- proxy-uri ^URI [url]
   (let [uri (parse-uri url)]
@@ -74,7 +72,7 @@
                    (nil? (.getUserInfo uri))
                    (#{"" "/"} (.getPath uri))
                    (nil? (.getQuery uri)) (nil? (.getFragment uri)))
-      (throw (failure anomaly/incorrect "Test-proxy URL must be a loopback HTTP origin")))
+      (anomaly/incorrect! "Test-proxy URL must be a loopback HTTP origin"))
     uri))
 
 (defn stop-proxy!
@@ -85,7 +83,7 @@
     (when-not (.waitFor process 5 TimeUnit/SECONDS)
       (.destroyForcibly process)
       (when-not (.waitFor process 5 TimeUnit/SECONDS)
-        (throw (failure anomaly/unavailable "Test-proxy process did not stop"))))))
+        (anomaly/fail! anomaly/unavailable "Test-proxy process did not stop")))))
 
 (defn- admin!
   ([proxy path headers body] (admin! proxy "POST" path headers body))
@@ -104,7 +102,7 @@
          status (.statusCode response)]
      (when-not (<= 200 status 299)
       ;; Proxy error bodies can include the original request, including secrets.
-       (throw (failure anomaly/fault (str "Test-proxy " path " failed (HTTP " status ")"))))
+       (anomaly/fault! (str "Test-proxy " path " failed (HTTP " status ")")))
      response)))
 
 (defn start-proxy!
@@ -117,7 +115,7 @@
   ([{:keys [executable storage-root startup-timeout-ms]
      :or {storage-root "." startup-timeout-ms 30000}}]
    (when-not (pos-int? startup-timeout-ms)
-     (throw (failure anomaly/incorrect ":startup-timeout-ms must be positive")))
+     (anomaly/incorrect! ":startup-timeout-ms must be positive"))
    (let [installed (tool-file (tool-directory))
          executable (or executable (System/getenv "CLOAZURE_TEST_PROXY_EXE")
                         (when (.isFile installed) (.getAbsolutePath installed))
@@ -131,8 +129,8 @@
                              (doto (ProcessBuilder. command)
                                (.redirectErrorStream true)))
                             (catch IOException _
-                              (throw (failure anomaly/unavailable
-                                              "Cannot start test-proxy; call install-proxy! or set CLOAZURE_TEST_PROXY_EXE"))))
+                              (anomaly/fail! anomaly/unavailable
+                                             "Cannot start test-proxy; call install-proxy! or set CLOAZURE_TEST_PROXY_EXE")))
          ready (CompletableFuture.)
          reader (Thread.
                  ^Runnable
@@ -147,7 +145,7 @@
                            (recur))))
                      (finally
                        (.completeExceptionally
-                        ready (failure anomaly/unavailable "Test-proxy exited before becoming ready")))))
+                        ready (anomaly/exception anomaly/unavailable "Test-proxy exited before becoming ready")))))
                  "cloazure-test-proxy-output")]
      (.setDaemon reader true)
      (.start reader)
@@ -163,7 +161,7 @@
          (try (stop-proxy! {:process process})
               (catch Exception cleanup (.addSuppressed error cleanup)))
          (if (instance? TimeoutException error)
-           (throw (failure anomaly/unavailable "Timed out starting test-proxy"))
+           (anomaly/fail! anomaly/unavailable "Timed out starting test-proxy")
            (throw error)))))))
 
 (defn- nonblank? [s] (and (string? s) (not (str/blank? s))))
@@ -179,21 +177,21 @@
    disable a sanitizer."
   [type opts required optional]
   (when-not (map? opts)
-    (throw (failure anomaly/incorrect (str type " options must be a map"))))
+    (anomaly/incorrect! (str type " options must be a map")))
   (let [{:keys [condition]} opts
         fields (dissoc opts :condition)]
     (when-let [unknown (seq (remove (set (concat required optional)) (keys fields)))]
-      (throw (failure anomaly/incorrect (str type " does not accept " (str/join ", " unknown)))))
+      (anomaly/incorrect! (str type " does not accept " (str/join ", " unknown))))
     (doseq [k required]
       (when-not (nonblank? (get opts k))
-        (throw (failure anomaly/incorrect (str type " requires a nonblank " k)))))
+        (anomaly/incorrect! (str type " requires a nonblank " k))))
     (doseq [k optional]
       (when (and (contains? opts k) (not (string? (get opts k))))
-        (throw (failure anomaly/incorrect (str type " " k " must be a string")))))
+        (anomaly/incorrect! (str type " " k " must be a string"))))
     (when-not (or (not (contains? opts :condition))
                   (and (map? condition) (= #{:uri-regex} (set (keys condition)))
                        (nonblank? (:uri-regex condition))))
-      (throw (failure anomaly/incorrect (str type " :condition must be {:uri-regex \"...\"}"))))
+      (anomaly/incorrect! (str type " :condition must be {:uri-regex \"...\"}")))
     {:Name type
      :Body (cond-> (into {} (map (fn [[k v]] [(wire-keys k) v])) fields)
              condition (assoc :condition {:uriRegex (:uri-regex condition)}))}))
@@ -234,7 +232,7 @@
   [{:keys [headers] :as opts}]
   (when-not (and (sequential? headers) (seq headers) (every? nonblank? headers)
                  (not-any? #(str/includes? % ",") headers))
-    (throw (failure anomaly/incorrect "RemoveHeaderSanitizer requires :headers [\"name\" ...]")))
+    (anomaly/incorrect! "RemoveHeaderSanitizer requires :headers [\"name\" ...]"))
   (sanitizer "RemoveHeaderSanitizer"
              (-> opts (dissoc :headers) (assoc :headers-for-removal (str/join "," headers)))
              [:headers-for-removal] []))
@@ -244,7 +242,7 @@
    unless all of it matches pattern, so only allowed (synthetic) values survive."
   [pattern]
   (when-not (nonblank? pattern)
-    (throw (failure anomaly/incorrect "allow-only-regex requires a nonblank pattern")))
+    (anomaly/incorrect! "allow-only-regex requires a nonblank pattern"))
   (str "(?s)\\A(?!" pattern "\\z).*\\z"))
 
 (def default-sanitizers
@@ -276,14 +274,13 @@
 
 (defn- secret-sanitizers [secrets]
   (when-not (and (sequential? secrets) (every? #(and (string? %) (not (str/blank? %))) secrets))
-    (throw (failure anomaly/incorrect ":secrets must be a sequence of nonblank strings")))
+    (anomaly/incorrect! ":secrets must be a sequence of nonblank strings"))
   (for [secret (->> secrets
                     (mapcat (fn [^String secret]
-                              [secret
-                               (subs (json/encode-string secret) 1
-                                     (dec (count (json/encode-string secret))))
-                               (URLEncoder/encode secret "UTF-8")
-                               (str/replace (URLEncoder/encode secret "UTF-8") "+" "%20")]))
+                              (let [encoded-json (json/encode-string secret)
+                                    encoded-url (URLEncoder/encode secret StandardCharsets/UTF_8)]
+                                [secret (subs encoded-json 1 (dec (count encoded-json)))
+                                 encoded-url (str/replace encoded-url "+" "%20")])))
                     distinct
                     (sort-by count >))]
     (general-string-sanitizer {:target secret})))
@@ -294,7 +291,7 @@
                  (not (str/includes? path "\\"))
                  (not (str/includes? path ":"))
                  (not-any? #{".." "." ""} (str/split path #"/" -1)))
-    (throw (failure anomaly/incorrect "Recording file must be a relative slash-separated path without traversal")))
+    (anomaly/incorrect! "Recording file must be a relative slash-separated path without traversal"))
   path)
 
 (defn- central-sanitizer-ids? [ids]
@@ -327,7 +324,7 @@
   [proxy {:keys [mode recording-file secrets sanitizers remove-sanitizers]
           :or {secrets [] sanitizers [] remove-sanitizers []}}]
   (when-not (central-sanitizer-ids? remove-sanitizers)
-    (throw (failure anomaly/incorrect ":remove-sanitizers must be a sequence of central sanitizer IDs")))
+    (anomaly/incorrect! ":remove-sanitizers must be a sequence of central sanitizer IDs"))
   (let [mode (if (nil? mode) (test-mode) (test-mode mode))]
     (if (= :live mode)
       {:mode mode}
@@ -338,14 +335,14 @@
             id (.orElse (.firstValue (.headers ^HttpResponse response) "x-recording-id") nil)
             session {:mode mode :proxy proxy :recording-id id}]
         (when (str/blank? id)
-          (throw (failure anomaly/fault "Test-proxy did not return a recording ID")))
+          (anomaly/fault! "Test-proxy did not return a recording ID"))
         (try
           (admin! proxy "/Admin/AddSanitizers" {"x-recording-id" id} sanitizers)
           (when (seq removed)
             (let [response (admin! proxy "/Admin/RemoveSanitizers" {"x-recording-id" id}
                                    {:Sanitizers removed})]
               (when-not (= (set removed) (set (get (json/decode (.body ^HttpResponse response)) "Removed")))
-                (throw (failure anomaly/fault "Test-proxy did not confirm removal of the requested central sanitizers")))))
+                (anomaly/fault! "Test-proxy did not confirm removal of the requested central sanitizers"))))
           session
           (catch Exception error
             (try (stop-recording! session {:save? false})
@@ -362,13 +359,13 @@
     (let [origin (str/replace (str (proxy-uri (:url proxy))) #"/$" "")]
       (when-not (and (#{:record :playback} mode) (string? recording-id)
                      (not (str/blank? recording-id)))
-        (throw (failure anomaly/incorrect "Recording policy requires a started session")))
+        (anomaly/incorrect! "Recording policy requires a started session"))
       (fn [next]
         (fn [request]
           (let [uri (parse-uri (:url request))]
             (when-not (and (#{"http" "https"} (.getScheme uri))
                            (.getHost uri) (nil? (.getUserInfo uri)))
-              (throw (failure anomaly/incorrect "Recorded request must have an HTTP(S) URL without user info")))
+              (anomaly/incorrect! "Recorded request must have an HTTP(S) URL without user info"))
             (next (-> request
                       (assoc :url (str origin (.getRawPath uri)
                                        (when-let [query (.getRawQuery uri)] (str "?" query))))
@@ -376,7 +373,7 @@
                               (fn [headers]
                                 (merge
                                  (into {} (remove (fn [[k _]]
-                                                    (let [k (str/lower-case k)]
+                                                    (let [k (util/lower-case k)]
                                                       (or (= k "host")
                                                           (str/starts-with? k "x-recording-")))))
                                        headers)

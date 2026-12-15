@@ -3,18 +3,13 @@
   (:require [cloazure.core.anomaly :as anomaly]
             #?(:clj [cloazure.core.cancel :as cancel])
             #?(:clj [cloazure.core.future :as future])
-            #?(:clj [cloazure.core.protocols :as protocols]))
+            #?(:clj [cloazure.core.protocols :as protocols])
+            #?(:clj [cloazure.core.serde.body :as body]))
   #?(:clj (:import (clojure.lang ExceptionInfo)
-                   (java.io InputStream)
-                   (java.util.concurrent CancellationException CompletableFuture CompletionException
-                                         ExecutionException TimeUnit TimeoutException)
+                   (java.util.concurrent CancellationException CompletableFuture TimeUnit TimeoutException)
                    (java.util.function BiConsumer))))
 
 #?(:clj (set! *warn-on-reflection* true))
-
-(defn- incorrect [message]
-  (ex-info message {:cognitect.anomalies/category anomaly/incorrect
-                    :cognitect.anomalies/message message}))
 
 (def positions
   "Slots a user policy can name with :position."
@@ -43,9 +38,9 @@
   (when-not (and (vector? entries)
                  (every? entry? entries)
                  (= (count entries) (count (set (map :name entries)))))
-    (throw (incorrect (str "Pipeline entries must be a vector of uniquely named "
-                           "{:name :position :policy} maps with :position in "
-                           positions))))
+    (anomaly/incorrect! (str "Pipeline entries must be a vector of uniquely named "
+                             "{:name :position :policy} maps with :position in "
+                             positions)))
   entries)
 
 (defn assemble
@@ -59,11 +54,11 @@
   (when-not (and (map? sdk-policies)
                  (every? #(contains? sdk-positions %) (keys sdk-policies))
                  (sequential? user-entries))
-    (throw (incorrect (str "SDK policies must be keyed by " (set (keys sdk-positions))
-                           " and user policies must be a sequence"))))
+    (anomaly/incorrect! (str "SDK policies must be keyed by " (set (keys sdk-positions))
+                             " and user policies must be a sequence")))
   (when-not (every? entry? user-entries)
-    (throw (incorrect (str "User policies must be {:name :position :policy} maps with :position in "
-                           positions))))
+    (anomaly/incorrect! (str "User policies must be {:name :position :policy} maps with :position in "
+                             positions)))
   (let [by-position (group-by :position user-entries)]
     (check-entries
      (into []
@@ -76,10 +71,10 @@
 
 (defn- entry-index [entries policy-name]
   (or (first (keep-indexed #(when (= policy-name (:name %2)) %1) entries))
-      (throw (incorrect (str "No pipeline entry named " policy-name)))))
+      (anomaly/incorrect! (str "No pipeline entry named " policy-name))))
 
 (defn- insert-at [entries index entry]
-  (check-entries (vec (concat (subvec entries 0 index) [entry] (subvec entries index)))))
+  (check-entries (into (conj (subvec entries 0 index) entry) (subvec entries index))))
 
 (defn insert-before
   "Inserts entry immediately before the uniquely named anchor. Missing anchors
@@ -100,7 +95,7 @@
   [entries policy-name]
   (check-entries entries)
   (let [index (entry-index entries policy-name)]
-    (vec (concat (subvec entries 0 index) (subvec entries (inc index))))))
+    (into (subvec entries 0 index) (subvec entries (inc index)))))
 
 (defn replace-policy
   "Replaces the named entry in place, validating the resulting unique names."
@@ -110,33 +105,23 @@
 
 #?(:clj
    (do
-     (defn- request-error [^Throwable error]
-       (cond
-         (and (or (instance? CompletionException error) (instance? ExecutionException error))
-              (.getCause error))
-         (recur (.getCause error))
-
-         (instance? ExceptionInfo error) error
-         :else
-         (let [message (or (ex-message error) "Pipeline request failed")]
-           (ex-info message
-                    {:cognitect.anomalies/category (cond
-                                                     (instance? CancellationException error) anomaly/interrupted
-                                                     (instance? TimeoutException error) anomaly/unavailable
-                                                     :else anomaly/fault)
-                     :cognitect.anomalies/message message}
-                    error))))
+     (defn- request-error [error]
+       (let [error (future/unwrap error)]
+         (if (instance? ExceptionInfo error)
+           error
+           (anomaly/exception (cond
+                                (instance? CancellationException error) anomaly/interrupted
+                                (instance? TimeoutException error) anomaly/unavailable
+                                :else anomaly/fault)
+                              (or (ex-message error) "Pipeline request failed")
+                              nil error))))
 
      (defn- check-context [ctx]
-       (when-not (or (nil? (:cancel ctx)) (cancel/token? (:cancel ctx)))
-         (throw (incorrect ":cloazure/ctx :cancel must be a cloazure.core.cancel token")))
-       (when-not (or (nil? (:timeout-ms ctx)) (pos-int? (:timeout-ms ctx)))
-         (throw (incorrect ":cloazure/ctx :timeout-ms must be a positive integer"))))
+       (anomaly/check-options! ctx [[:cancel cancel/token? ":cloazure/ctx :cancel must be a cloazure.core.cancel token"]
+                                    [:timeout-ms pos-int? ":cloazure/ctx :timeout-ms must be a positive integer"]]))
 
      (defn- timeout-reason [ms]
-       (let [message (str "Operation timed out after " ms " ms")]
-         (ex-info message {:cognitect.anomalies/category anomaly/unavailable
-                           :cognitect.anomalies/message message})))
+       (anomaly/exception anomaly/unavailable (str "Operation timed out after " ms " ms")))
 
      (defn- call-error
        "Once the call's token is cancelled, any downstream failure reports the
@@ -145,10 +130,6 @@
        (try (cancel/throw-if-cancelled! token)
             (request-error error)
             (catch ExceptionInfo reason reason)))
-
-     (defn- close-body [response]
-       (when (instance? InputStream (:body response))
-         (.close ^InputStream (:body response))))
 
      (defn build-pipeline
        "Compiles a vector of entries around an HttpClient or async send function.
@@ -168,16 +149,16 @@
        (let [send-fn (cond
                        (satisfies? protocols/HttpClient transport) #(protocols/send! transport %)
                        (ifn? transport) transport
-                       :else (throw (incorrect "Transport must implement HttpClient or be a send function")))
+                       :else (anomaly/incorrect! "Transport must implement HttpClient or be a send function"))
              composed (reduce (fn [next {:keys [policy]}]
                                 (let [wrapped (policy next)]
                                   (when-not (ifn? wrapped)
-                                    (throw (incorrect "A policy must return a send function")))
+                                    (anomaly/incorrect! "A policy must return a send function"))
                                   wrapped))
                               send-fn (rseq entries))]
          (fn [request]
            (if-not (protocols/valid-request? request)
-             (future/failed (incorrect "Invalid wire request"))
+             (future/failed (anomaly/exception anomaly/incorrect "Invalid wire request"))
              (try
                (let [{caller :cancel timeout-ms :timeout-ms :as ctx} (:cloazure/ctx request)
                      _ (check-context ctx)
@@ -207,14 +188,14 @@
                    (try
                      (let [source (composed (assoc-in request [:cloazure/ctx :cancel] token))]
                        (when-not (instance? CompletableFuture source)
-                         (throw (incorrect "A send function must return CompletableFuture")))
+                         (anomaly/incorrect! "A send function must return CompletableFuture"))
                        (.whenComplete ^CompletableFuture source
                                       (reify BiConsumer
                                         (accept [_ response error]
                                           (if error
                                             (.completeExceptionally result (call-error token error))
                                             (when-not (.complete result response)
-                                              (close-body response)))))))
+                                              (body/discard! response)))))))
                      (catch Exception error
                        (.completeExceptionally result (call-error token error)))))
                  result)

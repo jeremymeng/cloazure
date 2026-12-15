@@ -21,12 +21,13 @@
             [cloazure.core.serde.body :as body]
             [cloazure.core.serde.form :as form]
             [cloazure.core.serde.json :as json]
-            [cloazure.core.serde.scalar :as scalar])
+            [cloazure.core.serde.scalar :as scalar]
+            [cloazure.core.util :as util])
   (:import (clojure.lang BigInt ExceptionInfo IObj Ratio)
            (java.io InputStream)
            (java.math BigDecimal BigInteger)
            (java.nio.charset StandardCharsets)
-           (java.util Locale)))
+           (java.util HexFormat)))
 
 (set! *warn-on-reflection* true)
 
@@ -36,13 +37,8 @@
   ([category reason path message]
    (fail! category reason path message nil))
   ([category reason path message cause]
-   (let [message (str message " at " (pr-str path))]
-     (throw (ex-info message
-                     {:cognitect.anomalies/category category
-                      :cognitect.anomalies/message message
-                      :cloazure.codec/reason reason
-                      :cloazure.codec/path path}
-                     cause)))))
+   (anomaly/fail! category (str message " at " (pr-str path))
+                  {:cloazure.codec/reason reason :cloazure.codec/path path} cause)))
 
 (defn- incorrect!
   [reason path message]
@@ -70,10 +66,6 @@
       (fail! (error-category ctx) :invalid-value path (ex-message e) e))))
 
 ;; Context ---------------------------------------------------------------------
-
-(defn- lower-case
-  [^String s]
-  (.toLowerCase s Locale/ROOT))
 
 (defn- context
   [descriptor opts direction]
@@ -435,8 +427,8 @@
       :string (if (string? value) value (mismatch! ctx path "Expected a string"))
       :boolean (cond
                  (boolean? value) value
-                 (and (:text? ctx) (string? value) (= "true" (lower-case value))) true
-                 (and (:text? ctx) (string? value) (= "false" (lower-case value))) false
+                 (and (:text? ctx) (string? value) (= "true" (util/lower-case value))) true
+                 (and (:text? ctx) (string? value) (= "false" (util/lower-case value))) false
                  :else (mismatch! ctx path "Expected a boolean"))
       (:int32 :int64 :safeint :uint64 :integer :float32 :float64 :decimal)
       (if (or (number? value) (and (:text? ctx) (string? value)))
@@ -532,6 +524,8 @@
   [b]
   (or (<= (int \0) b (int \9)) (<= (int \a) b (int \f)) (<= (int \A) b (int \F))))
 
+(def ^:private ^HexFormat percent-hex (.withUpperCase (HexFormat/of)))
+
 (defn- percent-encode
   "RFC 6570 expansion of one value: UTF-8, every byte outside the unreserved
    set percent-encoded. With allow-reserved ({+var}), reserved characters and
@@ -550,7 +544,10 @@
                  (hex-digit? (bit-and 0xff (aget bs (inc i))))
                  (hex-digit? (bit-and 0xff (aget bs (+ i 2)))))
             (.append sb \%)
-            :else (.append sb (format "%%%02X" b))))
+            :else (doto sb
+                    (.append \%)
+                    (.append (.toHighHexDigit percent-hex b))
+                    (.append (.toLowHexDigit percent-hex b)))))
         (recur (inc i))))
     (str sb)))
 
@@ -588,7 +585,7 @@
 (defn- media-type
   [content-type]
   (when content-type
-    (lower-case (str/trim (first (str/split content-type #";" 2))))))
+    (util/lower-case (str/trim (first (str/split content-type #";" 2))))))
 
 (defn merge-patch-media?
   "Whether a Content-Type header value selects JSON Merge Patch."
@@ -651,8 +648,7 @@
    (let [ctx (context descriptor opts :decode)
          media (media-type content-type)]
      (cond
-       (nil? type-ref) (do (when (instance? InputStream wire-body)
-                             (.close ^InputStream wire-body))
+       (nil? type-ref) (do (body/close! wire-body)
                            nil)
        (binary-type? type-ref) (body/input-stream wire-body)
        (and media (not (json-media? media)) (text-type? type-ref))
@@ -714,7 +710,7 @@
   (let [{:keys [body] :as operation} (operation! descriptor op)]
     (when body
       (let [ctx (context descriptor opts :encode)
-            param (last (filter #(and (= :header (:in %)) (= "content-type" (lower-case (:wire %))))
+            param (last (filter #(and (= :header (:in %)) (= "content-type" (util/lower-case (:wire %))))
                                 (operation-params descriptor operation)))
             header (when (and param (map? request))
                      (let [k (field-key ctx param)
@@ -756,7 +752,7 @@
            :path (assoc-in parts [:path wire] (path-string ctx param value path))
            :endpoint (assoc-in parts [:endpoint wire] (param-string ctx type value path))
            :query (assoc-in parts [:query wire] (query-value ctx param value path))
-           :header (assoc-in parts [:headers (lower-case wire)] (header-value ctx param value path))
+           :header (assoc-in parts [:headers (util/lower-case wire)] (header-value ctx param value path))
            :body-property (assoc-in parts [:body-properties wire] (encode-member ctx type value path))
            (incorrect! :unsupported-location path (str "Unsupported parameter location " (pr-str in)))))))
    {:path {} :endpoint {} :query {} :headers {} :body-properties {}}
@@ -856,7 +852,7 @@
   [ctx declared headers]
   (reduce (fn [out {:keys [wire type] :as header}]
             (let [k (field-key ctx header)]
-              (if-let [s (get headers (lower-case wire))]
+              (if-let [s (get headers (util/lower-case wire))]
                 (assoc out k (let [type-ref (unwrap-nullable type)]
                                (if (= :array (:kind type-ref))
                                  (mapv #(decode ctx (:items type-ref) (str/trim %) [k])

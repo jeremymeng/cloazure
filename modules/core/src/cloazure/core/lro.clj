@@ -47,30 +47,17 @@
             [cloazure.core.cancel :as cancel]
             [cloazure.core.errors :as errors]
             [cloazure.core.future :as future]
+            [cloazure.core.http :as http]
             [cloazure.core.serde.body :as body]
-            [cloazure.core.serde.json :as json])
+            [cloazure.core.serde.json :as json]
+            [cloazure.core.util :as util])
   (:import (java.net URI)
-           (java.time ZonedDateTime)
-           (java.time.format DateTimeFormatter DateTimeParseException)
-           (java.util Locale)
            (java.util.concurrent CompletableFuture)
            (java.util.function BiConsumer)))
 
 (set! *warn-on-reflection* true)
 
 (def ^:private token-version 1)
-
-(defn- fail!
-  ([category message data] (fail! category message data nil))
-  ([category message data cause]
-   (throw (ex-info message (merge {:cognitect.anomalies/category category
-                                   :cognitect.anomalies/message message}
-                                  data)
-                   cause))))
-
-(defn- lower-case
-  ^String [^String s]
-  (.toLowerCase s Locale/ROOT))
 
 (defn- header
   [response wire]
@@ -89,7 +76,7 @@
 (defn check-spec!
   "Validates an LRO spec and returns it. Throws an incorrect anomaly."
   [{:keys [final-state-via default-interval-ms final-get? poll context] :as spec}]
-  (let [bad #(fail! anomaly/incorrect (str "Invalid LRO spec: " %) {:cloazure.lro/spec (dissoc spec :poll)})]
+  (let [bad #(anomaly/incorrect! (str "Invalid LRO spec: " %) {:cloazure.lro/spec (dissoc spec :poll)})]
     (when-not (map? spec) (bad "expected a map"))
     (when-not (or (nil? final-state-via) (contains? final-states final-state-via))
       (bad (str ":final-state-via must be one of " (pr-str (sort final-states)))))
@@ -112,7 +99,7 @@
 
 (defn- status-keyword
   [s]
-  (case (some-> s str lower-case)
+  (case (some-> s str util/lower-case)
     ("succeeded" "completed") :succeeded
     "failed" :failed
     ("canceled" "cancelled") :canceled
@@ -123,31 +110,11 @@
   (let [s (when (map? data) (get-in data ["properties" "provisioningState"]))]
     (when (and (string? s) (not (str/blank? s))) s)))
 
-(defn- parse-ms
-  [value]
-  (when (and (string? value) (re-matches #"\s*\d+(\.\d+)?\s*" value))
-    (long (Math/ceil (Double/parseDouble (str/trim value))))))
-
-(defn- parse-retry-after
-  [value now-ms]
-  (when (string? value)
-    (if (re-matches #"\s*\d+\s*" value)
-      (* 1000 (Long/parseLong (str/trim value)))
-      (try
-        (max 0 (- (.toEpochMilli (.toInstant (ZonedDateTime/parse (str/trim value)
-                                                                  DateTimeFormatter/RFC_1123_DATE_TIME)))
-                  now-ms))
-        (catch DateTimeParseException _ nil)))))
-
 (defn retry-after-ms
   "The delay a response asks for: retry-after-ms, then x-ms-retry-after-ms
    (milliseconds), then retry-after (seconds or an HTTP date), or nil."
-  ([response] (retry-after-ms response (System/currentTimeMillis)))
-  ([response now-ms]
-   (let [headers (:headers response)]
-     (or (parse-ms (get headers "retry-after-ms"))
-         (parse-ms (get headers "x-ms-retry-after-ms"))
-         (parse-retry-after (get headers "retry-after") now-ms)))))
+  ([response] (http/retry-after-ms response))
+  ([response now-ms] (http/retry-after-ms response now-ms)))
 
 (defn delay-ms
   "Milliseconds to wait before the next poll: the last response's
@@ -165,7 +132,7 @@
   (try
     (str (.resolve (URI. base) (URI. link)))
     (catch Exception e
-      (fail! anomaly/fault (str "Invalid polling link " (pr-str link)) {:cloazure.lro/link link} e))))
+      (anomaly/fail! anomaly/fault (str "Invalid polling link " (pr-str link)) {:cloazure.lro/link link} e))))
 
 (defn- get-request
   [url query]
@@ -196,33 +163,37 @@
     [(assoc response :body bytes) data]))
 
 (defn- strategy-for
-  [{:keys [poll]} method response data]
-  (let [put? (contains? #{:put :patch} method)]
+  [poll method response location service-status]
+  (let [operation-location (header response "operation-location")
+        async-operation (header response "azure-asyncoperation")
+        code (:status response)]
     (cond
       poll [:request nil]
-      (header response "operation-location") [:operation-location (header response "operation-location")]
-      (header response "azure-asyncoperation") [:azure-async-operation (header response "azure-asyncoperation")]
-      (header response "location") [:location (header response "location")]
-      put? (if (or (#{201 202} (:status response)) (provisioning-state data))
-             [:resource nil]
-             [:none nil])
-      (= 202 (:status response))
-      (fail! anomaly/fault "The service accepted the operation (202) but sent no polling link"
-             {:status 202 :cloazure/response (dissoc response :body)})
+      operation-location [:operation-location operation-location]
+      async-operation [:azure-async-operation async-operation]
+      location [:location location]
+      (#{:put :patch} method) (if (or (#{201 202} code) service-status)
+                                [:resource nil]
+                                [:none nil])
+      (= 202 code)
+      (anomaly/fault! "The service accepted the operation (202) but sent no polling link"
+                      {:status 202 :cloazure/response (dissoc response :body)})
       :else [:none nil])))
 
 (defn start
   "The poll state after the initial request and its successful wire
    response."
-  [spec request response]
+  [{:keys [poll context] :as spec} request response]
   (check-spec! spec)
   (let [[response data] (read-body response)
         method (:method request)
-        [strategy link] (strategy-for spec method response data)
-        original {:url (:url request) :query (or (:query request) {})}
         location (header response "location")
+        service-status (provisioning-state data)
+        [strategy link] (strategy-for poll method response location service-status)
+        original {:url (:url request) :query (or (:query request) {})}
         resource-status (when (= :resource strategy)
-                          (if-let [ps (provisioning-state data)] (status-keyword ps) :in-progress))
+                          (status-keyword service-status))
+        success-statuses (:success-statuses poll)
         done? (or (= :none strategy) (= :succeeded resource-status))]
     (cond-> {:cloazure.lro/version token-version
              :strategy strategy
@@ -238,11 +209,10 @@
       done? (assoc :final-from :initial)
       link (assoc :poll-url (resolve-url (:url request) link))
       location (assoc :location-url (resolve-url (:url request) location))
-      (provisioning-state data) (assoc :service-status (provisioning-state data))
-      (:poll spec) (assoc :poll-request (get-in spec [:poll :request])
-                          :pending-statuses (get-in spec [:poll :pending-statuses]))
-      (get-in spec [:poll :success-statuses]) (assoc :success-statuses (get-in spec [:poll :success-statuses]))
-      (:context spec) (assoc :context (:context spec)))))
+      service-status (assoc :service-status service-status)
+      poll (assoc :poll-request (:request poll) :pending-statuses (:pending-statuses poll))
+      success-statuses (assoc :success-statuses success-statuses)
+      context (assoc :context context))))
 
 (defn- final-url
   "Where the result is read after a status monitor succeeds (the .NET and
@@ -287,8 +257,8 @@
       (:operation-location :azure-async-operation)
       (let [s (when (map? data) (get data "status"))]
         (when-not (and (string? s) (not (str/blank? s)))
-          (fail! anomaly/fault "The status monitor response has no status"
-                 {:status code :cloazure/response response}))
+          (anomaly/fault! "The status monitor response has no status"
+                          {:status code :cloazure/response response}))
         [(status-keyword s) s])
 
       (:location :resource)
@@ -319,10 +289,10 @@
       :final (assoc state :phase :done :final-from :final)
       :polling
       (let [[status service-status] (poll-status state response data)
+            location (when (= :location (:strategy state)) (header response "location"))
             state (cond-> (assoc state :status status)
                     service-status (assoc :service-status service-status)
-                    (and (= :location (:strategy state)) (header response "location"))
-                    (assoc :poll-url (resolve-url (:poll-url state) (header response "location"))))]
+                    location (assoc :poll-url (resolve-url (:poll-url state) location)))]
         (case status
           :in-progress state
           (:failed :canceled) (throw (lro-failure state response status service-status))
@@ -330,7 +300,7 @@
                        (if (and url (:final-get? state))
                          (assoc state :phase :final :final-url url)
                          (assoc state :phase :done :final-from :poll)))))
-      (fail! anomaly/incorrect "The operation is already done" {}))))
+      (anomaly/incorrect! "The operation is already done"))))
 
 ;; Resume tokens ------------------------------------------------------------------
 
@@ -367,7 +337,7 @@
   "Reads a resume token from `resume-token`. Throws an incorrect anomaly for
    anything else."
   [token]
-  (let [bad #(fail! anomaly/incorrect (str "Invalid LRO resume token: " %) {})
+  (let [bad #(anomaly/incorrect! (str "Invalid LRO resume token: " %))
         _ (when-not (string? token) (bad "expected a string"))
         state (try (edn/read-string {:readers {} :default (fn [_ _] (bad "unknown tag"))} token)
                    (catch clojure.lang.ExceptionInfo e (throw e))
@@ -393,20 +363,6 @@
   [state]
   (= :done (:phase state)))
 
-(defn- close-body
-  [response]
-  (when-let [b (:body response)]
-    (when (instance? java.io.Closeable b)
-      (.close ^java.io.Closeable b))))
-
-(defn- unwrap
-  ^Throwable [^Throwable error]
-  (if (and (or (instance? java.util.concurrent.CompletionException error)
-               (instance? java.util.concurrent.ExecutionException error))
-           (.getCause error))
-    (recur (.getCause error))
-    error))
-
 (defn- follow
   "A future completed with (f value) when source succeeds, or with
    (on-error error) when it fails. Cancelling it cancels source. A response
@@ -421,12 +377,12 @@
                     (reify BiConsumer
                       (accept [_ value error]
                         (cond
-                          error (.completeExceptionally result (on-error (unwrap error)))
-                          (.isDone result) (close-body value)
+                          error (.completeExceptionally result (on-error (future/unwrap error)))
+                          (.isDone result) (body/discard! value)
                           :else (try
                                   (.complete result (f value))
                                   (catch Throwable t
-                                    (close-body value)
+                                    (body/discard! value)
                                     (.completeExceptionally result (on-error t))))))))
      result)))
 
@@ -434,7 +390,7 @@
   ^CompletableFuture [x]
   (if (instance? CompletableFuture x)
     x
-    (fail! anomaly/incorrect "send-fn must return a CompletableFuture" {})))
+    (anomaly/incorrect! "send-fn must return a CompletableFuture")))
 
 (defn begin-async
   "Sends the initial request and returns a CompletableFuture of the first
@@ -473,9 +429,7 @@
 
 (defn- timed-out
   [ms]
-  (let [message (str "Waiting for the long-running operation timed out after " ms " ms")]
-    (ex-info message {:cognitect.anomalies/category anomaly/unavailable
-                      :cognitect.anomalies/message message})))
+  (anomaly/exception anomaly/unavailable (str "Waiting for the long-running operation timed out after " ms " ms")))
 
 (defn run-async
   "Polls from state until it is done and returns a CompletableFuture of the
@@ -514,7 +468,7 @@
                                             (reify BiConsumer
                                               (accept [_ value error]
                                                 (if error
-                                                  (.completeExceptionally result (unwrap error))
+                                                  (.completeExceptionally result (future/unwrap error))
                                                   (try
                                                     (step value)
                                                     (catch Throwable t
@@ -559,7 +513,7 @@
 (defn- check-poller!
   [p]
   (when-not (poller? p)
-    (fail! anomaly/incorrect "Expected an LRO poller (from cloazure.client/begin)" {})))
+    (anomaly/incorrect! "Expected an LRO poller (from cloazure.client/begin)")))
 
 (defn poller-state
   "The poller's current poll state."
@@ -598,7 +552,7 @@
   (let [state (poller-state p)]
     (cond
       (:error state) (throw (:error state))
-      (not (state-done? state)) (fail! anomaly/incorrect "The operation is not done yet; poll or wait for it" {})
+      (not (state-done? state)) (anomaly/incorrect! "The operation is not done yet; poll or wait for it")
       :else ((:finish p) state))))
 
 (defn poll-async
