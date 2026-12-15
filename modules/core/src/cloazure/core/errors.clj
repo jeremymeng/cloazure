@@ -8,13 +8,13 @@
    wire body is JVM-only."
   (:require [clojure.string :as str]
             [cloazure.core.util :as util]
-            #?@(:clj [[cloazure.core.anomaly :as anomaly]
-                      [cloazure.core.http :as http]
-                      [jsonista.core :as json]]))
-  #?(:clj (:import (java.io InputStream)
-                   (java.nio.charset Charset StandardCharsets))))
+            [cloazure.core.anomaly :as anomaly]
+            [cloazure.core.http :as http]
+            [jsonista.core :as json])
+  (:import (java.io InputStream)
+           (java.nio.charset Charset StandardCharsets)))
 
-#?(:clj (set! *warn-on-reflection* true))
+(set! *warn-on-reflection* true)
 
 (def ^:private camel-boundary #"(?<=[a-z0-9])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])")
 
@@ -145,99 +145,97 @@
   "Message used when the response has no parseable error message."
   "Service request failed.")
 
-#?(:clj
-   (do
-     (defn- read-body
-       "Returns [bytes read-error]. An InputStream is read fully and closed."
-       [body]
-       (cond
-         (nil? body) [nil nil]
-         (bytes? body) [body nil]
-         (string? body) [(.getBytes ^String body StandardCharsets/UTF_8) nil]
-         (instance? InputStream body)
-         (try
-           (with-open [in ^InputStream body]
-             [(.readAllBytes in) nil])
-           (catch Exception error [nil error]))
-         :else [nil nil]))
+(defn- read-body
+  "Returns [bytes read-error]. An InputStream is read fully and closed."
+  [body]
+  (cond
+    (nil? body) [nil nil]
+    (bytes? body) [body nil]
+    (string? body) [(.getBytes ^String body StandardCharsets/UTF_8) nil]
+    (instance? InputStream body)
+    (try
+      (with-open [in ^InputStream body]
+        [(.readAllBytes in) nil])
+      (catch Exception error [nil error]))
+    :else [nil nil]))
 
-     (defn- decode-body
-       "Decodes body bytes to JSON (string keys) when they parse as a JSON
-        object or array, otherwise to text. Blank bodies decode to nil."
-       [^bytes bytes ^Charset encoding]
-       (when (and bytes (pos? (alength bytes)))
-         (let [text (str/replace-first (String. bytes encoding) "\uFEFF" "")
-               trimmed (str/trim text)]
-           (cond
-             (= "" trimmed) nil
-             (#{\{ \[} (first trimmed)) (try (json/read-value trimmed)
-                                             (catch Exception _ text))
-             :else text))))
+(defn- decode-body
+  "Decodes body bytes to JSON (string keys) when they parse as a JSON
+   object or array, otherwise to text. Blank bodies decode to nil."
+  [^bytes bytes ^Charset encoding]
+  (when (and bytes (pos? (alength bytes)))
+    (let [text (str/replace-first (String. bytes encoding) "\uFEFF" "")
+          trimmed (str/trim text)]
+      (cond
+        (= "" trimmed) nil
+        (#{\{ \[} (first trimmed)) (try (json/read-value trimmed)
+                                        (catch Exception _ text))
+        :else text))))
 
-     (defn ^:no-doc with-error-body-redactor
-       "Attaches `redact` (string -> string) to `response`. response->ex-info
-       applies it to the error body and message."
-       [response redact]
-       (vary-meta response assoc ::redact-error-body redact))
+(defn ^:no-doc with-error-body-redactor
+  "Attaches `redact` (string -> string) to `response`. response->ex-info
+  applies it to the error body and message."
+  [response redact]
+  (vary-meta response assoc ::redact-error-body redact))
 
-     (defn response->ex-info
-       "Turns a non-success wire response into an ex-info (architecture 4.4,
-        ADR 0007). Reads and closes an InputStream body. ex-data has:
-          :cognitect.anomalies/category  from anomaly/status->category (fault
-                                         for a 2xx or invalid status)
-          :cognitect.anomalies/message   the service error message, or
-                                         `default-message`
-          :status, :headers              from the response
-          :body                          decoded body: JSON with string keys,
-                                         text for non-JSON, absent when empty
-          :error-code                    x-ms-error-code header, else the
-                                         body's error code
-          :error                         the error object, kebab-cased
-          :request-id                    see `request-id`
-          :www-authenticate              parsed challenges (see
-                                         `parse-www-authenticate`)
-          :cloazure/retry-skipped        copied from the response metadata
-          :cloazure/response             the response with :body replaced by
-                                         its bytes (nil when empty or unreadable)
-        Optional keys are present only when they have a value. The ex-message
-        is \"HTTP <status> <error-code>: <message>\" (without the code when
-        there is none). A failure to read the body is added as a suppressed
-        exception."
-       [response]
-       (let [{:keys [status headers body]} response
-             response-meta (meta response)
-             redact (::redact-error-body response-meta)
-             [bytes read-error] (read-body body)
-             ^Charset encoding (when (and bytes (or redact (pos? (alength ^bytes bytes))))
-                                 (http/charset headers))
-             bytes (if (and redact bytes)
-                     (let [text (String. ^bytes bytes encoding)
-                           ^String sanitized (redact text)]
-                       (if (= text sanitized) bytes (.getBytes sanitized encoding)))
-                     bytes)
-             decoded (decode-body bytes encoding)
-             {:keys [error code message]} (parse-error decoded)
-             error-code (or (not-empty (get headers "x-ms-error-code")) code)
-             message (or message default-message)
-             category (or (anomaly/status->category status) anomaly/fault)
-             id (request-id headers)
-             challenges (parse-www-authenticate (get headers "www-authenticate"))
-             retry-skipped (:cloazure/retry-skipped response-meta)
-             data (cond-> {:cognitect.anomalies/category category
-                           :cognitect.anomalies/message message
-                           :status status
-                           :headers headers
-                           :cloazure/response (with-meta (assoc response :body bytes)
-                                                (dissoc response-meta ::redact-error-body))}
-                    (some? decoded) (assoc :body decoded)
-                    error-code (assoc :error-code error-code)
-                    error (assoc :error error)
-                    id (assoc :request-id id)
-                    challenges (assoc :www-authenticate challenges)
-                    retry-skipped (assoc :cloazure/retry-skipped retry-skipped))
-             ^Throwable ex (ex-info (str "HTTP " status (when error-code (str " " error-code)) ": " message) data)]
-         (when read-error
-           (.addSuppressed ex (if redact
-                                (ex-info (redact (or (ex-message read-error) "Could not read error response")) {})
-                                read-error)))
-         ex))))
+(defn response->ex-info
+  "Turns a non-success wire response into an ex-info (architecture 4.4,
+   ADR 0007). Reads and closes an InputStream body. ex-data has:
+     :cognitect.anomalies/category  from anomaly/status->category (fault
+                                    for a 2xx or invalid status)
+     :cognitect.anomalies/message   the service error message, or
+                                    `default-message`
+     :status, :headers              from the response
+     :body                          decoded body: JSON with string keys,
+                                    text for non-JSON, absent when empty
+     :error-code                    x-ms-error-code header, else the
+                                    body's error code
+     :error                         the error object, kebab-cased
+     :request-id                    see `request-id`
+     :www-authenticate              parsed challenges (see
+                                    `parse-www-authenticate`)
+     :cloazure/retry-skipped        copied from the response metadata
+     :cloazure/response             the response with :body replaced by
+                                    its bytes (nil when empty or unreadable)
+   Optional keys are present only when they have a value. The ex-message
+   is \"HTTP <status> <error-code>: <message>\" (without the code when
+   there is none). A failure to read the body is added as a suppressed
+   exception."
+  [response]
+  (let [{:keys [status headers body]} response
+        response-meta (meta response)
+        redact (::redact-error-body response-meta)
+        [bytes read-error] (read-body body)
+        ^Charset encoding (when (and bytes (or redact (pos? (alength ^bytes bytes))))
+                            (http/charset headers))
+        bytes (if (and redact bytes)
+                (let [text (String. ^bytes bytes encoding)
+                      ^String sanitized (redact text)]
+                  (if (= text sanitized) bytes (.getBytes sanitized encoding)))
+                bytes)
+        decoded (decode-body bytes encoding)
+        {:keys [error code message]} (parse-error decoded)
+        error-code (or (not-empty (get headers "x-ms-error-code")) code)
+        message (or message default-message)
+        category (or (anomaly/status->category status) anomaly/fault)
+        id (request-id headers)
+        challenges (parse-www-authenticate (get headers "www-authenticate"))
+        retry-skipped (:cloazure/retry-skipped response-meta)
+        data (cond-> {:cognitect.anomalies/category category
+                      :cognitect.anomalies/message message
+                      :status status
+                      :headers headers
+                      :cloazure/response (with-meta (assoc response :body bytes)
+                                           (dissoc response-meta ::redact-error-body))}
+               (some? decoded) (assoc :body decoded)
+               error-code (assoc :error-code error-code)
+               error (assoc :error error)
+               id (assoc :request-id id)
+               challenges (assoc :www-authenticate challenges)
+               retry-skipped (assoc :cloazure/retry-skipped retry-skipped))
+        ^Throwable ex (ex-info (str "HTTP " status (when error-code (str " " error-code)) ": " message) data)]
+    (when read-error
+      (.addSuppressed ex (if redact
+                           (ex-info (redact (or (ex-message read-error) "Could not read error response")) {})
+                           read-error)))
+    ex))

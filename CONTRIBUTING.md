@@ -58,10 +58,8 @@ disagree, the architecture doc wins; fix both in one PR.
 
 - Clojure 1.12+, JDK 17+. Every namespace starts with
   `(set! *warn-on-reflection* true)`, and reflection warnings in `src/` fail CI.
-- `.cljc` for pure-data namespaces: pipeline assembly, error mapping,
-  descriptor indexing, key mapping, paging/LRO state logic, malli derivation.
-  JVM interop goes in `.clj` files or `#?(:clj ...)` branches. Don't use `:bb`
-  branches yet.
+- The JVM is the only runtime, so every namespace is `.clj` and reader
+  conditionals aren't used.
 - Public vars have docstrings. Implementation details go in `*.impl.*`
   namespaces or `defn-`. No `def`-level side effects such as threads, clients
   or I/O at load time.

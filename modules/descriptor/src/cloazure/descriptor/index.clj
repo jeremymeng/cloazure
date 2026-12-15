@@ -5,7 +5,7 @@
             [cloazure.core.anomaly :as anomaly]
             [cloazure.core.util :as util]))
 
-#?(:clj (set! *warn-on-reflection* true))
+(set! *warn-on-reflection* true)
 
 (defn- invalid!
   [reason path value message]
