@@ -111,8 +111,11 @@ It runs no live tests and uses no secrets; the nightly live workflow is work
 item W5.5.
 
 The separate `.github/workflows/emitter-drift.yml` compares the checked-out
-`emitter/` git tree SHA with the emitter commit pinned by the default
-cloazure-descriptors release. PR drift is a non-blocking warning; pushes to
+`emitter/` packed inputs (`src/`, `package.json`, `package-lock.json`,
+`tsconfig.json`, `tsconfig.build.json`, `README.md`, `LICENSE`) by git object
+SHA with those at the emitter commit pinned by the default
+cloazure-descriptors release; other `emitter/` changes, such as `test/` or
+`eslint.config.js`, are not drift. PR drift is a non-blocking warning; pushes to
 `main`, daily scheduled runs and manual dispatches fail on drift. To resolve
 it, release cloazure-descriptors with the updated emitter, then bump
 `default-ref` in `modules/descriptor/src/cloazure/descriptor/typespec.clj` and

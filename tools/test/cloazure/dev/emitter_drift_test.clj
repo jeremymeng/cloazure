@@ -1,54 +1,91 @@
 (ns cloazure.dev.emitter-drift-test
-  (:require [clojure.test :refer [deftest is testing]]
+  (:require [clojure.string :as str]
+            [clojure.test :refer [deftest is testing]]
             [cloazure.dev.emitter-drift :as drift]
             [cloazure.descriptor.typespec :as typespec]
             [jsonista.core :as json]))
 
 (set! *warn-on-reflection* true)
 
-(def ^:private tree (apply str (repeat 40 "a")))
+(defn- sha [c] (apply str (repeat 40 c)))
+(def ^:private emitter-tree (sha "e"))
 (def ^:private pin {:repo "jeremymeng/cloazure"
-                    :commit (apply str (repeat 40 "b"))
+                    :commit (sha "b")
                     :directory "emitter"})
+(def ^:private local {"src" (sha "1") "package.json" (sha "2") "package-lock.json" (sha "3")
+                      "tsconfig.json" (sha "4") "tsconfig.build.json" (sha "5")
+                      "README.md" (sha "6") "test" (sha "7") "eslint.config.js" (sha "8")})
 
-(defn- run-check [event pinned]
-  (let [calls (atom [])
-        result (atom nil)
-        output (with-out-str
-                 (with-redefs-fn {#'drift/command!
-                                  (fn [& args]
-                                    (swap! calls conj (vec args))
-                                    (cond
-                                      (= "git" (first args)) tree
-                                      (= "-H" (nth args 2)) (pr-str pin)
-                                      :else (json/write-value-as-string
-                                             {:tree [{:path "emitter" :type "tree" :sha pinned}]})))}
-                   #(reset! result (drift/check! event))))]
-    {:exit @result :output output :calls @calls}))
+(defn- ls-tree [entries]
+  (str/join "\n" (for [[path s] entries]
+                   (str (if (#{"src" "test"} path) "040000 tree " "100644 blob ") s "\t" path))))
 
-(deftest compares-trees-not-commit-ids
-  (let [{:keys [exit output calls]} (run-check "push" tree)]
+(defn- run-check
+  ([event pinned] (run-check event pinned emitter-tree))
+  ([event pinned tree]
+   (let [calls (atom [])
+         result (atom nil)
+         output (with-out-str
+                  (with-redefs-fn {#'drift/command!
+                                   (fn [& args]
+                                     (swap! calls conj (vec args))
+                                     (let [path (last args)]
+                                       (cond
+                                         (= "git" (first args)) (ls-tree local)
+                                         (= "-H" (nth args 2)) (pr-str pin)
+                                         (str/ends-with? path (:commit pin))
+                                         (json/write-value-as-string
+                                          {:tree [{:path "emitter" :type "tree" :sha tree}]})
+                                         :else
+                                         (json/write-value-as-string
+                                          {:tree (for [[p s] pinned] {:path p :sha s})}))))}
+                    #(reset! result (drift/check! event))))]
+     {:exit @result :output output :calls @calls})))
+
+(deftest compares-packed-inputs
+  (let [{:keys [exit output calls]} (run-check "push" local)]
     (is (zero? exit))
-    (is (re-find #"matches emitter tree" output))
-    (is (= ["git" "rev-parse" "HEAD:emitter"] (second calls)))
+    (is (re-find #"matches emitter packed inputs" output))
+    (is (= ["git" "ls-tree" "HEAD:emitter"] (second calls)))
     (is (= (str "repos/" typespec/default-descriptors-repo
                 "/contents/toolchain/emitter.edn?ref=" typespec/default-ref)
            (last (first calls))))
-    (is (= (str "repos/" (:repo pin) "/git/trees/" (:commit pin))
-           (nth (last calls) 2)))))
+    (is (= [(str "repos/" (:repo pin) "/git/trees/" (:commit pin))
+            (str "repos/" (:repo pin) "/git/trees/" emitter-tree)]
+           (map last (drop 2 calls))))))
+
+(deftest ignores-entries-outside-the-pack
+  (let [{:keys [exit]} (run-check "push" (-> local
+                                             (assoc "test" (sha "9"))
+                                             (dissoc "eslint.config.js")
+                                             (assoc "vitest.config.ts" (sha "9"))))]
+    (is (zero? exit))))
 
 (deftest drift-warns-on-prs-and-fails-otherwise
   (doseq [event ["pull_request" "push" "schedule" "workflow_dispatch"]]
     (testing event
-      (let [{:keys [exit output]} (run-check event (:commit pin))
+      (let [{:keys [exit output]} (run-check event (assoc local "src" (sha "9")))
             pr? (= event "pull_request")]
         (is (= (if pr? 0 1) exit))
         (is (.startsWith ^String output (if pr? "::warning::" "::error::")))
+        (is (re-find #"packed inputs src in HEAD:emitter" output))
         (is (re-find #"then bump default-ref" output))))))
+
+(deftest input-on-one-side-only-is-drift
+  (doseq [[label pinned expected] [["added locally" (dissoc local "tsconfig.build.json") "tsconfig.build.json"]
+                                   ["removed locally" (assoc local "LICENSE" (sha "9")) "LICENSE"]]]
+    (testing label
+      (let [{:keys [exit output]} (run-check "push" pinned)]
+        (is (= 1 exit))
+        (is (re-find (re-pattern (str "packed inputs " expected " ")) output))))))
 
 (deftest missing-tree-is-not-a-match
   (is (thrown-with-msg? clojure.lang.ExceptionInfo #"no emitter tree"
-                        (run-check "push" ""))))
+                        (run-check "push" local ""))))
+
+(deftest missing-package-json-is-not-a-match
+  (is (thrown-with-msg? clojure.lang.ExceptionInfo #"no package.json"
+                        (run-check "push" {}))))
 
 (deftest command-errors-are-not-drift
   (with-redefs-fn {#'drift/command! (fn [& _] (throw (ex-info "authentication failed" {:exit 1})))}

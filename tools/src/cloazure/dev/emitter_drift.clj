@@ -1,5 +1,5 @@
 (ns cloazure.dev.emitter-drift
-  "Checks the local emitter tree against the default descriptors release."
+  "Checks the local emitter's packed inputs against the default descriptors release."
   (:require [clojure.edn :as edn]
             [clojure.java.process :as process]
             [clojure.string :as str]
@@ -24,8 +24,39 @@
                           {:command args :exit exit})))
         (str/trim output)))))
 
+(def packed-inputs
+  "Top-level emitter/ entries that cloazure-descriptors' packEmitter (scripts/emitter.mjs)
+   builds or packs: `npm ci && npm run build` (tsc -p tsconfig.build.json, which extends
+   tsconfig.json and includes only src) then dist/src, README.md, LICENSE and package.json.
+   Other entries (test/, eslint.config.js, ...) cannot change the pinned tarball."
+  #{"src" "package.json" "package-lock.json" "tsconfig.json" "tsconfig.build.json"
+    "README.md" "LICENSE"})
+
+(defn- sha? [s] (and (string? s) (re-matches #"[0-9a-f]{40}" s)))
+
+(defn- inputs
+  "Maps each packed input present in `entries` ({:path :sha}) to its object SHA."
+  [entries]
+  (into (sorted-map) (keep (fn [{:keys [path sha]}]
+                             (when (packed-inputs path)
+                               (when-not (sha? sha)
+                                 (throw (ex-info "Invalid emitter tree entry" {:path path :sha sha})))
+                               [path sha])))
+        entries))
+
+(defn- local-entries []
+  (for [line (str/split-lines (command! "git" "ls-tree" "HEAD:emitter"))
+        :when (not (str/blank? line))
+        :let [[meta path] (str/split line #"\t" 2)]]
+    {:path path :sha (nth (str/split meta #" ") 2 nil)}))
+
+(defn- tree-entries [repo sha]
+  (:tree (json/read-value (command! "gh" "api" (str "repos/" repo "/git/trees/" sha))
+                          json/keyword-keys-object-mapper)))
+
 (defn check!
-  "Returns 1 on drift (0 for a PR warning), or 0 when the trees match.
+  "Returns 1 on drift (0 for a PR warning), or 0 when the packed inputs match.
+   Only `packed-inputs` are compared; an input present on one side only is drift.
    API/command failures throw rather than masquerading as a matching tree."
   [event]
   (let [ref typespec/default-ref
@@ -38,20 +69,25 @@
                    (string? commit) (re-matches #"[0-9a-f]{40}" commit)
                    (= "emitter" directory))
       (throw (ex-info "Invalid default release emitter pin" {:pin pin :ref ref})))
-    (let [current (command! "git" "rev-parse" "HEAD:emitter")
-          entries (:tree (json/read-value
-                          (command! "gh" "api" (str "repos/" repo "/git/trees/" commit))
-                          json/keyword-keys-object-mapper))
-          pinned (some #(when (and (= "emitter" (:path %)) (= "tree" (:type %))) (:sha %)) entries)]
-      (when-not (and (string? pinned) (re-matches #"[0-9a-f]{40}" pinned))
-        (throw (ex-info "Pinned commit has no emitter tree" {:pin pin :tree pinned})))
-      (if (= current pinned)
-        (do (println "Default descriptors release" ref "matches emitter tree" current) 0)
+    (let [current (inputs (local-entries))
+          tree (some #(when (and (= "emitter" (:path %)) (= "tree" (:type %))) (:sha %))
+                     (tree-entries repo commit))
+          _ (when-not (sha? tree)
+              (throw (ex-info "Pinned commit has no emitter tree" {:pin pin :tree tree})))
+          pinned (inputs (tree-entries repo tree))
+          _ (when-not (and (contains? current "package.json") (contains? pinned "package.json"))
+              (throw (ex-info "Emitter tree has no package.json" {:current current :pinned pinned})))
+          changed (sort (filter #(not= (current %) (pinned %))
+                                (into (set (keys current)) (keys pinned))))]
+      (if (empty? changed)
+        (do (println "Default descriptors release" ref "matches emitter packed inputs"
+                     (str/join ", " (keys current)))
+            0)
         (do
           (println (str "::" (if (= event "pull_request") "warning" "error")
-                        "::Emitter drift: HEAD:emitter " current
-                        " differs from " ref "'s pinned tree " pinned
-                        " at " commit ". Release cloazure-descriptors with the updated emitter,"
+                        "::Emitter drift: packed inputs " (str/join ", " changed)
+                        " in HEAD:emitter differ from " ref "'s pin " commit
+                        ". Release cloazure-descriptors with the updated emitter,"
                         " then bump default-ref in modules/descriptor/src/cloazure/descriptor/typespec.clj"
                         " and update its tests/docs (ADR 0022)."))
           (if (= event "pull_request") 0 1))))))
