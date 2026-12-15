@@ -5,6 +5,8 @@ One directory per service, for example `services/keyvault-secrets/`:
 - `test-resources.bicep`: Azure resources for live tests;
 - `live-coverage.edn`: the in-scope operations that must have `^:live` tests;
 - live and recorded tests;
+- `test/.../guide_test.clj`: a `^:live` test that runs the service's usage
+  guide in [`docs/services/`](../docs/services/);
 - `recordings/`: test-proxy recordings, produced only from live runs.
 
 Descriptors are not stored here; they live in `jeremymeng/cloazure-descriptors`.

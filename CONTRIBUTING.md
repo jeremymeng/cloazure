@@ -1,5 +1,54 @@
 # Contributing to cloazure
 
+## Development
+
+Requires JDK 17+ and the [Clojure CLI](https://clojure.org/guides/install_clojure).
+Development in this repository (the emitter and the descriptor contract
+checks) uses Node.js 24+. At runtime, loading local `.tsp` through
+`cloazure.descriptor.typespec` needs Node.js 22+ on the user's machine.
+
+```sh
+clojure -M:test                          # unit + recorded tests (kaocha)
+clojure -M:test --focus-meta :live       # live tests against Azure
+clojure -M:lint                          # clj-kondo, reflection warnings, cljfmt
+clojure -M:lint fix                      # apply cljfmt formatting
+clojure -T:build jar :module core        # target/core/cloazure-core-<version>.jar
+clojure -T:build jar-all                 # every module
+clojure -M:dev                           # REPL with every module
+
+cd emitter && npm ci && npm run lint && npm test
+```
+
+Repository layout:
+
+- `modules/<m>/`: the published modules, `io.github.jeremymeng/cloazure-<m>`
+  (see the [root README](README.md#modules) and
+  [`docs/architecture.md`](docs/architecture.md) §3).
+- `emitter/`: the TypeSpec emitter (`@cloazure/typespec-emitter`, TypeScript,
+  not published to npm in v0).
+- `spec/descriptor/`: the descriptor JSON Schema and fixtures.
+- `services/<svc>/`: per-service test resources, live and recorded tests and
+  recordings. Descriptors live in the separate `jeremymeng/cloazure-descriptors`
+  repository.
+- `docs/`: [architecture](docs/architecture.md), [plan](docs/plan.md),
+  [descriptor spec](docs/descriptor-spec.md), [ADRs](docs/adr/), the
+  [service guides](docs/services/) and a [REPL demo](docs/demo.clj) of the
+  three pilots against live Azure
+  (`clojure -M:dev -i docs/demo.clj -e "(cloazure.demo/run-all)"`).
+
+### Executable docs
+
+Every ```` ```clojure ```` block in `README.md` and `docs/services/*.md` is
+code that runs (`cloazure.dev.guide`, in `tools/src`). Blocks in a file run in
+order in one namespace, and a `;; => value` line after a form asserts the
+form's value. The unit tier compiles every block, so renamed vars and
+namespaces fail `clojure -M:test`. Each service's `^:live` `guide_test.clj`
+runs its guide against disposable resources, replacing placeholders such as
+`https://my-vault.vault.azure.net`; the Key Vault one also runs the README.
+Use ```` ```edn ```` or another language for code that shouldn't run.
+
+## Conventions
+
 These are the engineering conventions from
 [`docs/architecture.md`](docs/architecture.md) §12. They apply to every work item
 in [`docs/plan.md`](docs/plan.md). If this file and the architecture doc
