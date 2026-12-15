@@ -211,14 +211,15 @@ original `ex-info` rather than an `ExecutionException`.
 ```
 
 With the optional `cloazure-async` module, results and pages arrive on
-core.async channels. A failure arrives on the channel as an exception value.
+core.async channels. A failure arrives on the channel as an exception value;
+`ca/<??` (or `ca/<?` inside a `go` block) takes a value and rethrows one.
 
 ```clojure
 (require '[clojure.core.async :as a]
          '[cloazure.async :as ca])
 
-(:value (a/<!! (ca/invoke-chan (az/invoke-fn secrets)
-                               {:op :get-secret :request {:secret-name "feature-a"}})))
+(:value (ca/<?? (ca/invoke-chan (az/invoke-fn secrets)
+                                {:op :get-secret :request {:secret-name "feature-a"}})))
 ;; => "on"
 
 (->> (ca/items-chan (az/page-fn secrets {:op :get-secrets}) {})

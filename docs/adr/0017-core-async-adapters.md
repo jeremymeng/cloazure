@@ -200,3 +200,70 @@ the environment and at least two existing resource groups. It creates no
 resources and explicitly cancels in `finally`. ARM has no recording harness
 in this repository, so there is no ARM playback to extend; Key Vault's
 separate pilot recordings are not substituted for this acceptance.
+
+## Amendment: parked adapters and rethrowing takes (2026-12-15)
+
+- Status: proposed for review in the #115 `async-ergonomics` workstream
+  (recommendation 35). It supersedes the threading part of decision 3 and the
+  nil-result part of decision 4; decisions 1, 2 and 5 and the client bridge
+  amendment are unchanged.
+
+### Context
+
+Every pipeline-backed callable (`az/invoke-fn`, `az/page-fn`, pipeline send
+functions, credential caches, the JDK transport's `sendAsync`) already
+returns its `CompletableFuture` without blocking. Running each one in
+`async/thread` only paid for a thread hand-off, and each active item stream
+pinned an OS thread in `<!!`/`alts!!` while it waited for a consumer, the
+very cost decision 3 left open for "very high stream concurrency". Callers
+also had to test `(instance? Throwable v)` after every take, and successful
+nil results (204 No Content deletes and purges) became `incorrect` errors.
+
+### Decisions
+
+1. **Direct invocation.** `invoke-chan` calls the function on the calling
+   thread, after the same request, callability and already-cancelled checks.
+   A synchronous throw or a non-future return becomes an exception value.
+   The function must return promptly; a caller with a blocking supplier wraps
+   it in its own thread or executor. Completion and token callbacks are
+   unchanged: they still never wait for a consumer.
+2. **Parked item streams.** `items-chan` runs its sequential page/put state
+   machine in a `go` block with `<!` and `alts!`. No thread is held while it
+   waits for a page or a consumer, so the page supplier runs on a dispatch
+   thread and must not block. Demand, buffering, cancellation priority,
+   terminal-error and closure semantics are unchanged, and there is still no
+   new executor or configuration surface.
+3. **Rethrowing takes.** `<??` (function, like `<!!`) and `<?` (macro, like
+   `<!`, inside `go`) take one value and throw it when it is a `Throwable`,
+   preserving the identical exception object. Values stay exception values on
+   the channel, so `<!`/`<!!` consumers and `a/into` pipelines keep working.
+4. **Nil success sentinel.** A successful nil result becomes
+   `:cloazure.async/nil` instead of an `incorrect` error; `<?`/`<??` return
+   it as nil. Nil page items and nil pages remain `incorrect` errors, so on an
+   item stream nil from `<?`/`<??` still only means closure. A sentinel was
+   chosen over an option or an `{:ok :error}` envelope: it keeps one value
+   shape for every channel and needs no per-call configuration.
+
+### SDK comparison
+
+Re-using the pinned snapshots above: .NET, Python and JS async enumerators
+and Rust stream polling all suspend a logical task while awaiting a page or
+consumer instead of blocking a thread, and their page callbacks are expected
+to return an awaitable promptly; Go's caller goroutine waits but goroutines
+are cheap. A parked `go` block is the core.async equivalent. Every SDK
+surfaces errors by throwing/rejecting at the await point (Java via the
+subscriber error callback, Go/Rust via returned errors), which `<?`/`<??`
+mirror for channel consumers. For no-content operations the SDKs return a
+value-less response or a void/unit/`None` result rather than an error, which
+the sentinel mirrors.
+
+### Compatibility
+
+- A nil success is no longer an `incorrect` exception value; code that
+  takes with plain `<!`/`<!!` sees `:cloazure.async/nil`.
+- An `invoke-chan`/`items-chan` supplier that blocks before returning its
+  future now blocks its caller (or a dispatch thread for `items-chan`)
+  instead of a core.async worker, and token cancellation cannot complete the
+  channel until that call returns.
+- Item streams no longer run on `async-thread-macro` worker threads; code
+  that relied on thread-local state there must not.
