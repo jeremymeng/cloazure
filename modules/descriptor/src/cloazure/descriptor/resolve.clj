@@ -10,7 +10,6 @@
                   verified against the sha256 in that commit's index.json.
 
   Fetching is disabled by {:fetch? false} or CLOAZURE_OFFLINE=1."
-  (:refer-clojure :exclude [load])
   (:require [clojure.java.io :as io]
             [clojure.string :as str]
             [clojure.tools.logging :as log]
@@ -305,8 +304,3 @@
     (assoc descriptor :cloazure.descriptor/resolution
            (cond-> (dissoc located :service :api-version)
              file (assoc :file (str file))))))
-
-(defn ^:deprecated load
-  "Use `load-descriptor` instead."
-  [opts]
-  (load-descriptor opts))

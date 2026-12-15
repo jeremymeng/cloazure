@@ -42,7 +42,7 @@ The links below are pinned snapshots.
 | Toolchain pin | Each SDK repo checks in `eng/emitter-package.json` and `eng/emitter-package-lock.json`, for example [JS](https://github.com/Azure/azure-sdk-for-js/blob/52eb93e0e8bebf8b90e12c5ce6d59aa925291e6f/eng/emitter-package.json), [Python](https://github.com/Azure/azure-sdk-for-python/blob/e5345c9da5382ac718401360bd48bda350e3e3c3/eng/emitter-package.json) and [Go](https://github.com/Azure/azure-sdk-for-go/blob/ebcf913f7a0f90c1a3d0e1520c2752041c6c2695/eng/emitter-package.json). The emitter is an npm package listed there, so the lockfile's integrity hash covers it. | cloazure-descriptors' root `package.json` and `package-lock.json` at the resolved commit. The emitter isn't published to npm, so `toolchain/emitter.edn` pins its commit and the packed tarball's sha256, and a release attaches the tarball. |
 | Install | The lockfile is copied in as `package-lock.json` and [`npm ci`](https://github.com/Azure/azure-sdk-tools/blob/6fefca4868935b2c4b4ef90b91d784f5286acb50/tools/tsp-client/src/commands.ts#L466-L485) runs in a temporary `TempTypeSpecFiles`, with the spec underneath so that imports resolve to its `node_modules`. | `npm ci`, then `npm install --no-save <emitter tgz>`, run in a cached toolchain directory. Specs go underneath it for the same import resolution. |
 | Local spec | [`--local-spec-repo`](https://github.com/Azure/azure-sdk-tools/blob/6fefca4868935b2c4b4ef90b91d784f5286acb50/tools/tsp-client/src/commands.ts#L329-L353) copies the directory and skips `node_modules`. | `:path` is copied the same way. Inside a cloazure-descriptors checkout it compiles in place (decision 6). |
-| Reuse | None. `TempTypeSpecFiles` is [deleted after each run](https://github.com/Azure/azure-sdk-tools/blob/6fefca4868935b2c4b4ef90b91d784f5286acb50/tools/tsp-client/src/commands.ts#L506-L512) unless `--save-inputs` is given. | Installs, spec checkouts and outputs are cached (decision 2), because `load` can be called repeatedly from a REPL. |
+| Reuse | None. `TempTypeSpecFiles` is [deleted after each run](https://github.com/Azure/azure-sdk-tools/blob/6fefca4868935b2c4b4ef90b91d784f5286acb50/tools/tsp-client/src/commands.ts#L506-L512) unless `--save-inputs` is given. | Installs, spec checkouts and outputs are cached (decision 2), because `load-descriptor` can be called repeatedly from a REPL. |
 | Node | tsp-client is itself a Node CLI and [requires Node 22.13+](https://github.com/Azure/azure-sdk-tools/blob/6fefca4868935b2c4b4ef90b91d784f5286acb50/tools/tsp-client/README.md#prerequisites). | A JVM library that shells out to Node. It requires the pinned `@typespec/compiler`'s minimum, Node 22 (decision 5). |
 
 ## Decisions
@@ -53,7 +53,7 @@ The links below are pinned snapshots.
   is used. It defaults to `default-ref`, currently `"2026.12.2"`.
 - `:ref` must match `[A-Za-z0-9][A-Za-z0-9._/-]*` with no `.` or `..`
   segments. `sha?` accepts lower-case SHAs of exactly 40 or 64 hex digits.
-- A full SHA is used as is. Any other ref is resolved on every `load` with
+- A full SHA is used as is. Any other ref is resolved on every `load-descriptor` call with
   `git ls-remote <repo> refs/tags/<ref> refs/tags/<ref>^{} refs/heads/<ref>`.
   The peeled tag wins over the tag, and a tag wins over a branch. This uses
   git's protocol, not the GitHub REST API, so it has no rate limit, and it
@@ -66,7 +66,7 @@ The links below are pinned snapshots.
   `raw.githubusercontent.com/<repo>/<commit>/`, which isn't the REST API either.
 - `:spec :commit` must be a full SHA. Abbreviated SHAs are rejected because they
   are ambiguous and can't serve as cache keys.
-- `load` returns the descriptor with `:cloazure.descriptor/typespec`. It
+- `load-descriptor` returns the descriptor with `:cloazure.descriptor/typespec`. It
   records `:descriptors-repo`, `:ref`, the resolved `:descriptors-commit` and
   the `:emitter` pin. The descriptor JSON can't hold these: its `provenance`
   has `additionalProperties: false`, and descriptor spec section 2 keeps the
@@ -217,9 +217,9 @@ Before any network or disk work, `compile-file` runs `node --version` and
     fallback. The result equals the descriptor published at `2026.12.2` apart
     from overlay provenance.
 - Installs are only `npm ci` plus a verified download.
-- The first `load` needs network access to GitHub and the npm registry. After
+- The first `load-descriptor` call needs network access to GitHub and the npm registry. After
   that, a warm cache serves it offline.
-- Each `load` with a tag or branch ref runs one `git ls-remote`.
+- Each `load-descriptor` call with a tag or branch ref runs one `git ls-remote`.
 - Unauthenticated GitHub REST API calls are limited to 60 an hour per IP. Tag
   refs, including `2026.12.2`, make no REST API calls; only SHA and branch refs
   do. Setting `GITHUB_TOKEN` lifts the limit.
