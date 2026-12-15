@@ -73,7 +73,7 @@
 
     :config     path of the config file; defaults to cloazure.edn
     :resources  output directory; defaults to the config's, else resources
-    :ref :descriptors-repo :mirror-url :cache-dir  as in cloazure.descriptor/load
+    :ref :descriptors-repo :mirror-url :cache-dir  as in cloazure.descriptor/load-descriptor
 
   CLOAZURE_OFFLINE=1 restricts it to the local cache. Returns a vector of
   {:service :api-version :file :status (:written or :unchanged) :commit}."

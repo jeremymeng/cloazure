@@ -74,7 +74,7 @@
                        (nonblank? (get env "AZURE_CLIENT_ID")))
                   (assoc :client-id (get env "AZURE_CLIENT_ID")))
         cred (try
-               (mi/managed-identity options)
+               (mi/managed-identity-credential options)
                (catch clojure.lang.ExceptionInfo error
                  (let [category (:cognitect.anomalies/category (ex-data error))]
                    (if (#{anomaly/unavailable anomaly/unsupported} category)

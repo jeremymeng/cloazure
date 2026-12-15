@@ -858,7 +858,8 @@
 (defn decode-response
   "Decodes a wire response {:status :headers :body} for an operation into its
    result (descriptor spec section 10), using the declared response whose
-   status list contains :status. A map result carries :cloazure/headers
+   status list contains :status. A result that supports metadata (such as
+   a map or vector) carries :cloazure/headers
    (declared response headers, decoded and keyed by header name) and
    :cloazure/response ({:status :headers}) in its metadata. Other results
    carry none. A status the operation does not declare throws
@@ -874,7 +875,7 @@
                       (incorrect! :undeclared-status [:status] "Status is not a declared response"))
          result (decode-body descriptor (:type declared) (:body response)
                              (get headers "content-type") opts)]
-     (if (and (map? result) (instance? IObj result))
+     (if (instance? IObj result)
        (vary-meta result assoc
                   :cloazure/headers (decode-headers (assoc ctx :text? true) (:headers declared) headers)
                   :cloazure/response (select-keys response [:status :headers]))

@@ -26,7 +26,7 @@
 
 (defn- acquire [options script]
   (let [http (transport/test-transport script)
-        c (mi/managed-identity (merge {:environment {} :http-client http} options))]
+        c (mi/managed-identity-credential (merge {:environment {} :http-client http} options))]
     [(future/deref-unwrapped (credential/get-token c scopes)) @http]))
 
 (defn- error-of [f]
@@ -40,7 +40,7 @@
 
 (defn- request-error [options script request]
   (let [http (transport/test-transport script)
-        c (mi/managed-identity (merge {:environment {} :http-client http} options))]
+        c (mi/managed-identity-credential (merge {:environment {} :http-client http} options))]
     [(error-of #(future/deref-unwrapped (credential/get-token c request))) @http]))
 
 (deftest input-validation
@@ -55,7 +55,7 @@
             (ex-data (first (request-error {} [] (assoc scopes override "override"))))))))
   (is (= anomaly/incorrect
          (:cognitect.anomalies/category
-          (ex-data (error-of #(mi/managed-identity {:client-id "a" :object-id "b"})))))))
+          (ex-data (error-of #(mi/managed-identity-credential {:client-id "a" :object-id "b"})))))))
 
 (deftest response-decoding
   (doseq [[expiry expected] [["4102444800" (Instant/ofEpochSecond 4102444800)]
@@ -126,11 +126,11 @@
   (testing "probing repeats until IMDS answers, then stops"
     (let [http (transport/test-transport [(ex-info "down" {:cognitect.anomalies/category anomaly/unavailable})
                                           {:status 400} token-response token-response])
-          c (mi/managed-identity {:environment {} :http-client http :probe-imds? true})]
+          c (mi/managed-identity-credential {:environment {} :http-client http :probe-imds? true})]
       (is (some? (error-of #(future/deref-unwrapped (credential/get-token c scopes)))))
       (dotimes [_ 2] (future/deref-unwrapped (credential/get-token c scopes)))
       (is (= [{} {} {"metadata" "true"} {"metadata" "true"}] (mapv :headers @http)))))
-  (let [[error _] (with-redefs [future/delay (fn [_] (future/completed nil))]
+  (let [[error _] (with-redefs [future/after (fn [_] (future/completed nil))]
                     (request-error {} (repeat 4 (ex-info "fake-secret transport text"
                                                          {:cognitect.anomalies/category anomaly/unavailable
                                                           :cloazure/credential-unavailable true}))
@@ -159,7 +159,7 @@
                 "http://mock-imds?x=fake-secret" "http://mock-imds#fake-secret"
                 "http://mock-imds:99999" "http://mock-imds/unexpected"]]
     (let [http (transport/test-transport [])
-          error (error-of #(mi/managed-identity
+          error (error-of #(mi/managed-identity-credential
                             {:environment {"AZURE_POD_IDENTITY_AUTHORITY_HOST" base}
                              :http-client http}))]
       (is (= anomaly/incorrect (:cognitect.anomalies/category (ex-data error))))
@@ -276,13 +276,13 @@
                (assoc app-env "IDENTITY_SERVER_THUMBPRINT" "thumbprint")
                (assoc app-env "IDENTITY_ENDPOINT" "http://secret@localhost/token")
                (assoc app-env "IDENTITY_ENDPOINT" "not-a-url")]]
-    (is (some? (error-of #(mi/managed-identity {:environment env})))))
+    (is (some? (error-of #(mi/managed-identity-credential {:environment env})))))
   (is (true? (:cloazure/credential-unavailable
-              (ex-data (error-of #(mi/managed-identity {:environment {"IDENTITY_HEADER" "secret"}})))))))
+              (ex-data (error-of #(mi/managed-identity-credential {:environment {"IDENTITY_HEADER" "secret"}})))))))
 
 (deftest imds-retries
   (let [delays (atom [])]
-    (with-redefs [future/delay (fn [ms] (swap! delays conj ms) (future/completed nil))]
+    (with-redefs [future/after (fn [ms] (swap! delays conj ms) (future/completed nil))]
       (doseq [status [404 410 429 500 501 502 503 504 599]]
         (let [[_ requests] (acquire {} [{:status status} token-response])]
           (is (= 2 (count requests)))))
@@ -310,8 +310,8 @@
   (let [timer (CompletableFuture.)
         token (cancel/token)
         http (transport/test-transport [{:status 410} token-response])
-        c (mi/managed-identity {:environment {} :http-client http})]
-    (with-redefs [future/delay (constantly timer)]
+        c (mi/managed-identity-credential {:environment {} :http-client http})]
+    (with-redefs [future/after (constantly timer)]
       (let [result (credential/get-token c (assoc scopes :cloazure/ctx {:cancel token}))]
         (cancel/cancel! token)
         (is (= anomaly/interrupted
@@ -331,7 +331,7 @@
             http (transport/test-transport
                   [{:status 401 :headers {"www-authenticate" (str "Basic realm=" path)}}
                    (fn [_] (deliver started true) pending)])
-            c (mi/managed-identity {:environment arc-env :http-client http})
+            c (mi/managed-identity-credential {:environment arc-env :http-client http})
             result (credential/get-token c (assoc scopes :cloazure/ctx {:cancel token}))]
         (is (= true (deref started 2000 :timed-out)))
         (cancel/cancel! token)
@@ -344,7 +344,7 @@
 
 (deftest plain-credential-does-not-cache
   (let [http (transport/test-transport [token-response token-response])
-        c (mi/managed-identity {:environment app-env :http-client http})]
+        c (mi/managed-identity-credential {:environment app-env :http-client http})]
     (dotimes [_ 2] (future/deref-unwrapped (credential/get-token c scopes)))
     (is (= 2 (count @http)))
     (is (= "#<ManagedIdentityCredential>" (str c)))))
@@ -369,7 +369,7 @@
       (is (not (.contains diagnostic "app-secret"))))))
 
 (deftest synchronous-transport-errors-are-sanitized
-  (let [c (mi/managed-identity
+  (let [c (mi/managed-identity-credential
            {:environment app-env
             :http-client (reify protocols/HttpClient
                            (send! [_ _] (throw (IllegalStateException. "service-secret"))))})
@@ -390,7 +390,7 @@
           pending (CompletableFuture.)
           completed (completion-signal pending)
           http (transport/test-transport [pending])
-          c (mi/managed-identity {:environment app-env :http-client http})
+          c (mi/managed-identity-credential {:environment app-env :http-client http})
           result (credential/get-token c
                                        (assoc scopes :cloazure/ctx
                                               (cond-> {:cancel token}
@@ -406,7 +406,7 @@
 
 (deftest ^:live live-managed-identity
   (if (= "1" (System/getenv "CLOAZURE_LIVE_MANAGED_IDENTITY"))
-    (let [c (mi/managed-identity
+    (let [c (mi/managed-identity-credential
              (cond-> {}
                (System/getenv "CLOAZURE_LIVE_MANAGED_IDENTITY_CLIENT_ID")
                (assoc :client-id (System/getenv "CLOAZURE_LIVE_MANAGED_IDENTITY_CLIENT_ID"))))

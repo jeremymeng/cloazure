@@ -45,7 +45,7 @@ host, without `https://`; `az load show --name <resource> --resource-group
          '[cloazure.identity :as identity])
 
 (def load-testing
-  (descriptor/load {:service "loadtesting" :api-version "2026-04-01" :ref "2026.12.3"}))
+  (descriptor/load-descriptor {:service "loadtesting" :api-version "2026-04-01" :ref "2026.12.3"}))
 
 (def credential (identity/default-credential))
 

@@ -125,7 +125,7 @@
               :descriptors-repo repo :cache-dir cache-dir}]
     (with-server (default-fixture)
       (fn [_ requests]
-        (let [fetched (descriptor/load opts)]
+        (let [fetched (descriptor/load-descriptor opts)]
           (is (= "keyvault.secrets" (get-in fetched [:service :id])))
           (is (contains? (:operations fetched) :get-secret))
           (is (= {:from :fetch :descriptors-repo repo :ref "2026.12.0" :commit tag-commit
@@ -136,7 +136,7 @@
                   (str "/" repo "/" tag-commit "/descriptors/keyvault.secrets/7.5.json")]
                  (paths requests)))
           (reset! requests [])
-          (let [cached (descriptor/load opts)]
+          (let [cached (descriptor/load-descriptor opts)]
             (is (= :cache (get-in cached [:cloazure.descriptor/resolution :from])))
             (is (= (dissoc fetched :cloazure.descriptor/resolution) (dissoc cached :cloazure.descriptor/resolution)))
             (is (= [] @requests) "a tag is resolved once; its commit's files are cached")))))))
@@ -144,8 +144,8 @@
 (deftest a-full-sha-needs-no-ref-resolution
   (with-server (default-fixture)
     (fn [_ requests]
-      (is (= :fetch (get-in (descriptor/load {:service "appconfig" :api-version "2024-09-01" :ref main-commit
-                                              :descriptors-repo repo :cache-dir (temp-dir)})
+      (is (= :fetch (get-in (descriptor/load-descriptor {:service "appconfig" :api-version "2024-09-01" :ref main-commit
+                                                         :descriptors-repo repo :cache-dir (temp-dir)})
                             [:cloazure.descriptor/resolution :from])))
       (is (not-any? #(str/includes? % ".git/") (paths requests))))))
 
@@ -155,12 +155,12 @@
         opts {:service "keyvault.secrets" :api-version "7.5" :ref "main" :descriptors-repo repo :cache-dir cache-dir}]
     (with-server fixture
       (fn [_ _]
-        (is (= main-commit (get-in (descriptor/load opts) [:cloazure.descriptor/resolution :commit])))
+        (is (= main-commit (get-in (descriptor/load-descriptor opts) [:cloazure.descriptor/resolution :commit])))
         (reset! refs-atom [["refs/heads/main" tag-commit]])
-        (is (= tag-commit (get-in (descriptor/load opts) [:cloazure.descriptor/resolution :commit]))
+        (is (= tag-commit (get-in (descriptor/load-descriptor opts) [:cloazure.descriptor/resolution :commit]))
             "a branch that moved resolves to its new commit")
         (testing "offline, the last resolution is used"
-          (is (= tag-commit (get-in (descriptor/load (assoc opts :fetch? false))
+          (is (= tag-commit (get-in (descriptor/load-descriptor (assoc opts :fetch? false))
                                     [:cloazure.descriptor/resolution :commit]))))))))
 
 (deftest offline-mode-turns-a-miss-into-an-error
@@ -170,25 +170,25 @@
             opts {:service "keyvault.secrets" :api-version "7.5" :ref "2026.12.0"
                   :descriptors-repo repo :cache-dir cache-dir}]
         (testing ":fetch? false"
-          (let [data (failure #(descriptor/load (assoc opts :fetch? false)))]
+          (let [data (failure #(descriptor/load-descriptor (assoc opts :fetch? false)))]
             (is (= [:cognitect.anomalies/unavailable :offline]
                    ((juxt :cognitect.anomalies/category :cloazure.descriptor/reason) data)))
             (is (str/includes? (:cognitect.anomalies/message data) "prefetch"))))
         (testing "CLOAZURE_OFFLINE=1"
           (with-bindings {#'resolve/*getenv* {"CLOAZURE_OFFLINE" "1"}}
-            (is (= [:cognitect.anomalies/unavailable :offline] (reason #(descriptor/load opts))))
-            (is (= [:cognitect.anomalies/unavailable :offline] (reason #(descriptor/load (assoc opts :fetch? true))))
+            (is (= [:cognitect.anomalies/unavailable :offline] (reason #(descriptor/load-descriptor opts))))
+            (is (= [:cognitect.anomalies/unavailable :offline] (reason #(descriptor/load-descriptor (assoc opts :fetch? true))))
                 "the environment variable wins over :fetch? true")))
         (is (= [] @requests) "offline mode makes no requests")
-        (descriptor/load opts)
+        (descriptor/load-descriptor opts)
         (reset! requests [])
         (testing "a warm cache works offline"
           (with-bindings {#'resolve/*getenv* {"CLOAZURE_OFFLINE" "true"}}
-            (is (= :cache (get-in (descriptor/load opts) [:cloazure.descriptor/resolution :from]))))
+            (is (= :cache (get-in (descriptor/load-descriptor opts) [:cloazure.descriptor/resolution :from]))))
           (is (= [] @requests)))
         (testing "an api-version not yet cached is still a miss"
           (is (= [:cognitect.anomalies/unavailable :offline]
-                 (reason #(descriptor/load (assoc opts :fetch? false :service "appconfig" :api-version "2024-09-01"))))))))))
+                 (reason #(descriptor/load-descriptor (assoc opts :fetch? false :service "appconfig" :api-version "2024-09-01"))))))))))
 
 (deftest tampering-is-detected
   (let [tampered (byte-array (concat kv-7-5 [(byte 32)]))
@@ -200,20 +200,20 @@
     (with-server fixture
       (fn [_ _]
         (testing "a fetched file that does not match index.json is rejected and not cached"
-          (let [data (failure #(descriptor/load opts))]
+          (let [data (failure #(descriptor/load-descriptor opts))]
             (is (= [:cognitect.anomalies/fault :checksum-mismatch]
                    ((juxt :cognitect.anomalies/category :cloazure.descriptor/reason) data)))
             (is (= (cache/sha256-hex kv-7-5) (:cloazure.descriptor/expected-sha256 data)))
             (is (= (cache/sha256-hex tampered) (:cloazure.descriptor/actual-sha256 data))))
           (is (not (.exists cached-file))))
         (reset! files-atom (fixture-files kv-7-5))
-        (descriptor/load opts)
+        (descriptor/load-descriptor opts)
         (cache/write! cached-file tampered)
         (testing "a tampered cache file is an error offline"
-          (is (= [:cognitect.anomalies/fault :checksum-mismatch] (reason #(descriptor/load (assoc opts :fetch? false))))))
+          (is (= [:cognitect.anomalies/fault :checksum-mismatch] (reason #(descriptor/load-descriptor (assoc opts :fetch? false))))))
         (cache/write! cached-file tampered)
         (testing "and is fetched again online"
-          (is (= :fetch (get-in (descriptor/load opts) [:cloazure.descriptor/resolution :from])))
+          (is (= :fetch (get-in (descriptor/load-descriptor opts) [:cloazure.descriptor/resolution :from])))
           (is (= (seq kv-7-5) (seq (cache/read-bytes cached-file)))))))))
 
 (deftest mirrors-get-no-github-token
@@ -223,14 +223,14 @@
         (let [cache-dir (temp-dir)
               opts {:service "appconfig" :api-version "2024-09-01" :ref "2026.12.0"
                     :descriptors-repo repo :cache-dir cache-dir}]
-          (descriptor/load opts)
+          (descriptor/load-descriptor opts)
           (is (= [[(str "/" repo ".git/info/refs?service=git-upload-pack") "Basic eC1hY2Nlc3MtdG9rZW46dDBr"]
                   [(str "/" repo "/" tag-commit "/index.json") "Bearer t0k"]
                   [(str "/" repo "/" tag-commit "/descriptors/appconfig/2024-09-01.json") "Bearer t0k"]]
                  @requests))
           (reset! requests [])
-          (let [mirrored (descriptor/load (assoc opts :mirror-url (str base "/mirror/") :cache-dir (temp-dir)
-                                                 :ref tag-commit))]
+          (let [mirrored (descriptor/load-descriptor (assoc opts :mirror-url (str base "/mirror/") :cache-dir (temp-dir)
+                                                            :ref tag-commit))]
             (is (= :fetch (get-in mirrored [:cloazure.descriptor/resolution :from])))
             (is (= [[(str "/mirror/" tag-commit "/index.json") nil]
                     [(str "/mirror/" tag-commit "/descriptors/appconfig/2024-09-01.json") nil]]
@@ -238,7 +238,7 @@
           (testing "CLOAZURE_DESCRIPTORS_MIRROR"
             (reset! requests [])
             (with-bindings {#'resolve/*getenv* {"CLOAZURE_DESCRIPTORS_MIRROR" (str base "/mirror")}}
-              (descriptor/load (assoc opts :cache-dir (temp-dir) :ref tag-commit)))
+              (descriptor/load-descriptor (assoc opts :cache-dir (temp-dir) :ref tag-commit)))
             (is (every? #(str/starts-with? % "/mirror/") (paths requests)))))))))
 
 (deftest lookup-failures-are-not-found
@@ -246,11 +246,11 @@
     (fn [_ _]
       (let [opts {:service "keyvault.secrets" :api-version "7.5" :ref "2026.12.0"
                   :descriptors-repo repo :cache-dir (temp-dir)}]
-        (is (= [:cognitect.anomalies/not-found :ref-not-found] (reason #(descriptor/load (assoc opts :ref "2099.1.0")))))
-        (let [data (failure #(descriptor/load (assoc opts :service "storage.blob")))]
+        (is (= [:cognitect.anomalies/not-found :ref-not-found] (reason #(descriptor/load-descriptor (assoc opts :ref "2099.1.0")))))
+        (let [data (failure #(descriptor/load-descriptor (assoc opts :service "storage.blob")))]
           (is (= :service-not-found (:cloazure.descriptor/reason data)))
           (is (= ["appconfig" "keyvault.secrets"] (:cloazure.descriptor/available data))))
-        (let [data (failure #(descriptor/load (assoc opts :api-version "7.4")))]
+        (let [data (failure #(descriptor/load-descriptor (assoc opts :api-version "7.4")))]
           (is (= :api-version-not-found (:cloazure.descriptor/reason data)))
           (is (= ["7.5"] (:cloazure.descriptor/available data))))))))
 
@@ -261,8 +261,8 @@
     (with-server fixture
       (fn [_ _]
         (is (= [:cognitect.anomalies/unsupported :unsupported-index-version]
-               (reason #(descriptor/load {:service "appconfig" :api-version "2024-09-01" :ref tag-commit
-                                          :descriptors-repo repo :cache-dir (temp-dir)}))))))))
+               (reason #(descriptor/load-descriptor {:service "appconfig" :api-version "2024-09-01" :ref tag-commit
+                                                     :descriptors-repo repo :cache-dir (temp-dir)}))))))))
 
 (deftest validates-options
   (doseq [[opts why] [[{:api-version "7.5"} "no service"]
@@ -274,7 +274,7 @@
                       [{:service "keyvault.secrets" :api-version "7.5" :mirror-url "ftp://x"} "bad mirror"]
                       [{:service "keyvault.secrets" :api-version "7.5" :source :descriptors} "unknown source"]]]
     (testing why
-      (is (= [:cognitect.anomalies/incorrect :invalid-options] (reason #(descriptor/load opts)))))))
+      (is (= [:cognitect.anomalies/incorrect :invalid-options] (reason #(descriptor/load-descriptor opts)))))))
 
 (deftest parses-git-ref-advertisements
   (let [refs (fetch/parse-advertisement
@@ -312,8 +312,8 @@
           (is (= #{:unchanged} (set (map :status (run)))))
           (testing "the runtime then resolves them from the classpath, offline"
             (with-classpath resources
-              #(let [loaded (descriptor/load {:service "keyvault.secrets" :api-version "7.5" :fetch? false
-                                              :cache-dir (temp-dir)})]
+              #(let [loaded (descriptor/load-descriptor {:service "keyvault.secrets" :api-version "7.5" :fetch? false
+                                                         :cache-dir (temp-dir)})]
                  (is (= {:from :classpath :resource "cloazure/descriptors/keyvault.secrets/7.5.json"}
                         (:cloazure.descriptor/resolution loaded)))
                  (is (= "7.5" (get-in loaded [:service :api-version])))))))))
@@ -329,15 +329,15 @@
     (cache/write! file kv-7-5)
     (with-classpath resources
       #(is (= [:cognitect.anomalies/incorrect :descriptor-mismatch]
-              (reason (fn [] (descriptor/load {:service "keyvault.secrets" :api-version "7.6" :fetch? false
-                                               :cache-dir (temp-dir)}))))))))
+              (reason (fn [] (descriptor/load-descriptor {:service "keyvault.secrets" :api-version "7.6" :fetch? false
+                                                          :cache-dir (temp-dir)}))))))))
 
 (deftest ^:integration resolves-the-default-release-from-github
   (let [cache-dir (temp-dir)
-        loaded (descriptor/load {:service "keyvault.secrets" :api-version "7.5" :cache-dir cache-dir})]
+        loaded (descriptor/load-descriptor {:service "keyvault.secrets" :api-version "7.5" :cache-dir cache-dir})]
     (is (= {:from :fetch :descriptors-repo typespec/default-descriptors-repo :ref typespec/default-ref
             :commit "0cd0fad2b16e46df628aaa8b62ef4882d7dab33e9ef5a337144ae7e55d205019"}
            (select-keys (:cloazure.descriptor/resolution loaded) [:from :descriptors-repo :ref :commit])))
-    (is (= :cache (get-in (descriptor/load {:service "keyvault.secrets" :api-version "7.5" :cache-dir cache-dir
-                                            :fetch? false})
+    (is (= :cache (get-in (descriptor/load-descriptor {:service "keyvault.secrets" :api-version "7.5" :cache-dir cache-dir
+                                                       :fetch? false})
                           [:cloazure.descriptor/resolution :from])))))

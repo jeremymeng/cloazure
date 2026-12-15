@@ -31,7 +31,7 @@ Add `cloazure-client` and `cloazure-identity` to your dependencies, and
 [Azure RBAC](https://learn.microsoft.com/azure/key-vault/general/rbac-guide)
 and the **Key Vault Secrets Officer** role, which includes purging.
 
-`descriptor/load` fetches the published descriptor once and caches it under
+`descriptor/load-descriptor` fetches the published descriptor once and caches it under
 `~/.cloazure/cache`. `identity/default-credential` tries managed identity,
 then the Azure CLI and the Azure Developer CLI, so `az login` is enough on a
 dev box. The token scope comes from the descriptor.
@@ -44,7 +44,7 @@ dev box. The token scope comes from the descriptor.
 (import '(java.time Duration Instant))
 
 (def secrets
-  (az/client {:descriptor (descriptor/load {:service "keyvault.secrets" :api-version "7.6"})
+  (az/client {:descriptor (descriptor/load-descriptor {:service "keyvault.secrets" :api-version "7.6"})
               :endpoint "https://my-vault.vault.azure.net"
               :credential (identity/default-credential)}))
 ```
@@ -131,7 +131,7 @@ size:
 
 In a soft-delete vault, deletion takes a few seconds. `delete-secret` isn't a
 service long-running operation, so `az/begin` polls `get-deleted-secret`
-until it stops returning 404. `az/wait` returns a `CompletableFuture`.
+until it stops returning 404. `az/wait` blocks and returns the decoded result.
 
 ```clojure
 (def deleting
@@ -139,7 +139,7 @@ until it stops returning 404. `az/wait` returns a `CompletableFuture`.
                      :request {:secret-name "api-key"}
                      :poll {:op :get-deleted-secret :request {:secret-name "api-key"}}}))
 
-(def deleted @(az/wait deleting))
+(def deleted (az/wait deleting))
 
 (az/status deleting)
 ;; => :succeeded
@@ -154,18 +154,18 @@ until it stops returning 404. `az/wait` returns a `CompletableFuture`.
 Recover the deleted secret, polling until it is readable again:
 
 ```clojure
-(:value @(az/wait (az/begin secrets {:op :recover-deleted-secret
-                                     :request {:secret-name "api-key"}
-                                     :poll {:op :get-secret :request {:secret-name "api-key"}}})))
+(:value (az/wait (az/begin secrets {:op :recover-deleted-secret
+                                    :request {:secret-name "api-key"}
+                                    :poll {:op :get-secret :request {:secret-name "api-key"}}})))
 ;; => "k3y"
 ```
 
 Purging deletes a soft-deleted secret permanently:
 
 ```clojure
-@(az/wait (az/begin secrets {:op :delete-secret
-                             :request {:secret-name "api-key"}
-                             :poll {:op :get-deleted-secret :request {:secret-name "api-key"}}}))
+(az/wait (az/begin secrets {:op :delete-secret
+                            :request {:secret-name "api-key"}
+                            :poll {:op :get-deleted-secret :request {:secret-name "api-key"}}}))
 
 (az/invoke secrets {:op :purge-deleted-secret :request {:secret-name "api-key"}})
 ;; => nil
@@ -199,16 +199,14 @@ Or get the response as data with `:throw? false`:
 ## Async and core.async
 
 `az/invoke-async` returns a `CompletableFuture`, so independent calls run
-concurrently. `cloazure.core.future/deref-unwrapped` waits and rethrows the
+concurrently. `az/await` waits and rethrows the
 original `ex-info` rather than an `ExecutionException`.
 
 ```clojure
-(require '[cloazure.core.future :as future])
-
 (->> ["feature-a" "feature-b" "feature-c"]
      (mapv #(az/invoke-async secrets {:op :set-secret
                                       :request {:secret-name % :parameters {:value "on"}}}))
-     (mapv (comp :value future/deref-unwrapped)))
+     (mapv (comp :value az/await)))
 ;; => ["on" "on" "on"]
 ```
 

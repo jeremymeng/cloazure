@@ -38,7 +38,7 @@
     (try
       (-> (next secured)
           (future/then #(protect-response % header redact))
-          (future/catch #(future/failed (safe-error % redact))))
+          (future/recover #(future/failed (safe-error % redact))))
       (catch Exception error
         (future/failed (safe-error error redact))))))
 

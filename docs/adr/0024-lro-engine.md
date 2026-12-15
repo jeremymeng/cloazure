@@ -132,8 +132,9 @@ pager. Go's op poller extracts a `ResultPath` from the status body ([G2]).
    `:opts` applies to each request.
 9. **Client API.** `az/begin-async` returns a `CompletableFuture` of the
    poller once the initial response is accepted; `az/begin` waits for it.
-   `az/wait` returns a `CompletableFuture` of the decoded result, so
-   `(-> (az/begin c inv) az/wait deref)` works as in architecture §7.
+   `az/wait` blocks and returns the decoded result. Use `az/wait-async`
+   for a `CompletableFuture` and `az/await` to rethrow failures directly
+   (updated in [#115](https://github.com/jeremymeng/cloazure/issues/115)).
    `az/poll!`, `az/poll-async`, `az/status`, `az/done?`, `az/result` and
    `az/resume-token` complete the poller API. Invocations are those of
    `invoke` (`{:op :request :opts}`), or a raw `request` map with an optional

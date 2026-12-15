@@ -20,7 +20,7 @@
   "2026.12.3")
 
 (def ^:private cached-descriptor
-  (delay (descriptor/load {:service "loadtesting" :api-version "2026-04-01" :ref descriptor-ref})))
+  (delay (descriptor/load-descriptor {:service "loadtesting" :api-version "2026-04-01" :ref descriptor-ref})))
 
 (defn descriptor
   "The Load Testing 2026-04-01 descriptor used by the pilot."

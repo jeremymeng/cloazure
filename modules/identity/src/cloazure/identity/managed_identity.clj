@@ -164,7 +164,7 @@
       (anomaly/fault! "Invalid or unreadable Azure Arc challenge file"))))
 
 (defn- sleep [token ms]
-  (let [timer (future/delay ms)
+  (let [timer (future/after ms)
         unregister (cancel/on-cancel token #(.completeExceptionally timer %))]
     (.whenComplete timer (fn [_ _] (unregister)))
     timer))
@@ -178,7 +178,7 @@
     (letfn [(attempt [n]
               (cancel/throw-if-cancelled! token)
               (future/then
-               (future/catch
+               (future/recover
                 (future/then (send (assoc-in request [:cloazure/ctx :attempt] (inc n)))
                              #(vector % nil))
                 #(vector nil %))
@@ -295,7 +295,7 @@
 
 (defmethod pprint/simple-dispatch ManagedIdentityCredential [credential] (print (str credential)))
 
-(defn managed-identity
+(defn managed-identity-credential
   "Creates a plain TokenCredential for App Service, Azure Arc or IMDS.
 
    Options:
@@ -313,7 +313,7 @@
    Failures meaning no identity is available here (no probe response, IMDS
    400/404, incomplete environment) carry :cloazure/credential-unavailable.
    No logging, token caching or fallback to another configured source."
-  ([] (managed-identity {}))
+  ([] (managed-identity-credential {}))
   ([options]
    (when-not (map? options)
      (anomaly/incorrect! "Managed identity options must be a map"))
@@ -347,10 +347,10 @@
                                    (if (= 200 (:status response))
                                      (async-work token #(token-value response (Instant/now) source selector value))
                                      (throw (service-error response source))))))]
-                    (future/catch
+                    (future/recover
                      (if (and (= :imds source) probe-imds? (not @imds-answered?))
                        (future/then
-                        (future/catch
+                        (future/recover
                          (probe (-> request
                                     (assoc :headers {})
                                     (assoc-in [:cloazure/ctx :timeout-ms] 1000)
@@ -377,3 +377,8 @@
                   :cloazure/ctx (merge {:timeout-ms 90000 :try-timeout-ms 10000}
                                        (:cloazure/ctx token-request))}))
           (catch Exception error (future/failed error))))))))
+
+(defn ^:deprecated managed-identity
+  "Use `managed-identity-credential` instead."
+  ([] (managed-identity-credential))
+  ([options] (managed-identity-credential options)))

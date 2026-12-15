@@ -4,7 +4,6 @@
   (:require [clojure.test :refer [deftest is]]
             [cloazure.arm-resources.fixture :as fixture]
             [cloazure.client :as az]
-            [cloazure.core.future :as future]
             [cloazure.dev.guide :as guide]))
 
 (set! *warn-on-reflection* true)
@@ -20,9 +19,8 @@
                                                     :request {:resource-group-name crud}
                                                     :opts {:throw? false}})))]
     (when (exists?)
-      (future/deref-unwrapped
-       (az/wait (az/begin groups {:op :resource-groups-delete :request {:resource-group-name crud}})
-                {:timeout-ms 1800000}))
+      (az/wait (az/begin groups {:op :resource-groups-delete :request {:resource-group-name crud}})
+               {:timeout-ms 1800000})
       (when (exists?)
         (throw (ex-info "The guide's resource group still exists after deletion" {}))))))
 

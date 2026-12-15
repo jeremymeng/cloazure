@@ -85,7 +85,7 @@ provider namespace option; their `namespace` options are code namespaces
 3. **Format.** `^[A-Za-z][A-Za-z0-9]*(\.[A-Za-z][A-Za-z0-9]*)+$`: two or
    more dot-separated segments of letters and digits, each starting with a
    letter. It is checked by the schema, the emitter (for every source), the
-   loader and `cloazure.descriptor.typespec/load`. There's no `Microsoft.`
+   loader and `cloazure.descriptor.typespec/load-descriptor`. There's no `Microsoft.`
    prefix requirement (third-party providers such as
    `Dynatrace.Observability` are valid), and lower-case segments such as
    `microsoft.insights` are accepted. No upstream generator validates the

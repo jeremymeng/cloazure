@@ -9,14 +9,14 @@
 
 (set! *warn-on-reflection* true)
 
-(defn load
+(defn load-descriptor
   "Loads a descriptor from one options map.
 
   Without :source, resolves a published descriptor by :service and
   :api-version from the classpath, the local cache or cloazure-descriptors
-  (architecture §6.2); see cloazure.descriptor.resolve/load for its options.
+  (architecture §6.2); see cloazure.descriptor.resolve/load-descriptor for its options.
   With :source :typespec, compiles TypeSpec locally (architecture §6.3); see
-  cloazure.descriptor.typespec/load."
+  cloazure.descriptor.typespec/load-descriptor."
   [opts]
   (cond
     (not (map? opts))
@@ -24,7 +24,7 @@
                     {:cognitect.anomalies/category anomaly/incorrect
                      :cloazure.descriptor/reason :invalid-options}))
 
-    (= :typespec (:source opts)) (typespec/load opts)
+    (= :typespec (:source opts)) (typespec/load-descriptor opts)
 
     (contains? opts :source)
     (throw (ex-info "Expected :source to be absent (published descriptors) or :typespec"
@@ -32,4 +32,9 @@
                      :cloazure.descriptor/reason :invalid-options
                      :cloazure.descriptor/value (:source opts)}))
 
-    :else (resolve/load opts)))
+    :else (resolve/load-descriptor opts)))
+
+(defn ^:deprecated load
+  "Use `load-descriptor` instead."
+  [opts]
+  (load-descriptor opts))

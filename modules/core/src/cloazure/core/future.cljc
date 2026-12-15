@@ -66,7 +66,7 @@
                            result
                            (completed result))))))
 
-     (defn catch
+     (defn recover
        "Calls f with the unwrapped cause of a failed or cancelled future.
         Passes successful values through unchanged. Returns a CompletableFuture,
         flattening a CompletableFuture returned by f. f must not block."
@@ -77,6 +77,11 @@
                           (f (unwrap error))
                           (completed value))))
              identity))
+
+     (defn ^:deprecated catch
+       "Use `recover` instead."
+       ^CompletableFuture [future f]
+       (recover future f))
 
      (defn run-steps!
        "Drives (step state) until result completes. A step returns a future
@@ -111,22 +116,27 @@
                (fn [_]
                  (mapv (fn [^CompletableFuture future] (.getNow future nil)) inputs)))))
 
-     (defn delay
+     (defn after
        "Returns a CompletableFuture that completes with nil after ms milliseconds."
        ^CompletableFuture [ms]
        (CompletableFuture/runAsync (fn [] nil)
                                    (CompletableFuture/delayedExecutor ms TimeUnit/MILLISECONDS)))
+
+     (defn ^:deprecated delay
+       "Use `after` instead."
+       ^CompletableFuture [ms]
+       (after ms))
 
      (defn timeout
        "Returns a CompletableFuture that follows future, but fails with an
         unavailable anomaly if ms milliseconds elapse first. Does not mutate
         or cancel the source future."
        ^CompletableFuture [^CompletableFuture future ms]
-       (catch (.orTimeout (.copy future) ms TimeUnit/MILLISECONDS)
-              (fn [error]
-                (failed (if (instance? TimeoutException error)
-                          (as-ex-info error)
-                          error)))))
+       (recover (.orTimeout (.copy future) ms TimeUnit/MILLISECONDS)
+                (fn [error]
+                  (failed (if (instance? TimeoutException error)
+                            (as-ex-info error)
+                            error)))))
 
      (defn deref-unwrapped
        "Waits for future and returns its value or rethrows the original ex-info

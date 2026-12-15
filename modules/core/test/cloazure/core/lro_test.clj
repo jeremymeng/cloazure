@@ -279,7 +279,7 @@
                             (response 200 {"value" "done"})])
         state (future/deref-unwrapped (lro/begin-async send {} post))
         delays (atom [])]
-    (with-redefs [future/delay (fn [ms] (swap! delays conj ms) (future/completed nil))]
+    (with-redefs [future/after (fn [ms] (swap! delays conj ms) (future/completed nil))]
       (is (lro/state-done? (future/deref-unwrapped (lro/run-async send state {:interval-ms 5 :timeout-ms 60000}))))
       (is (= [5] @delays)))))
 
@@ -325,7 +325,7 @@
     (is (nil? (:state p)))
     (is (= "#<cloazure.core.lro.Poller :location :in-progress>"
            (str/trim-newline (with-out-str (pprint/pprint p)))))
-    (with-redefs [future/delay (constantly (future/completed nil))]
+    (with-redefs [future/after (constantly (future/completed nil))]
       (is (= :timeout (deref p 0 :timeout)))
       (is (.isCancelled pending))
       (is (not (realized? p)))

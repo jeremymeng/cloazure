@@ -279,7 +279,7 @@ Numeric encodings carry the JSON number family of the TCGC `wireType` in
   - The decoded body of the matched response, key-mapped per its type.
   - Declared response headers are available in `(meta result)` under `:cloazure/headers`, keyed by header `name`.
   - The full `{:status :headers}` response is available in `(meta result)` under `:cloazure/response`.
-  - Non-map results (strings, byte arrays, streams) carry no metadata. Use `:return :response` to get the full response.
+  - Metadata is attached when the result supports it, including maps and vectors. Strings, byte arrays and streams carry no metadata; use `:return :response` to get the full response.
 
 ## 11. Fixtures (WC.2 deliverable)
 Hand-written, schema-valid descriptors under `spec/descriptor/fixtures/`. Runtime work items use these before the emitter exists; the emitter's golden outputs must later produce the same constructs.

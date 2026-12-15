@@ -25,7 +25,7 @@
 
 (def ^:private system-clock
   {:now-ms #(System/currentTimeMillis)
-   :sleep future/delay})
+   :sleep future/after})
 
 (defn- check-options [{:keys [mode max-retries base-delay-ms max-delay-ms clock random] :as options}]
   (when-not (and (#{:exponential :fixed} mode)
@@ -77,7 +77,7 @@
      :base-delay-ms first exponential delay, or the fixed delay
      :max-delay-ms  cap for exponential and server-requested delays
      :clock         {:now-ms (fn [] epoch-ms) :sleep (fn [ms] CompletableFuture)}
-                    for tests; defaults to the system clock and future/delay
+                    for tests; defaults to the system clock and future/after
      :random        (fn [] double in [0, 1)) for jitter; for tests
 
    Retries statuses in `retryable-statuses` and connection failures. A

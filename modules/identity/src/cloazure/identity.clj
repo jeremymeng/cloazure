@@ -35,9 +35,9 @@
   ([options] (azd/azure-developer-cli-credential options)))
 
 (defn managed-identity-credential
-  "See cloazure.identity.managed-identity/managed-identity."
-  ([] (mi/managed-identity))
-  ([options] (mi/managed-identity options)))
+  "See cloazure.identity.managed-identity/managed-identity-credential."
+  ([] (mi/managed-identity-credential))
+  ([options] (mi/managed-identity-credential options)))
 
 (defn credential-unavailable?
   "True if a credential failure should let a chain try the next credential."

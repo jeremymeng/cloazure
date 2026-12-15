@@ -48,8 +48,8 @@ their doc comments.
    the ex-data lists the candidates. A sub-client takes no extra parameters.
    `client` already accepts the parameters of every client in its subtree,
    and `(az/client {:client :x ...})` still binds a sub-client directly.
-   Accessor-style discovery (Python attributes, JS properties) isn't
-   idiomatic for a Clojure record, so there is no `sub-clients` listing yet.
+   `(az/sub-clients client)` lists all descendant names in sorted order,
+   excluding the given client itself.
 2. **`defservice` interns into a namespace named by a symbol.** `(az/defservice
    kv-ops kv)` creates namespace `kv-ops` when it's missing, then interns
    one var per operation (`kv-ops/get-secret`). Each var is named after its
@@ -57,26 +57,25 @@ their doc comments.
    symbol. The work is done by the function `cloazure.client.defservice/intern-ops!`,
    which also serves dynamic namespace names. The client expression is
    evaluated once at load time, and the vars close over its value.
-   `cloazure.client/defservice` loads the `cloazure.client.defservice`
-   namespace at macro-expansion time. That keeps `cloazure.client` free of a
-   circular require, and `az/defservice` works as architecture §7 shows.
+   `cloazure.client.defservice` relies on the internal client implementation,
+   so `cloazure.client` can require it without a cycle or macro-expansion I/O.
 3. **Vars are thin wrappers around `invoke`.** Their arities are `(f
    request)` and `(f request opts)`, equal to `(az/invoke client {:op op
-   :request request :opts opts})`. There's no 0-arity, because whether `{}`
-   is a valid request depends on client defaults. Paging, LRO and async
+   :request request :opts opts})`. Calling `(f)` sends `{}` and uses the
+   same validation and defaults as `(f {})`. Paging, LRO and async
    variants are not generated. `az/items`, `az/pages` and `az/invoke-async`
    take the same `:op`. Async or paging wrappers would be a separate work item.
 4. **Var metadata:**
    - `:doc` holds the operation's `:docs` (or `Invokes :op.`), then `METHOD
      path`, a deprecation note, and the `invoke`/`doc` equivalents.
-   - `:arglists` is `([request] [request opts])`.
+   - `:arglists` is `([] [request] [request opts])`.
    - `:cloazure.client/op` holds the operation keyword.
    - `:deprecated true` is set when the descriptor marks the operation
      deprecated, so clj-kondo and IDEs flag calls to it.
 5. **`:malli/schema` comes from an optional provider.** `defservice` calls
    `requiring-resolve` on `cloazure.malli/operation-schemas` and
    `malli.core/schema`. When both resolve, it attaches
-   `[:function [:=> [:cat request] result] [:=> [:cat request :map] :any]]`,
+   `[:function [:=> :cat result] [:=> [:cat request] result] [:=> [:cat request :map] :any]]`,
    compiled once per var with the client's default `:keys` style. The opts
    arity's result is `:any` because `:return` and `:throw?` change its
    shape. A per-call `:keys` override that differs from the client default
@@ -104,6 +103,8 @@ their doc comments.
 ## Review outcome (2026-12-12)
 
 Approved as written by the user; all Decisions 1–6 accepted, no changes.
+The decisions above reflect the subsequent API updates in
+[#115](https://github.com/jeremymeng/cloazure/issues/115).
 
 ## Links
 

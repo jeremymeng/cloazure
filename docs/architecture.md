@@ -173,7 +173,7 @@ Model decoding happens in the client after the engine returns raw pages or the f
   - Strategies are selected from response headers: `Operation-Location`, then `Azure-AsyncOperation`, then `Location`, then status on the resource (`provisioningState`, PUT/PATCH). `final-state-via` decides where the final result comes from. A client-side `:poll` operation (e.g. Key Vault `get-deleted-secret` after `delete-secret`) covers operations that aren't LROs.
   - Poll intervals honor `retry-after-ms`, `x-ms-retry-after-ms` and `Retry-After`, defaulting to `polling.default-interval-ms`.
   - The resume token is an EDN string of the polling URLs and state (no credentials or bodies).
-  - The client exposes `az/begin` (returns a poller), `az/wait` (returns `CompletableFuture<decoded result>`; cancelling it or its `:cancel` token stops polling, not the operation), `az/poll!`, `az/status`, `az/done?`, `az/result` and `az/resume-token`. `lro-paging` operations page through `az/pages`/`az/items` from the final result.
+  - The client exposes `az/begin` (returns a poller), `az/wait` (returns the decoded result), `az/wait-async` (returns a `CompletableFuture` of the result), `az/poll!`, `az/status`, `az/done?`, `az/result` and `az/resume-token`. Cancelling the wait future or its `:cancel` token stops polling, not the operation. `lro-paging` operations page through `az/pages`/`az/items` from the final result.
 
 ## 5. cloazure.identity
 
@@ -291,10 +291,11 @@ Generation (GitHub Actions):
 So descriptors are as static as you expect: they change only when we bump a spec SHA, add an api-version, change an overlay, or release the emitter.
 
 ### 6.2 Runtime resolution
-`cloazure.descriptor/load` (re-exported as `az/descriptor`) takes **one map argument**:
+`cloazure.descriptor/load-descriptor` takes **one map argument**:
 ```clojure
-(az/descriptor {:service "keyvault.secrets" :api-version "7.5"
-                :ref "2026.12.0"})       ; tag, branch or SHA of cloazure-descriptors; default = cloazure.descriptor.typespec/default-ref
+(require '[cloazure.descriptor :as descriptor])
+(descriptor/load-descriptor {:service "keyvault.secrets" :api-version "7.5"
+                             :ref "2026.12.0"})    ; tag, branch or SHA
 ```
 First hit wins:
 1. **Classpath** `cloazure/descriptors/<service>/<api-version>.json`: from a descriptor jar or `prefetch` into `resources/`. Production path. It wins whatever `:ref` says.
@@ -306,13 +307,13 @@ The result carries `:cloazure.descriptor/resolution` (`:from`, `:ref`, `:commit`
 ### 6.3 Direct `.tsp` loading (dev / unreleased specs)
 For specs not in the descriptor repo yet (a spec PR branch, a private spec, local edits), load TypeSpec directly. The same emitter and pipeline run locally; this path needs Node:
 ```clojure
-(az/descriptor {:source :typespec :path "../azure-rest-api-specs/specification/keyvault/data-plane/Secrets"
-                :api-version "7.6-preview"})
-(az/descriptor {:source :typespec :spec {:commit "..." :directory "specification/..."} :api-version "..."})
+(descriptor/load-descriptor {:source :typespec :path "../azure-rest-api-specs/specification/keyvault/data-plane/Secrets"
+                             :api-version "7.6-preview"})
+(descriptor/load-descriptor {:source :typespec :spec {:commit "..." :directory "specification/..."} :api-version "..."})
 ```
 The toolchain is the one cloazure-descriptors pins (6.1), never the specs repo's: its `package.json` and `package-lock.json` are fetched at the resolved ref into `~/.cloazure/cache/toolchain/<key>/` (key = lockfile hash and emitter commit), installed with `npm ci` together with the emitter tarball, and reused. A `:spec` is sparse-cloned into `<toolchain>/specs/<sha>/` so its library imports walk up to that `node_modules`. A `:path` inside a cloazure-descriptors checkout compiles in place with that checkout's own root install; any other `:path` is copied into `<toolchain>/specs/path-<content-hash>/` first, so a `node_modules` in the user's checkout is never picked up. Results are cached by (spec content hash or SHA, toolchain key, api-version). Production code should use 6.2. The given entrypoint is compiled as-is; no overlay is looked up automatically. A bare spec directory gets no cloazure-descriptors overlay, so names can differ from released descriptors; point `:path` at an overlay in a cloazure-descriptors checkout to reproduce them (ADR 0014).
 
-`cloazure.descriptor.typespec/load` implements this (W3.6; [ADR 0022](adr/0022-local-typespec-loading.md)). `:ref` picks the cloazure-descriptors tag, branch or full commit SHA whose toolchain is used. It defaults to the release `2026.12.2`. A tag or branch is resolved to its commit with `git ls-remote` on every load, and everything is cached by that commit, so a ref that moves is never served stale. That repo uses SHA-256 object ids, so SHAs may have 40 or 64 hex digits. The emitter tarball for the commit in `toolchain/emitter.edn` is downloaded from a cloazure-descriptors release, directly from `releases/download/<tag>/` for a tag ref. It is verified against the `:sha256` pinned in `emitter.edn`; releases that predate that field are verified against the sha256 in their release notes. Without a release for the emitter commit, loading fails unless `:build-emitter? true` asks to build it from source. Node.js 22+ (the pinned `@typespec/compiler`'s minimum) is required. An overlay `<id>/client.tsp` in a checkout takes its service id and spec provenance from `manifest.edn`, so it compiles to the released descriptor. A `:path` outside a checkout has no commit: its descriptor records `spec-repo` `local` and the all-zero `spec-commit`, and `load` reports its content hash as `sha256:<hex>` in `:cloazure.descriptor/typespec`, together with the ref and resolved descriptors commit. The overlay's manifest entry also supplies its `:resource-provider-namespace`; any other data-plane source needs the `:resource-provider-namespace` option or a clojure-scoped `@clientOption` in its TypeSpec, while an ARM spec takes it from `@armProviderNamespace` ([ADR 0028](adr/0028-descriptor-resource-provider-namespace.md)).
+`cloazure.descriptor.typespec/load-descriptor` implements this (W3.6; [ADR 0022](adr/0022-local-typespec-loading.md)). `:ref` picks the cloazure-descriptors tag, branch or full commit SHA whose toolchain is used. It defaults to the release `2026.12.2`. A tag or branch is resolved to its commit with `git ls-remote` on every load, and everything is cached by that commit, so a ref that moves is never served stale. That repo uses SHA-256 object ids, so SHAs may have 40 or 64 hex digits. The emitter tarball for the commit in `toolchain/emitter.edn` is downloaded from a cloazure-descriptors release, directly from `releases/download/<tag>/` for a tag ref. It is verified against the `:sha256` pinned in `emitter.edn`; releases that predate that field are verified against the sha256 in their release notes. Without a release for the emitter commit, loading fails unless `:build-emitter? true` asks to build it from source. Node.js 22+ (the pinned `@typespec/compiler`'s minimum) is required. An overlay `<id>/client.tsp` in a checkout takes its service id and spec provenance from `manifest.edn`, so it compiles to the released descriptor. A `:path` outside a checkout has no commit: its descriptor records `spec-repo` `local` and the all-zero `spec-commit`, and `load` reports its content hash as `sha256:<hex>` in `:cloazure.descriptor/typespec`, together with the ref and resolved descriptors commit. The overlay's manifest entry also supplies its `:resource-provider-namespace`; any other data-plane source needs the `:resource-provider-namespace` option or a clojure-scoped `@clientOption` in its TypeSpec, while an ARM spec takes it from `@armProviderNamespace` ([ADR 0028](adr/0028-descriptor-resource-provider-namespace.md)).
 
 ## 7. cloazure.client — the generic ServiceClient
 
@@ -335,12 +336,13 @@ A request is `{:method :path|:url :query :headers :body :opts}`. `:path` (sent a
 
 **Descriptor layer.** With `:descriptor` (or `az/with-descriptor` on a base client) the client also gets operations, encoded and decoded by the codec and sent through the same pipeline and request path:
 ```clojure
-(def kv (az/client {:descriptor  (az/descriptor {:service "keyvault.secrets" :api-version "7.5"})
+(def kv (az/client {:descriptor  (descriptor/load-descriptor {:service "keyvault.secrets" :api-version "7.5"})
                     :endpoint    {:vault-base-url "https://myvault.vault.azure.net"}  ; or a string for a one-parameter template
                     :credential  (id/default-credential)                              ; scopes come from the descriptor's auth
                     :pipeline    {:retry {:max-retries 5}}}))
 
 (az/ops kv)                                   ; => [:get-secret :set-secret ...]
+(az/sub-clients kv)                           ; => descendant group names
 (az/doc kv :get-secret)                        ; docs + param/result types as data, plus :malli request/result forms with cloazure.malli
 (az/example kv :set-secret)                   ; synthetic request map, with cloazure.malli and test.check
 (az/invoke kv {:op :get-secret :request {:secret-name "foo"}})       ; sync, throws on error
@@ -348,12 +350,17 @@ A request is `{:method :path|:url :query :headers :body :opts}`. `:path` (sent a
 (az/items kv {:op :get-secrets})                                     ; lazy seq via paging (W4.1)
 (-> (az/begin kv {:op :delete-secret :request {...}
                   :poll {:op :get-deleted-secret :request {...}}})
-    az/wait deref)                                                   ; LRO (W4.2, ADR 0024)
+    az/wait)                                                         ; decoded LRO result
 (az/invoke kv {:op :get-secret :request {...} :opts {:return :response}})
 ```
 An operation succeeds only on a status its descriptor declares; any other status, including an undeclared 2xx, throws. Client parameters come from the request map, then `:params`/`:endpoint` (or `:api-version`), then the descriptor default. There is no implicit credential: an oauth2-only descriptor needs `:credential`, and the base layer needs `:scopes` with a credential. For a descriptor that declares a header API key, `:credential` may be a `cloazure.core.credential/key-credential`. The credential type selects the scheme when both are declared, and `:api-key-header` overrides the descriptor's header name (ADR 0034). Pipeline defaults are retry and logging on, redirects and tracing off, and a shared JDK transport.
 
 Invocation map: `{:op kw, :request map, :opts map}`. `:opts` is the only place for per-call options, and client-level defaults use the same keys under `(az/client {... :opts {...}})`. Raw requests take the same `:opts`, except `:keys` and `:validate`.
+
+The `-async` suffix denotes a `CompletableFuture` variant. Use `az/await`
+to get its value or rethrow the original `ex-info`. Reserve `!` for local
+state changes: `poll!` advances a poller, `cancel!` changes a token, and
+`intern-ops!` mutates a namespace. A remote write alone does not add `!`.
 
 | Opt | Values (default first) | Meaning |
 |---|---|---|
@@ -369,7 +376,7 @@ Invocation map: `{:op kw, :request map, :opts map}`. `:opts` is the only place f
 (az/defservice kv-ops kv)          ; macro, at load time: interns kv-ops/get-secret etc. with docstrings + :malli/schema
 (kv-ops/get-secret {:secret-name "foo"})
 ```
-Generated vars are thin wrappers around `invoke`, so there are no semantic differences: `(f request)` and `(f request opts)`. Names are kebab-cased from operation ids. Docstrings come from `:docs`, and `:malli/schema` is attached when `cloazure.malli/operation-schemas` resolves ([ADR 0026](adr/0026-defservice-and-sub-client.md)). The macro can run at AOT time to produce static namespaces for IDE completion, which is a later option.
+Generated vars are thin wrappers around `invoke`: `(f)` sends `{}`, and `(f request)` and `(f request opts)` send an explicit request. Names are kebab-cased from operation ids. Docstrings come from `:docs`, and `:malli/schema` is attached when `cloazure.malli/operation-schemas` resolves ([ADR 0026](adr/0026-defservice-and-sub-client.md)). The macro can run at AOT time to produce static namespaces for IDE completion, which is a later option.
 
 The optional core.async module integrates through client-side callables
 ([ADR 0017's amendment](adr/0017-core-async-adapters.md#amendment-descriptor-client-bridges-2026-12-12)):

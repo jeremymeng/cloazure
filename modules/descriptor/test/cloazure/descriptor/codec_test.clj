@@ -327,6 +327,16 @@
     (is (= {:count 18446744073709551615N :ok true :at (Instant/parse "2024-01-02T03:04:05Z") :ids [1 2]}
            (:cloazure/headers (meta result))))))
 
+(deftest response-metadata-on-array
+  (let [d (update-in (fixture "paging-continuation.json") [:operations :list-items :responses 0]
+                     assoc :type {:kind :array :items {:kind :string}}
+                     :headers [{:name :count :wire "x-count" :type {:kind :int32}}])
+        response {:status 200 :headers {"x-count" "1"} :body "[\"first\"]"}
+        result (codec/decode-response d :list-items response)]
+    (is (= ["first"] result))
+    (is (= {:count 1} (:cloazure/headers (meta result))))
+    (is (= (select-keys response [:status :headers]) (:cloazure/response (meta result))))))
+
 (deftest golden-descriptors
   (testing "Key Vault set-secret/get-secret round-trip the live acceptance values offline"
     (let [d (load/from-file (io/file goldens "keyvault.secrets" "7.6.json"))

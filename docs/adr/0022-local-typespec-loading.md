@@ -9,7 +9,7 @@
 
 ## Context
 
-`cloazure.descriptor.typespec/load` compiles a TypeSpec project into a
+`cloazure.descriptor.typespec/load-descriptor` compiles a TypeSpec project into a
 descriptor on the developer's machine, for specs that cloazure-descriptors has
 not published yet. The input is `{:source :typespec :path …}` or
 `{:source :typespec :spec {:repo :commit :directory …}}`.

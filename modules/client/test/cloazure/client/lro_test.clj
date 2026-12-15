@@ -14,7 +14,7 @@
            (java.io ByteArrayInputStream)
            (java.nio.charset StandardCharsets)
            (java.time Instant)
-           (java.util.concurrent CompletableFuture TimeUnit)))
+           (java.util.concurrent CompletableFuture)))
 
 (set! *warn-on-reflection* true)
 
@@ -67,7 +67,7 @@
 
 (defn- wait!
   [poller]
-  (future/deref-unwrapped (.orTimeout ^CompletableFuture (az/wait poller {:interval-ms 0}) 10 TimeUnit/SECONDS)))
+  (az/wait poller {:interval-ms 0 :timeout-ms 10000}))
 
 (defn- failure
   [f]
@@ -90,7 +90,8 @@
           (is (= 200 (get-in (meta result) [:cloazure/response :status]))))
         (is (= [[:get "https://example.test/jobs/1"] [:get "https://example.test/jobs/1"]]
                (mapv (juxt :method :url) (rest @transport))))
-        (is (= [true :succeeded] [(az/done? poller) (az/status poller)]))))
+        (is (= [true :succeeded] [(az/done? poller) (az/status poller)]))
+        (is (= (az/result poller) (az/wait poller)))))
     (testing "items of an lro-paging operation start with the LRO result and follow next links"
       (let [transport (tt/test-transport
                        [(wire (:wire-response begin-job))
@@ -203,8 +204,11 @@
                    {:op :begin-job :poll {:op :begin-original}} {:op :begin-job :extra 1}]]
         (is (= anomaly/incorrect (:cognitect.anomalies/category (failure #(az/begin c inv)))) (pr-str inv)))
       (is (.isCompletedExceptionally ^CompletableFuture (az/begin-async c {:op :nope})))
-      (is (= anomaly/incorrect (:cognitect.anomalies/category
-                                (failure #(future/deref-unwrapped (az/wait :not-a-poller))))))))
+      (let [data (failure #(az/wait :not-a-poller))
+            pending (az/wait-async :not-a-poller)]
+        (is (= anomaly/incorrect (:cognitect.anomalies/category data)))
+        (is (.isCompletedExceptionally ^CompletableFuture pending))
+        (is (= data (failure #(az/await pending)))))))
   (testing "a non-LRO operation needs :poll"
     (let [c (client @kv-golden (tt/test-transport []) {:endpoint "https://v.vault.azure.net"
                                                        :credential fake-credential})]
@@ -231,9 +235,9 @@
                                         pending])
           poller (az/begin (client @jobs transport) {:op :begin-job})
           token (cancel/token)
-          waiting (az/wait poller {:interval-ms 0 :cancel token})]
+          waiting (az/wait-async poller {:interval-ms 0 :cancel token})]
       (Thread/sleep 100)
       (cancel/cancel! token)
-      (is (= anomaly/interrupted (:cognitect.anomalies/category (failure #(future/deref-unwrapped waiting)))))
+      (is (= anomaly/interrupted (:cognitect.anomalies/category (failure #(az/await waiting)))))
       (is (.isCancelled pending))
       (is (= :in-progress (az/status poller)) "the poller can wait again"))))

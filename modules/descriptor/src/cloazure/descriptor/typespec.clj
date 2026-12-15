@@ -200,7 +200,7 @@
 
 (defn- exec!
   "Runs a command and returns its combined output; throws on a non-zero exit."
-  [command args & {:keys [dir timeout-minutes] :or {timeout-minutes 30}}]
+  [command args {:keys [dir timeout-minutes] :or {timeout-minutes 30}}]
   (let [exe (get *commands* command)
         ^Process process (try
                            (apply process/start {:dir dir :err :stdout
@@ -235,16 +235,16 @@
 
 (defn- check-node!
   []
-  (let [version (str/trim (exec! :node ["--version"]))
+  (let [version (str/trim (exec! :node ["--version"] nil))
         major (some-> (re-find #"^v(\d+)\." version) second parse-long)]
     (when-not (and major (>= major min-node-major))
       (fail! anomaly/unsupported :node-version
              (str "Loading TypeSpec needs Node.js 22 or later; found " version ".")
              {:cloazure.descriptor/node-version version}))
-    (exec! :npm ["--version"])
+    (exec! :npm ["--version"] nil)
     version))
 
-(defn- git! [dir & args] (str/trim (exec! :git (into ["-c" "core.longpaths=true" "-C" (str dir)] args))))
+(defn- git! [dir & args] (str/trim (exec! :git (into ["-c" "core.longpaths=true" "-C" (str dir)] args) nil)))
 
 ;; ---------------------------------------------------------------------------
 ;; Options
@@ -429,7 +429,7 @@
 
 (defn- http-get
   "GETs url and returns its body; sends GITHUB_TOKEN when auth? is set."
-  ^bytes [url & {:keys [auth? accept]}]
+  ^bytes [url {:keys [auth? accept]}]
   (let [token (when auth? (System/getenv "GITHUB_TOKEN"))
         request (cond-> (HttpRequest/newBuilder (URI/create url))
                   true (.timeout (Duration/ofMinutes 5))
@@ -453,11 +453,11 @@
 (defn- fetch-bytes
   "GETs a file from a GitHub repository at ref; honors GITHUB_TOKEN."
   ^bytes [repo ref file]
-  (http-get (str *base-url* "/" repo "/" ref "/" file) :auth? true))
+  (http-get (str *base-url* "/" repo "/" ref "/" file) {:auth? true}))
 
 (defn- github-api
   [& parts]
-  (json/read-value (http-get (apply str *api-url* parts) :auth? true :accept "application/vnd.github+json")))
+  (json/read-value (http-get (apply str *api-url* parts) {:auth? true :accept "application/vnd.github+json"})))
 
 (def ^:private toolchain-files ["package.json" "package-lock.json" "toolchain/emitter.edn"])
 
@@ -470,7 +470,7 @@
   (let [tag (str "refs/tags/" ref)
         branch (str "refs/heads/" ref)
         refs (->> (str/split-lines (exec! :git ["ls-remote" (str *github-url* "/" repo ".git")
-                                                tag (str tag "^{}") branch]))
+                                                tag (str tag "^{}") branch] nil))
                   (keep #(let [[sha name] (str/split % #"\t")] (when name [name sha])))
                   (into {}))
         tagged (or (refs (str tag "^{}")) (refs tag))]
@@ -551,8 +551,8 @@
     (git! src "sparse-checkout" "set" "--cone" directory)
     (git! src "fetch" "--quiet" "--depth" "1" "--filter=blob:none" "origin" commit)
     (git! src "checkout" "--quiet" "--force" "FETCH_HEAD")
-    (exec! :npm ["ci" "--ignore-scripts"] :dir emitter-dir)
-    (exec! :npm ["run" "build"] :dir emitter-dir)
+    (exec! :npm ["ci" "--ignore-scripts"] {:dir emitter-dir})
+    (exec! :npm ["run" "build"] {:dir emitter-dir})
     ;; Only what the emitter needs at run time goes into the tarball.
     (let [manifest (-> (json/read-value (io/file emitter-dir "package.json"))
                        (dissoc "devDependencies" "scripts")
@@ -562,7 +562,7 @@
       (when (.isFile (io/file emitter-dir "README.md"))
         (io/copy (io/file emitter-dir "README.md") (io/file stage "README.md")))
       (copy-tree! (io/file emitter-dir "dist" "src") (io/file stage "dist" "src"))
-      (let [out (json/read-value (exec! :npm ["pack" "--json" "--ignore-scripts"] :dir stage))
+      (let [out (json/read-value (exec! :npm ["pack" "--json" "--ignore-scripts"] {:dir stage}))
             ;; npm 10 prints an array; npm 11+ an object keyed by package name.
             packed (if (sequential? out) (first out) (first (vals out)))]
         (Files/move (path stage (get packed "filename")) (.toPath tgz)
@@ -606,7 +606,7 @@
   "Body of url, or nil on a 404. Release downloads redirect to signed storage
   URLs, so they get no token."
   ^bytes [url]
-  (try (http-get url)
+  (try (http-get url nil)
        (catch clojure.lang.ExceptionInfo e
          (when-not (not-found? e) (throw e)))))
 
@@ -740,9 +740,9 @@
               (doseq [f ["package.json" "package-lock.json"]]
                 (io/copy (io/file dir f) (io/file root f)))
               (spit (io/file root "tspconfig.yaml") tspconfig :encoding "UTF-8")
-              (exec! :npm ["ci" "--ignore-scripts"] :dir root)
+              (exec! :npm ["ci" "--ignore-scripts"] {:dir root})
               ;; npm fails here when the emitter's peer ranges reject the pinned toolchain.
-              (exec! :npm ["install" "--no-save" "--ignore-scripts" (str tgz)] :dir root))
+              (exec! :npm ["install" "--no-save" "--ignore-scripts" (str tgz)] {:dir root}))
             (spit marker (pr-str {:emitter emitter :key key}) :encoding "UTF-8")))))
     root))
 
@@ -816,7 +816,7 @@
                        (opt "resource-provider-namespace" resource-provider-namespace))
                      (mapcat (fn [[k v]] (opt k v)) (sort provenance)))
         result (try
-                 (exec! :node args :dir cwd)
+                 (exec! :node args {:dir cwd})
                  (catch clojure.lang.ExceptionInfo e
                    (if (= :command-failed (:cloazure.descriptor/reason (ex-data e)))
                      (fail! anomaly/incorrect :compile-failed
@@ -901,7 +901,7 @@
   ^File [opts]
   (:file (compile* opts)))
 
-(defn load
+(defn load-descriptor
   "Compiles TypeSpec into a descriptor and loads it (architecture §6.3).
 
   Options:
@@ -954,3 +954,8 @@
   [opts]
   (let [{:keys [file source]} (compile* opts)]
     (assoc (load/from-file file) :cloazure.descriptor/typespec source)))
+
+(defn ^:deprecated load
+  "Use `load-descriptor` instead."
+  [opts]
+  (load-descriptor opts))

@@ -263,7 +263,7 @@
       {:from :classpath :resource resource :service service :api-version api-version}
       (fetch-file opts))))
 
-(defn load
+(defn load-descriptor
   "Resolves and loads a published descriptor (architecture §6.2).
 
   Options:
@@ -305,3 +305,8 @@
     (assoc descriptor :cloazure.descriptor/resolution
            (cond-> (dissoc located :service :api-version)
              file (assoc :file (str file))))))
+
+(defn ^:deprecated load
+  "Use `load-descriptor` instead."
+  [opts]
+  (load-descriptor opts))
