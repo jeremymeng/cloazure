@@ -38,7 +38,7 @@ a few minutes to apply.
          '[cloazure.identity :as identity])
 
 (def config
-  (az/client {:descriptor (descriptor/load {:service "appconfig" :api-version "2026-04-01"})
+  (az/client {:descriptor (descriptor/load-descriptor {:service "appconfig" :api-version "2026-04-01"})
               :endpoint "https://my-store.azconfig.io"
               :credential (identity/default-credential)}))
 ```
@@ -174,7 +174,7 @@ Creating one is a long-running operation:
                               :entity {:filters [{:key "app/*" :label "dev"}]
                                        :retention-period 3600}}}))
 
-(select-keys @(az/wait creating) [:name :status :items-count])
+(select-keys (az/wait creating) [:name :status :items-count])
 ;; => {:name "release-1", :status "ready", :items-count 3}
 ```
 
@@ -226,17 +226,15 @@ the error details and an anomaly category:
 
 `az/invoke-async` returns a `CompletableFuture`, so writes can run
 concurrently. Here ten settings are written at once and gathered with
-`cloazure.core.future/deref-unwrapped`, which rethrows the original
+`az/await`, which rethrows the original
 `ex-info` on failure:
 
 ```clojure
-(require '[cloazure.core.future :as future])
-
 (->> (range 10)
      (mapv #(az/invoke-async config {:op :put-key-value
                                      :request {:key (format "flags/%02d" %) :label "dev"
                                                :content-type kv-json :entity {:value "off"}}}))
-     (mapv future/deref-unwrapped)
+     (mapv az/await)
      count)
 ;; => 10
 

@@ -43,7 +43,7 @@ The endpoint defaults to `https://management.azure.com`.
 (def subscription-id "00000000-0000-0000-0000-000000000000")
 
 (def arm
-  (-> (az/client {:descriptor (descriptor/load {:service "arm.resources" :api-version "2025-04-01"})
+  (-> (az/client {:descriptor (descriptor/load-descriptor {:service "arm.resources" :api-version "2025-04-01"})
                   :credential (identity/default-credential)})
       (az/with-defaults {:subscription-id subscription-id})))
 
@@ -151,7 +151,7 @@ another one, on any client for the same service:
 ;; Later, perhaps in another process:
 (def resumed (az/begin groups {:resume-token token}))
 
-@(az/wait resumed {:timeout-ms 1800000})
+(az/wait resumed {:timeout-ms 1800000})
 
 (az/status resumed)
 ;; => :succeeded

@@ -39,9 +39,9 @@ clojure -M:test --focus cloazure.identity.default-live-test --focus-meta :live
 (require '[cloazure.identity.managed-identity :as mi]
          '[cloazure.core.credential :as credential])
 
-(def identity (mi/managed-identity)) ; system-assigned
+(def identity (mi/managed-identity-credential)) ; system-assigned
 ;; Or exactly one of :client-id, :object-id, :resource-id:
-;; (mi/managed-identity {:client-id "<user-assigned-client-id>"})
+;; (mi/managed-identity-credential {:client-id "<user-assigned-client-id>"})
 
 ;; The returned map contains a sensitive :token; do not print or log it.
 (def token-result

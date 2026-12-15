@@ -459,7 +459,7 @@
                 (when on-state (on-state state))
                 (if (state-done? state)
                   (.complete result state)
-                  (let [^CompletableFuture pause (track! (future/delay (delay-ms state interval-ms)))]
+                  (let [^CompletableFuture pause (track! (future/after (delay-ms state interval-ms)))]
                     (.whenComplete
                      pause
                      (fn [_ error]

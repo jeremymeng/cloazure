@@ -84,8 +84,7 @@
     (into [] (mapcat :items) pages)))
 
 (defn- wait-for-poller [poller]
-  (let [result (future/deref-unwrapped
-                (az/wait poller {:interval-ms (if *playback?* 0 2000) :timeout-ms 120000}))]
+  (let [result (az/wait poller {:interval-ms (if *playback?* 0 2000) :timeout-ms 120000})]
     (is (= :succeeded (az/status poller)))
     result))
 

@@ -32,7 +32,7 @@ How other Azure SDKs handle request bodies that can't be resent:
   retries after the first attempt, so the default makes at most 4 attempts.
   Invalid options are `incorrect`. Tests inject `:clock`
   (`{:now-ms f :sleep f}`, where `:sleep` returns a `CompletableFuture`) and
-  `:random`. The defaults are `System/currentTimeMillis`, `future/delay` and
+  `:random`. The defaults are `System/currentTimeMillis`, `future/after` and
   `ThreadLocalRandom`.
 - **Delays, matching .NET `Azure.Core`.** Exponential retry *n* (1-based)
   waits `min(max-delay, base × jitter × 2^(n-1))`, with the jitter factor in

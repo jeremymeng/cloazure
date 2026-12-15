@@ -43,6 +43,10 @@
   [f]
   (try (f) nil (catch ExceptionInfo e (:cognitect.anomalies/category (ex-data e)))))
 
+(defn- failure-data
+  [f]
+  (try (f) nil (catch ExceptionInfo e (ex-data e))))
+
 (defmacro ^:private with-ns
   "Runs body with ns-sym removed before and after."
   [ns-sym & body]
@@ -56,6 +60,8 @@
   (let [transport (tt/test-transport [(ok "{\"value\":\"v\"}")])
         root (kv-client transport)
         sub (az/sub-client root :deleted-secrets)]
+    (is (= [:deleted-secrets] (az/sub-clients root)))
+    (is (= [] (az/sub-clients sub)))
     (is (= [:get-deleted-secret] (az/ops sub)))
     (is (= :deleted-secrets (:client-name sub)))
     (is (= (az/ops sub) (az/ops (az/sub-client root "deleted-secrets"))))
@@ -68,10 +74,20 @@
     (testing "only the client itself and its descendants"
       (is (= anomaly/incorrect (category #(az/sub-client sub :secret-client))))
       (is (= anomaly/incorrect (category #(az/sub-client root :nope))))
-      (is (= [:deleted-secrets]
+      (is (= (az/sub-clients root)
              (try (az/sub-client root :nope)
                   (catch ExceptionInfo e (:cloazure.client/sub-clients (ex-data e)))))))
+    (is (= anomaly/incorrect (category #(az/sub-clients (az/client {})))))
     (is (= anomaly/incorrect (category #(az/sub-client (az/client {}) :deleted-secrets))) "needs a descriptor")))
+
+(deftest sub-client-descendants
+  (let [descriptor (-> @kv-mini
+                       (assoc-in [:clients :archived] {:name :archived :parent :deleted-secrets})
+                       (assoc-in [:cloazure/index :client-tree :children :deleted-secrets] [:archived]))
+        root (kv-client (tt/test-transport []) {:descriptor descriptor})]
+    (is (= [:archived :deleted-secrets] (az/sub-clients root)))
+    (is (= [:archived] (az/sub-clients (az/sub-client root :deleted-secrets))))
+    (is (= [] (az/sub-clients (az/sub-client root :archived))))))
 
 (deftest defservice-vars
   (with-ns 'cloazure.client.defservice-test.kv
@@ -85,7 +101,7 @@
         (let [m (meta (op-var ns-sym :get-secret))]
           (is (str/starts-with? (:doc m) "Fetch a secret."))
           (is (str/includes? (:doc m) "GET /secrets/{secret-name}/{secret-version}"))
-          (is (= '([request] [request opts]) (:arglists m)))
+          (is (= '([] [request] [request opts]) (:arglists m)))
           (is (= :get-secret (:cloazure.client/op m)))
           (is (not (contains? m :deprecated))))
         (let [m (meta (op-var ns-sym :get-deleted-secret))]
@@ -99,7 +115,20 @@
                 "https://myvault.vault.azure.net/secrets/b/"
                 "https://myvault.vault.azure.net/deletedsecrets/c"]
                (map :url @transport)))
-        (is (= anomaly/incorrect (category #((op-var ns-sym :get-secret) {}))))))))
+        (let [get-secret (op-var ns-sym :get-secret)
+              failure (failure-data #(get-secret {}))]
+          (is (= anomaly/incorrect (:cognitect.anomalies/category failure)))
+          (is (= failure (failure-data #(get-secret)))))))))
+
+(deftest defservice-without-request
+  (with-ns 'cloazure.client.defservice-test.items
+    (let [descriptor (load/from-file (io/file "spec" "descriptor" "fixtures" "paging-next-link.json"))
+          transport (tt/test-transport [(ok "{\"value\":[]}")])
+          client (az/client {:descriptor descriptor
+                             :pipeline {:transport transport :retry false}})]
+      (az/defservice cloazure.client.defservice-test.items client)
+      (is (= {:value []} ((op-var 'cloazure.client.defservice-test.items :list-items))))
+      (is (= {"api-version" "1"} (:query (first @transport)))))))
 
 (deftest defservice-redefinition-and-conflicts
   (with-ns 'cloazure.client.defservice-test.redef
@@ -113,6 +142,16 @@
         (intern ns-sym 'get-secret :mine)
         (is (= anomaly/incorrect (category #(defservice/intern-ops! ns-sym kv))))
         (is (= :mine @(op-var ns-sym :get-secret))))))
+  (with-ns 'cloazure.client.defservice-test.source
+    (with-ns 'cloazure.client.defservice-test.target
+      (let [source 'cloazure.client.defservice-test.source
+            target 'cloazure.client.defservice-test.target
+            kv (kv-client (tt/test-transport []))]
+        (defservice/intern-ops! source kv)
+        (binding [*ns* (create-ns target)]
+          (refer source :only '[get-secret]))
+        (is (= anomaly/incorrect (category #(defservice/intern-ops! target kv))))
+        (is (identical? (op-var source :get-secret) (op-var target :get-secret))))))
   (is (= anomaly/incorrect (category #(defservice/intern-ops! 'a/b (kv-client (tt/test-transport []))))))
   (is (= anomaly/incorrect (category #(defservice/intern-ops! 'cloazure.client.defservice-test.none (az/client {})))))
   (is (nil? (find-ns 'cloazure.client.defservice-test.none))))
@@ -131,6 +170,7 @@
         (let [schema (:malli/schema (meta (op-var 'cloazure.client.defservice-test.malli :get-secret)))]
           (is (m/schema? schema))
           (is (= [:function
+                  [:=> :cat [:map [:value :string]]]
                   [:=> [:cat [:map [:secret-name :string]]] [:map [:value :string]]]
                   [:=> [:cat [:map [:secret-name :string]] :map] :any]]
                  (m/form schema))))
@@ -152,7 +192,7 @@
     (with-ns 'cloazure.client.defservice-test.real-malli
       (defservice/intern-ops! 'cloazure.client.defservice-test.real-malli (kv-client (tt/test-transport [])))
       (let [schema (:malli/schema (meta (op-var 'cloazure.client.defservice-test.real-malli :get-secret)))
-            request (-> schema m/children first m/children first m/children first)]
+            request (-> schema m/children second m/children first m/children first)]
         (is (= :function (m/type schema)))
         (is (m/validate (m/schema [:cat request]) [{:secret-name "a"}]))
         (is (not (m/validate (m/schema [:cat request]) [{:typo 1}])))))))

@@ -569,20 +569,23 @@
         (is (= anomaly/incorrect (category #(az/invoke client invocation))) (pr-str invocation))))))
 
 (deftest async-invocation
+  (is (= anomaly/incorrect (category #(az/await nil))))
   (testing "invoke-async returns a CompletableFuture and never throws"
     (let [client (kv-client (tt/test-transport [{:status 200 :headers {"content-type" "application/json"} :body "{\"value\":\"v\"}"}]))
           f (az/invoke-async client {:op :get-secret :request {:secret-name "a"}})]
       (is (instance? CompletableFuture f))
       (is (= {:value "v"} (.get ^CompletableFuture f 5 TimeUnit/SECONDS)))
+      (is (= {:value "v"} (az/await f)))
       (let [bad (az/invoke-async client {:op :nope})]
         (is (.isCompletedExceptionally ^CompletableFuture bad))
-        (is (= anomaly/incorrect (category #(future/deref-unwrapped bad)))))))
+        (is (= anomaly/incorrect (category #(az/await bad)))))))
   (testing "service errors fail the future with the same ex-info"
     (let [client (kv-client (tt/test-transport [{:status 403 :headers {} :body nil}]))
           f (az/invoke-async client {:op :get-secret :request {:secret-name "a"}})]
       (is (= anomaly/forbidden
              (try (.get ^CompletableFuture f 5 TimeUnit/SECONDS) nil
-                  (catch ExecutionException e (:cognitect.anomalies/category (ex-data (.getCause e)))))))))
+                  (catch ExecutionException e (:cognitect.anomalies/category (ex-data (.getCause e)))))))
+      (is (= anomaly/forbidden (category #(az/await f))))))
   (testing "cancelling the returned future cancels the call's token and transport"
     (let [pending (CompletableFuture.)
           client (kv-client (tt/test-transport [pending]))
@@ -597,7 +600,7 @@
           client (kv-client (tt/test-transport [pending]))
           f (az/invoke-async client {:op :get-secret :request {:secret-name "a"} :opts {:cancel token}})]
       (cancel/cancel! token)
-      (is (= anomaly/interrupted (category #(future/deref-unwrapped f))))
+      (is (= anomaly/interrupted (category #(az/await f))))
       (is (.isCancelled pending))))
   (testing ":timeout-ms fails the call as unavailable"
     (let [client (kv-client (tt/test-transport [(CompletableFuture.)]))]

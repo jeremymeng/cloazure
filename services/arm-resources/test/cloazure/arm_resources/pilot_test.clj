@@ -120,8 +120,8 @@
            (is (= 204 status)))
          (let [poller (az/begin groups {:op :resource-groups-delete :request seed-request})]
            (is (= :in-progress (az/status poller)))
-           (let [result (future/deref-unwrapped (az/wait poller {:timeout-ms 600000
-                                                                 :interval-ms (if *playback?* 0 1000)}))]
+           (let [result (az/wait poller {:timeout-ms 600000
+                                         :interval-ms (if *playback?* 0 1000)})]
              (is (nil? result))
              (is (= :succeeded (az/status poller)))))
          (let [status (response-status groups {:op :resource-groups-check-existence :request seed-request})]

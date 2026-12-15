@@ -10,6 +10,7 @@ for client construction and invocation.
 (require '[cloazure.client :as az] '[clojure.pprint :refer [pprint]])
 
 (az/ops kv)
+(az/sub-clients kv)
 (az/doc kv :set-secret)
 (pprint (az/example kv :set-secret))
 (pprint (az/example kv :set-secret {:seed 19 :size 4}))
@@ -29,6 +30,14 @@ validates the map and checks encoding locally. It does not call Azure or
 produce a result example. Replace the synthetic values with real ones before
 using the map in `az/invoke`; valid Clojure data may still fail Azure service
 rules. See [ADR 0032](../../docs/adr/0032-request-examples.md).
+
+## Waiting for results
+
+`az/wait` blocks on a poller and returns the decoded result. If you
+previously dereferenced its return value, drop the deref or switch to
+`az/wait-async` to keep the `CompletableFuture`. Use `az/await` with
+`az/wait-async`, `az/invoke-async`, or other client futures to rethrow an
+`ex-info` failure directly instead of getting an `ExecutionException`.
 
 ## API-key authentication
 

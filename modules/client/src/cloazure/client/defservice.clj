@@ -13,14 +13,17 @@
   when cloazure.malli is on the classpath, a :malli/schema function schema
   built from cloazure.malli/operation-schemas (ADR 0025)."
   (:require [clojure.string :as str]
-            [cloazure.client :as client]
-            [cloazure.core.anomaly :refer [incorrect!]]))
+            [cloazure.client.impl.client :as client]
+            [cloazure.client.impl.doc :as docs]
+            [cloazure.client.impl.invoke :as invoke]
+            [cloazure.core.anomaly :refer [incorrect!]])
+  (:import (java.io FileNotFoundException)))
 
 (set! *warn-on-reflection* true)
 
 (defn- resolve-optional
   [sym]
-  (try (requiring-resolve sym) (catch Exception _ nil)))
+  (try (requiring-resolve sym) (catch FileNotFoundException _ nil)))
 
 (defn- schema-provider
   "cloazure.malli/operation-schemas and malli.core/schema as
@@ -31,12 +34,13 @@
     (when schema [provider schema])))
 
 (defn- malli-schema
-  "The :malli/schema of an operation var: (f request) returns the decoded
+  "The :malli/schema of an operation var: (f) and (f request) return the decoded
    result; (f request opts) may change the result shape (:return, :throw?),
    so its result is :any."
   [[provider schema] descriptor op key-style]
   (let [{:keys [request result]} (provider descriptor op {:keys key-style})]
     (schema [:function
+             [:=> :cat result]
              [:=> [:cat request] result]
              [:=> [:cat request :map] :any]])))
 
@@ -45,6 +49,7 @@
   (str (or docs (str "Invokes " op "."))
        "\n\n  " (some-> (:method http) name str/upper-case) " " (:path http)
        (when deprecated "\n\n  Deprecated by the service.")
+       "\n\n  (f) uses an empty request map."
        "\n\n  (f request) is (cloazure.client/invoke client {:op " op " :request request});"
        "\n  (f request opts) also passes :opts. See (cloazure.client/doc client " op ")."))
 
@@ -54,9 +59,10 @@
 
 (defn- operation-fn
   [c op]
-  (fn
-    ([request] (client/invoke c {:op op :request request}))
-    ([request opts] (client/invoke c {:op op :request request :opts opts}))))
+  (fn operation
+    ([] (operation {}))
+    ([request] (invoke/invoke c {:op op :request request}))
+    ([request opts] (invoke/invoke c {:op op :request request :opts opts}))))
 
 (defn intern-ops!
   "Interns one var per operation of descriptor client c into the namespace
@@ -68,15 +74,17 @@
   [ns-sym c]
   (when-not (simple-symbol? ns-sym)
     (incorrect! "defservice needs an unqualified namespace symbol, e.g. kv-ops"))
-  (let [ops (client/ops c)
+  (client/check-descriptor-client! c)
+  (let [ops (docs/ops c)
         target (create-ns ns-sym)
+        mappings (ns-map target)
         {:keys [descriptor]} c
         key-style (get-in c [:opts :keys] :kebab)
         malli (schema-provider)
         names (into #{} (map (comp symbol name)) ops)]
     (doseq [sym names
-            :let [existing (.getMapping ^clojure.lang.Namespace target sym)]]
-      (when (and existing (not (and (generated? existing) (= target (.ns ^clojure.lang.Var existing)))))
+            :let [existing (get mappings sym)]]
+      (when (and existing (not (and (generated? existing) (= target (:ns (meta existing))))))
         (incorrect! (str "defservice won't replace " ns-sym "/" sym ", which it didn't create")
                     {:cloazure.client/op (keyword sym)})))
     (doseq [[sym v] (ns-interns target)
@@ -85,7 +93,7 @@
     (doseq [op ops
             :let [operation (get-in descriptor [:operations op])
                   var-meta (cond-> {:doc (docstring operation op)
-                                    :arglists '([request] [request opts])
+                                    :arglists '([] [request] [request opts])
                                     :cloazure.client/op op}
                              (:deprecated operation) (assoc :deprecated true)
                              malli (assoc :malli/schema (malli-schema malli descriptor op key-style)))]]

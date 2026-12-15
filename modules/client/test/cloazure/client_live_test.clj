@@ -19,7 +19,6 @@
             [clojure.string :as str]
             [clojure.test :refer [deftest is testing]]
             [cloazure.client :as az]
-            [cloazure.core.future :as future]
             [cloazure.core.lro :as lro]
             [cloazure.core.serde.json :as json]
             [cloazure.descriptor.load :as load]
@@ -225,7 +224,7 @@
                                          :poll {:op :get-deleted-secret :request {:secret-name secret-name}}})
                 _ (reset! deleted? true)
                 token (az/resume-token poller)
-                result (future/deref-unwrapped (az/wait poller {:interval-ms 2000 :timeout-ms 120000}))]
+                result (az/wait poller {:interval-ms 2000 :timeout-ms 120000})]
             (testing "delete-secret polled with get-deleted-secret returns the deleted secret"
               (is (az/done? poller))
               (is (= :succeeded (az/status poller)))
@@ -237,8 +236,7 @@
                      (:recovery-id (az/invoke client {:op :get-deleted-secret
                                                       :request {:secret-name secret-name}}))))
               (is (= (:id result)
-                     (:id (future/deref-unwrapped
-                           (az/wait (az/begin (kv-client url) {:resume-token token}) {:interval-ms 0})))))))
+                     (:id (az/wait (az/begin (kv-client url) {:resume-token token}) {:interval-ms 0}))))))
           (finally
             (when (System/getenv "KEYVAULT_URL")
               (try
@@ -274,7 +272,7 @@
                                     :path (str "/subscriptions/" subscription "/resourcegroups/" group)
                                     :body {:location location
                                            :tags {:purpose "cloazure-live-test" :owner "cloazure"}}})
-              result (future/deref-unwrapped (az/wait poller {:interval-ms 2000 :timeout-ms 120000}))]
+              result (az/wait poller {:interval-ms 2000 :timeout-ms 120000})]
           (is (= :succeeded (az/status poller)))
           (is (= "Succeeded" (get-in result ["properties" "provisioningState"])))
           (is (= group (get result "name")))))
@@ -288,7 +286,7 @@
               _ (reset! deleted? true)
               _ (is (= :location (:strategy (lro/poller-state poller))))
               resumed (az/begin (arm) {:resume-token (az/resume-token poller)})]
-          (is (nil? (future/deref-unwrapped (az/wait resumed {:timeout-ms 600000}))))
+          (is (nil? (az/wait resumed {:timeout-ms 600000})))
           (is (= :succeeded (az/status resumed)))
           (is (= :cognitect.anomalies/not-found
                  (:cognitect.anomalies/category

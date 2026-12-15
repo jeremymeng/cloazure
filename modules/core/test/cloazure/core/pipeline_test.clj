@@ -237,10 +237,10 @@
                        (let [token (get-in req [:cloazure/ctx :cancel])
                              _ (cancel/throw-if-cancelled! token)
                              unregister (cancel/on-cancel token #(.completeExceptionally work %))]
-                         (future/then (future/catch work
-                                                    (fn [error]
-                                                      (reset! unregistered (unregister))
-                                                      (future/failed error)))
+                         (future/then (future/recover work
+                                                      (fn [error]
+                                                        (reset! unregistered (unregister))
+                                                        (future/failed error)))
                                       (fn [_]
                                         (unregister)
                                         (next req))))))

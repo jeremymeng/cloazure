@@ -29,10 +29,10 @@
   (testing "catch only recovers failures and sees the original cause"
     (let [error (ex-info "request failed" {:status 503})
           stage (future/failed (CompletionException. (ExecutionException. error)))
-          recovered (future/catch stage #(future/completed [(:status (ex-data %)) %]))]
+          recovered (future/recover stage #(future/completed [(:status (ex-data %)) %]))]
       (is (= [503 error] (await-result recovered)))
-      (is (= :fallback (await-result (future/catch stage (constantly :fallback)))))
-      (is (nil? (await-result (future/catch (future/completed nil) (constantly :unexpected)))))
+      (is (= :fallback (await-result (future/recover stage (constantly :fallback)))))
+      (is (nil? (await-result (future/recover (future/completed nil) (constantly :unexpected)))))
       (is (identical? error (observed-ex-info (future/then stage (constantly :unexpected))))))))
 
 (deftest combining-futures
@@ -69,7 +69,7 @@
 (deftest delay-and-timeout
   (testing "delay completes with nil after the given interval"
     (let [start (System/nanoTime)]
-      (is (nil? (await-result (future/delay 15))))
+      (is (nil? (await-result (future/after 15))))
       (is (<= 15000000 (- (System/nanoTime) start)))))
   (testing "timeout forwards a source that completes before the deadline"
     (let [error (ex-info "source failure" {:status 403})]

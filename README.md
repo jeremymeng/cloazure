@@ -79,7 +79,7 @@ vault's URL.
 
 ;; 2. A client for a service, from its published descriptor. The first load
 ;;    downloads the descriptor; later loads read it from ~/.cloazure/cache.
-(def kv (az/client {:descriptor (descriptor/load {:service "keyvault.secrets" :api-version "7.6"})
+(def kv (az/client {:descriptor (descriptor/load-descriptor {:service "keyvault.secrets" :api-version "7.6"})
                     :endpoint "https://my-vault.vault.azure.net"
                     :credential credential}))
 
@@ -98,7 +98,8 @@ vault's URL.
 ### Named functions
 
 `invoke` is all you need, but `az/defservice` interns one function per
-operation, with docstrings:
+operation, with docstrings. A zero-argument call sends `{}`; any required
+parameters still need values or defaults.
 
 ```clojure
 (az/defservice kv-ops kv)
@@ -107,14 +108,15 @@ operation, with docstrings:
 ;; => "hello"
 ```
 
-`az/sub-client` narrows a client to one operation group, and
+`az/sub-clients` lists descendant operation groups, `az/sub-client`
+narrows a client to one of them, and
 `az/with-defaults` binds client parameters such as an ARM subscription once.
 Both return new clients that share the parent's pipeline. Reading a resource
 group needs the **Reader** role on it:
 
 ```clojure
 (def arm
-  (-> (az/client {:descriptor (descriptor/load {:service "arm.resources" :api-version "2025-04-01"})
+  (-> (az/client {:descriptor (descriptor/load-descriptor {:service "arm.resources" :api-version "2025-04-01"})
                   :credential credential})
       (az/with-defaults {:subscription-id "00000000-0000-0000-0000-000000000000"})))
 
@@ -143,7 +145,7 @@ releases and tested live against Azure:
 | Resource Manager: Resources | `arm.resources` | 2025-04-01 | [docs/services/arm-resources.md](docs/services/arm-resources.md) |
 | Load Testing (data plane) | `loadtesting` | 2022-11-01, 2026-04-01 (release 2026.12.3 or later) | [docs/services/loadtesting.md](docs/services/loadtesting.md) |
 
-`descriptor/load` uses the release that this version of cloazure pins
+`descriptor/load-descriptor` uses the release that this version of cloazure pins
 (currently `2026.12.2`). Pass `:ref` to use another release tag, branch or
 commit, for example `{:service "loadtesting" :api-version "2026-04-01"
 :ref "2026.12.3"}`.
@@ -179,7 +181,7 @@ The Maven group is `io.github.jeremymeng`, for example
 
 A descriptor is the JSON form of one API version of a service: its clients,
 operations, parameters, models, paging and long-running behavior, and auth
-scopes. `descriptor/load` resolves one by `:service` and `:api-version`,
+scopes. `descriptor/load-descriptor` resolves one by `:service` and `:api-version`,
 first from the classpath, then the local cache, then the
 cloazure-descriptors release at `:ref`, checking its SHA-256. For offline or
 locked-down deployments, bake descriptors into your `resources/` with the
@@ -233,9 +235,11 @@ anything is sent.
 
 ### Sync, async and core.async
 
-`invoke`, `begin` and `items` block. `invoke-async`, `begin-async` and
+`invoke`, `begin` and `wait` block; `items` fetches on realization.
+`invoke-async`, `begin-async` and
 `page-async` return `CompletableFuture`s, and cancelling one cancels the
-HTTP request. `cloazure.async` adapts both to core.async channels.
+HTTP request. Use `az/await` to wait on a future and get the original
+`ex-info` on failure. `cloazure.async` adapts calls to core.async channels.
 
 ```clojure
 (:value @(az/invoke-async kv {:op :get-secret :request {:secret-name "greeting"}}))
@@ -255,7 +259,9 @@ finishes early, for example with `into` and `(take 10)`.
 ### Long-running operations
 
 `az/begin` starts an operation and returns a poller; `az/wait` polls it to
-completion and returns a future of the result. Use `@poller` to wait for the
+completion and returns the decoded result. If your code used to deref the
+result of `az/wait`, remove that deref; use `az/wait-async` when you need
+the `CompletableFuture`. Use `@poller` to wait for the
 result directly, `(deref poller timeout-ms timeout-val)` to bound the wait,
 or `(realized? poller)` to check completion without sending a poll. A timed-out
 wait does not cancel the service operation. `az/status` reads its state,

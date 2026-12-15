@@ -143,7 +143,7 @@
         calls (atom [])]
     (write! node-root "node_modules/@typespec/compiler/package.json" "{\"bin\":{\"tsp\":\"cmd/tsp.js\"}}")
     (with-redefs-fn {#'typespec/exec!
-                     (fn [_ args & _]
+                     (fn [_ args _opts]
                        (let [option (fn [k] (some #(second (re-matches (re-pattern (str ".*\\." k "=(.*)")) %)) args))]
                          (swap! calls conj (option "resource-provider-namespace"))
                          (write! (io/file (option "emitter-output-dir")) "demo/1.json" "{}")
@@ -394,7 +394,7 @@
               :resource-provider-namespace "Microsoft.KeyVault"
               :api-version "7.5"}
         file (typespec/compile-file opts)
-        descriptor (typespec/load opts)
+        descriptor (typespec/load-descriptor opts)
         published (#'typespec/fetch-bytes typespec/default-descriptors-repo typespec/default-ref
                                           "descriptors/keyvault.secrets/7.5.json")
         released ((requiring-resolve 'cloazure.descriptor.load/from-string) (String. ^bytes published "UTF-8"))]
@@ -432,8 +432,8 @@
                  "@route(\"/widgets/{name}\") op getWidget(@path name: string): Widget;\n"))
     ;; A node_modules in the user's directory must not be used.
     (write! dir "node_modules/@typespec/compiler/package.json" "{\"name\":\"broken\"}")
-    (let [descriptor (typespec/load {:source :typespec :path (str dir) :service-id "demo"
-                                     :resource-provider-namespace "Microsoft.Demo" :api-version "2026-01-01"})]
+    (let [descriptor (typespec/load-descriptor {:source :typespec :path (str dir) :service-id "demo"
+                                                :resource-provider-namespace "Microsoft.Demo" :api-version "2026-01-01"})]
       (is (= "demo" (get-in descriptor [:service :id])))
       (is (= "local" (get-in descriptor [:provenance :spec-repo])))
       (is (= (apply str (repeat 40 "0")) (get-in descriptor [:provenance :spec-commit])))

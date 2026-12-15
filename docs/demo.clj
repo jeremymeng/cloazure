@@ -37,7 +37,6 @@
             [clojure.string :as str]
             [cloazure.async :as ca]
             [cloazure.client :as az]
-            [cloazure.core.future :as future]
             [cloazure.descriptor.load :as load]
             [cloazure.identity :as id]
             ;; Loaded for :validate, az/doc schema forms and az/example.
@@ -96,7 +95,7 @@
         (throw safe)))))
 
 (defn- wait! [poller]
-  (future/deref-unwrapped (az/wait poller {:interval-ms 1000 :timeout-ms 600000})))
+  (az/wait poller {:interval-ms 1000 :timeout-ms 600000}))
 
 ;; Key Vault Secrets ----------------------------------------------------------
 
@@ -121,7 +120,7 @@
           v1 (az/invoke kv {:op :set-secret
                             :request (assoc demo :parameters {:value "hello" :content-type "text/plain"
                                                               :tags {"source" "cloazure-demo"}})})
-          v2 (future/deref-unwrapped
+          v2 (az/await
               (az/invoke-async kv {:op :set-secret
                                    :request (assoc demo :parameters {:value "hello again"})}))
           current (az/invoke kv {:op :get-secret :request demo})
@@ -201,8 +200,8 @@
 
     (section "App Configuration: async fan-out and paging")
     (let [writes (into [] (mapcat (fn [batch]
-                                    ;; Ten concurrent writes at a time, gathered with deref-unwrapped.
-                                    (mapv future/deref-unwrapped
+                                    ;; Ten concurrent writes at a time.
+                                    (mapv az/await
                                           (mapv #(az/invoke-async ac (put (format "demo/page/%03d" %) "demo-page" (str %)))
                                                 batch))))
                        (partition-all 10 (range 101)))
