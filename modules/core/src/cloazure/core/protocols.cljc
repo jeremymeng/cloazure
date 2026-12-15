@@ -44,9 +44,16 @@
 
 (defprotocol HttpClient
   "An asynchronous HTTP transport operating on wire request and response maps."
+  :extend-via-metadata true
   (send! [this request]
     "Sends a wire request and returns a CompletableFuture of the wire response.
      HTTP statuses are returned as data; transport failures complete it exceptionally."))
+
+(defn http-client?
+  "True if x implements HttpClient, including through its metadata."
+  [x]
+  (or (satisfies? HttpClient x)
+      (ifn? (get (meta x) 'cloazure.core.protocols/send!))))
 
 #?(:clj
    (do

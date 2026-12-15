@@ -1,5 +1,6 @@
 (ns cloazure.descriptor.load-test
-  (:require [clojure.java.io :as io]
+  (:require [clojure.datafy :as data]
+            [clojure.java.io :as io]
             [clojure.string :as str]
             [clojure.test :refer [deftest is testing]]
             [cloazure.core.serde.json :as json]
@@ -62,6 +63,18 @@
             (.setContextClassLoader thread parent)))))
     (is (= :cognitect.anomalies/not-found
            (:cognitect.anomalies/category (failure #(load/from-file (fixture "does-not-exist"))))))))
+
+(deftest loaded-descriptor-navigation
+  (let [descriptor (load/from-file (fixture "kv-secrets-mini"))
+        view (data/datafy descriptor)
+        deleted (get-in view [:clients :deleted-secrets])
+        operations (data/nav deleted :operations (:operations deleted))]
+    (is (map? descriptor))
+    (is (contains? descriptor :cloazure/index))
+    (is (not (contains? view :cloazure/index)))
+    (is (= (get-in descriptor [:clients :secret-client]) (data/nav deleted :parent (:parent deleted))))
+    (is (= (get-in descriptor [:operations :get-deleted-secret])
+           (data/nav operations 0 (first operations))))))
 
 (deftest normalized-names-and-wire-values
   (let [{:keys [auth operations provenance types] :cloazure/keys [index]}

@@ -1,6 +1,8 @@
 (ns cloazure.client-test
-  (:require [clojure.edn :as edn]
+  (:require [clojure.datafy :as data]
+            [clojure.edn :as edn]
             [clojure.java.io :as io]
+            [clojure.pprint :as pprint]
             [clojure.string :as str]
             [clojure.test :refer [deftest is testing]]
             [cloazure.client :as az]
@@ -322,6 +324,33 @@
                           :pipeline {:transport transport :retry false :logging false :redirect true
                                      :policies [policy]}})]
         (is (= [:user-agent :request-id :redirect :mine :auth] (mapv :name (:pipeline c))))))))
+
+(deftest metadata-implementations-through-the-client
+  (let [request (promise)
+        recorded-transport (with-meta (fn [_] (throw (AssertionError. "not plain send")))
+                             {'cloazure.core.protocols/send!
+                              (fn [_ wire]
+                                (deliver request wire)
+                                (future/completed {:status 200 :headers {}}))})
+        token (with-meta {}
+                {'cloazure.core.credential/get-token
+                 (fn [_ _]
+                   (future/completed {:token "metadata-token"
+                                      :expires-on (.plusSeconds (Instant/now) 3600)}))})
+        c (kv-client recorded-transport {:credential token})]
+    (az/request c {:method :get :path "/check"})
+    (is (= "Bearer metadata-token" (get-in @request [:headers "authorization"])))))
+
+(deftest inspect-and-navigate-a-client
+  (let [c (kv-client (tt/test-transport []) {:opts {:headers {"x-private" "do-not-show"}}})
+        {:keys [operations sub-clients] :as view} (data/datafy c)]
+    (is (nil? (:send c)))
+    (is (not (associative? c)))
+    (is (= (az/ops c) operations))
+    (is (= (az/doc c :get-deleted-secret) (data/nav operations 0 (first operations))))
+    (is (= [:get-deleted-secret] (az/ops (data/nav sub-clients 0 (first sub-clients)))))
+    (is (not-any? #(contains? view %) [:pipeline :opts :client-params]))
+    (is (= (pr-str c) (str/trim-newline (with-out-str (pprint/pprint c)))))))
 
 (deftest descriptor-api-key-auth-and-rotation
   (let [key (credential/key-credential "first-test-key")

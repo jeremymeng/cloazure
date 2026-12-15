@@ -1,6 +1,7 @@
 (ns cloazure.http.jdk
   "Streaming java.net.http transport implementing cloazure.core.protocols/HttpClient."
-  (:require [clojure.string :as str]
+  (:require [clojure.pprint :as pprint]
+            [clojure.string :as str]
             [cloazure.core.anomaly :as anomaly]
             [cloazure.core.cancel :as cancel]
             [cloazure.core.future :as future]
@@ -8,7 +9,8 @@
             [cloazure.core.serde.body :as body]
             [cloazure.core.util :as util])
   (:import (clojure.lang ExceptionInfo)
-           (java.io IOException InputStream)
+           (java.io Closeable IOException InputStream)
+           (java.lang AutoCloseable)
            (java.net URI URLEncoder)
            (java.net.http HttpClient HttpClient$Redirect HttpClient$Version
                           HttpRequest HttpRequest$BodyPublishers
@@ -183,6 +185,21 @@
         (finish (transport-error error))))
     result))
 
+(deftype ^:private JdkTransport [^HttpClient client read-timeout]
+  protocols/HttpClient
+  (send! [_ request] (send-request client request read-timeout))
+  Closeable
+  (close [_]
+    (when (instance? AutoCloseable client)
+      (.close ^AutoCloseable client)))
+  Object
+  (toString [_] "#<JdkTransport>"))
+
+(defmethod print-method JdkTransport [transport ^java.io.Writer writer]
+  (.write writer (str transport)))
+
+(defmethod pprint/simple-dispatch JdkTransport [transport] (print (str transport)))
+
 (defn http-client
   "Creates a reusable HttpClient transport. Options:
    :connect-timeout-ms - positive connection timeout in milliseconds.
@@ -197,7 +214,9 @@
    cancellation listeners and timers. :try-timeout-ms covers the entire HTTP
    attempt through body consumption. Token cancellation aborts both pending
    requests and open response streams; stream read failures carry anomalies.
-   Overall :timeout-ms is owned by the pipeline."
+   Overall :timeout-ms is owned by the pipeline. A caller-owned transport can
+   be used with `with-open`: close delegates to the JDK client on JDK 21+
+   (finish or close response bodies first), and does nothing on older JDKs."
   ([] (http-client {}))
   ([{:keys [connect-timeout-ms read-timeout-ms version]
      :or {version :http-2}}]
@@ -212,6 +231,4 @@
                      (.followRedirects HttpClient$Redirect/NEVER))]
      (when connect-timeout
        (.connectTimeout builder (Duration/ofMillis connect-timeout)))
-     (let [client (.build builder)]
-       (reify protocols/HttpClient
-         (send! [_ request] (send-request client request read-timeout)))))))
+     (JdkTransport. (.build builder) read-timeout))))

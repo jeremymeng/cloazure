@@ -1,6 +1,7 @@
 (ns cloazure.identity.azd
   "Azure Developer CLI TokenCredential (ADR 0011)."
-  (:require [cloazure.core.credential :as credential]
+  (:require [clojure.pprint :as pprint]
+            [cloazure.core.credential :as credential]
             [cloazure.identity.cli :as cli]))
 
 (set! *warn-on-reflection* true)
@@ -8,8 +9,15 @@
 (deftype ^:private AzureDeveloperCliCredential [options]
   Object
   (toString [_] "#<AzureDeveloperCliCredential>")
+  credential/NamedCredential
+  (credential-name [_] "AzureDeveloperCliCredential")
   credential/TokenCredential
   (get-token [_ request] (cli/acquire-token "azd" options request)))
+
+(defmethod print-method AzureDeveloperCliCredential [credential ^java.io.Writer writer]
+  (.write writer (str credential)))
+
+(defmethod pprint/simple-dispatch AzureDeveloperCliCredential [credential] (print (str credential)))
 
 (defn azure-developer-cli-credential
   "Uses azd auth login; never prompts or caches tokens.

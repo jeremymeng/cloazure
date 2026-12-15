@@ -77,6 +77,11 @@ sanitizers are scoped by recording ID, so concurrent tests do not reset or
 modify one another's sanitizers. Call `start-recording!` / `stop-recording!`
 directly if a framework needs explicit lifecycle control.
 
+Both handles also support `with-open`. Open the proxy first, then the
+session, so the session stops before the proxy. The session's `close` saves
+recordings even when the body throws; use `call-with-recording` instead
+when a thrown failure should discard the recording.
+
 `call-with-recording` stops sessions in `finally` and discards recordings on
 thrown failures. `clojure.test` failed assertions do not throw: review the run
 and recording before committing, or explicitly stop with `{:save? false}`.

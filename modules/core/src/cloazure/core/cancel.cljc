@@ -11,6 +11,7 @@
    Exceptions thrown by on-cancel callbacks are logged at warning level
    without stopping the other callbacks (ADR 0006)."
   #?(:clj (:require [cloazure.core.anomaly :as anomaly]
+                    [clojure.pprint :as pprint]
                     [clojure.tools.logging :as log]))
   #?(:clj (:import (clojure.lang ExceptionInfo)
                    (java.util.concurrent CompletableFuture))))
@@ -22,6 +23,11 @@
      (deftype CancelToken [^CompletableFuture signal callbacks]
        Object
        (toString [_] (str "#<CancelToken " (if (.isDone signal) "cancelled" "active") ">")))
+
+     (defmethod print-method CancelToken [token ^java.io.Writer writer]
+       (.write writer (str token)))
+
+     (defmethod pprint/simple-dispatch CancelToken [token] (print (str token)))
 
      (defn token
        "Returns a new, uncancelled token."

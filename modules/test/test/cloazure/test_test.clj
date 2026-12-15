@@ -52,9 +52,10 @@
   (let [request {:url "https://example.test" :headers {"authorization" "fake"}}
         seen (atom nil)
         result (CompletableFuture/completedFuture :ok)]
-    (is (= {:mode :live} (sut/start-recording! nil {:mode :live})))
-    (is (identical? result (((sut/recording-policy {:mode :live})
-                             (fn [r] (reset! seen r) result)) request)))
+    (with-open [^java.io.Closeable session (sut/start-recording! nil {:mode :live})]
+      (is (= :live (:mode session)))
+      (is (identical? result (((sut/recording-policy session)
+                               (fn [r] (reset! seen r) result)) request))))
     (is (identical? request @seen))
     (with-redefs [sut/start-proxy! (fn [_] (throw (AssertionError. "must not start")))]
       (is (= :ok (sut/call-with-proxy {:mode :live} #(if (nil? %) :ok :bad)))))))

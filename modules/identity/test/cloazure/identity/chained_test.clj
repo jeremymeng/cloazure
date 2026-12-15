@@ -4,6 +4,7 @@
             [cloazure.core.credential :as credential]
             [cloazure.core.future :as future]
             [cloazure.identity.chained :as chained]
+            [clojure.pprint :as pprint]
             [clojure.string :as str]
             [clojure.test :refer [deftest is testing]])
   (:import (clojure.lang ExceptionInfo)
@@ -20,8 +21,8 @@
   "A credential named n that records calls in log and answers with (f)."
   [log n f]
   (reify
-    Object
-    (toString [_] (str "#<" n ">"))
+    credential/NamedCredential
+    (credential-name [_] n)
     credential/TokenCredential
     (get-token [_ req]
       (swap! log conj [n req])
@@ -174,8 +175,18 @@
   (doseq [bad [nil [] [:not-a-credential] "x"]]
     (is (thrown? ExceptionInfo (chained/chained-credential bad))))
   (is (thrown? ExceptionInfo (chained/chained-credential [(fake (atom []) "A" #(token "a"))] {:sticky? "yes"})))
-  (let [anonymous (reify credential/TokenCredential
-                    (get-token [_ _] (future/failed (chained/unavailable "gone"))))
-        e (error (credential/get-token (chained/chained-credential [anonymous]) request))]
-    (is (= ["credential-0"] (mapv :credential (:cloazure/credential-errors (ex-data e))))))
-  (is (= "#<chained-credential>" (str (chained/chained-credential [(fake (atom []) "A" #(token "a"))])))))
+  (let [missing (chained/unavailable "gone")
+        anonymous (reify
+                    Object
+                    (toString [_] (throw (AssertionError. "must not read toString")))
+                    credential/TokenCredential
+                    (get-token [_ _] (future/failed missing)))
+        named (with-meta {}
+                {'cloazure.core.credential/get-token (fn [_ _] (future/failed missing))
+                 'cloazure.core.credential/credential-name (constantly "metadata-credential")})
+        chain (chained/chained-credential [anonymous named])
+        e (error (credential/get-token chain request))]
+    (is (= ["credential-0" "metadata-credential"]
+           (mapv :credential (:cloazure/credential-errors (ex-data e)))))
+    (is (= "#<chained-credential>" (pr-str chain)))
+    (is (= (pr-str chain) (str/trim-newline (with-out-str (pprint/pprint chain)))))))
