@@ -269,9 +269,14 @@ emitter changes should reach local-loading users.
 
 `.github/workflows/emitter-drift.yml` runs `clojure -M:emitter-drift`. It reads
 `toolchain/emitter.edn` at the default ref using authenticated `gh`, then compares
-the checked-out commit's `emitter/` git tree SHA with the tree at the pinned
-emitter commit. Different commits with identical trees pass. No timestamps or
-release ordering are involved.
+the checked-out commit's `emitter/` packed inputs with those at the pinned
+emitter commit, by git object SHA. The packed inputs are the top-level entries
+that cloazure-descriptors' `packEmitter` builds or packs: `src/`,
+`package.json`, `package-lock.json`, `tsconfig.json`, `tsconfig.build.json`,
+`README.md` and `LICENSE`. An input present on only one side is drift. Other
+entries such as `test/` and `eslint.config.js` cannot change the pinned tarball
+and are ignored, so a test-only emitter change is not drift. Different commits
+with identical inputs pass. No timestamps or release ordering are involved.
 
 Drift emits a non-blocking warning on PRs, including PRs that change `emitter/`.
 It fails on pushes to `main`, daily scheduled runs, and manual dispatches.
@@ -283,4 +288,4 @@ To resolve drift, release cloazure-descriptors with the new emitter commit and
 its verified tarball, then bump `default-ref` in
 `modules/descriptor/src/cloazure/descriptor/typespec.clj` to that release.
 Update current-default tests/docs and run the local-loading integration tests
-against the release. The check becomes green when the trees match again.
+against the release. The check becomes green when the packed inputs match again.
