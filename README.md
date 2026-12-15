@@ -108,6 +108,11 @@ parameters still need values or defaults.
 ;; => "hello"
 ```
 
+For applications that pass clients around, `(az/defservice kv-ops kv
+{:client-arg? true})` generates functions that take the client first, as in
+`(kv-ops/get-secret kv {:secret-name "greeting"})`; `kv` then only supplies
+the operation list and docs.
+
 `az/sub-clients` lists descendant operation groups, `az/sub-client`
 narrows a client to one of them, and
 `az/with-defaults` binds client parameters such as an ARM subscription once.

@@ -376,7 +376,7 @@ state changes: `poll!` advances a poller, `cancel!` changes a token, and
 (az/defservice kv-ops kv)          ; macro, at load time: interns kv-ops/get-secret etc. with docstrings + :malli/schema
 (kv-ops/get-secret {:secret-name "foo"})
 ```
-Generated vars are thin wrappers around `invoke`: `(f)` sends `{}`, and `(f request)` and `(f request opts)` send an explicit request. Names are kebab-cased from operation ids. Docstrings come from `:docs`, and `:malli/schema` is attached when `cloazure.malli/operation-schemas` resolves ([ADR 0026](adr/0026-defservice-and-sub-client.md)). The macro can run at AOT time to produce static namespaces for IDE completion, which is a later option.
+Generated vars are thin wrappers around `invoke`: `(f)` sends `{}`, and `(f request)` and `(f request opts)` send an explicit request. With `{:client-arg? true}` they take the client first instead of closing over one: `(f client)`, `(f client request)` and `(f client request opts)`. Names are kebab-cased from operation ids. Docstrings come from `:docs`, and `:malli/schema` is attached when `cloazure.malli/operation-schemas` resolves ([ADR 0026](adr/0026-defservice-and-sub-client.md)). The macro can run at AOT time to produce static namespaces for IDE completion, which is a later option.
 
 The optional core.async module integrates through client-side callables
 ([ADR 0017's amendment](adr/0017-core-async-adapters.md#amendment-descriptor-client-bridges-2026-12-12)):

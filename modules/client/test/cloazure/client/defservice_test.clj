@@ -130,6 +130,35 @@
       (is (= {:value []} ((op-var 'cloazure.client.defservice-test.items :list-items))))
       (is (= {"api-version" "1"} (:query (first @transport)))))))
 
+(deftest defservice-client-arg
+  (with-ns 'cloazure.client.defservice-test.stateless
+    (let [ns-sym 'cloazure.client.defservice-test.stateless
+          template (kv-client (tt/test-transport []))
+          transport (tt/test-transport (repeatedly 3 #(ok "{\"value\":\"v\"}")))
+          other (kv-client transport {:endpoint "https://other.vault.azure.net"})]
+      (az/defservice cloazure.client.defservice-test.stateless template {:client-arg? true})
+      (let [get-secret (op-var ns-sym :get-secret)
+            m (meta get-secret)]
+        (is (= '([client] [client request] [client request opts]) (:arglists m)))
+        (is (str/includes? (:doc m) "(f client request) is"))
+        (is (= {:value "v"} (get-secret other {:secret-name "a"})))
+        (is (= 200 (:status (get-secret other {:secret-name "b"} {:return :response}))))
+        (is (= anomaly/incorrect (category #(get-secret other))) "(f client) sends {}")
+        (is (= ["https://other.vault.azure.net/secrets/a/"
+                "https://other.vault.azure.net/secrets/b/"]
+               (map :url @transport)))
+        (is (= anomaly/incorrect
+               (category #(get-secret (az/sub-client other :deleted-secrets) {:secret-name "a"})))
+            "the client's scope must have the operation"))
+      (testing "re-running without the option replaces the vars"
+        (defservice/intern-ops! ns-sym other)
+        (is (= '([] [request] [request opts]) (:arglists (meta (op-var ns-sym :get-secret))))))))
+  (testing "options"
+    (let [kv (kv-client (tt/test-transport []))]
+      (is (= anomaly/incorrect (category #(defservice/intern-ops! 'cloazure.client.defservice-test.bad kv {:nope true}))))
+      (is (= anomaly/incorrect (category #(defservice/intern-ops! 'cloazure.client.defservice-test.bad kv {:client-arg? 1}))))
+      (is (nil? (find-ns 'cloazure.client.defservice-test.bad))))))
+
 (deftest defservice-redefinition-and-conflicts
   (with-ns 'cloazure.client.defservice-test.redef
     (let [ns-sym 'cloazure.client.defservice-test.redef
@@ -177,6 +206,17 @@
         (is (= #{[true :get-secret {:keys :wire}] [true :set-secret {:keys :wire}]
                  [true :get-deleted-secret {:keys :wire}]}
                (set @calls)))))
+    (testing "with :client-arg?"
+      (with-ns 'cloazure.client.defservice-test.malli-arg
+        (with-redefs [defservice/schema-provider (constantly [provider m/schema])]
+          (defservice/intern-ops! 'cloazure.client.defservice-test.malli-arg
+                                  (kv-client (tt/test-transport []))
+                                  {:client-arg? true}))
+        (is (= [:function
+                [:=> [:cat :any] [:map [:value :string]]]
+                [:=> [:cat :any [:map [:secret-name :string]]] [:map [:value :string]]]
+                [:=> [:cat :any [:map [:secret-name :string]] :map] :any]]
+               (m/form (:malli/schema (meta (op-var 'cloazure.client.defservice-test.malli-arg :get-secret))))))))
     (testing "without cloazure.malli/operation-schemas"
       (with-ns 'cloazure.client.defservice-test.no-malli
         (with-redefs [defservice/schema-provider (constantly nil)]

@@ -65,10 +65,16 @@ their doc comments.
    same validation and defaults as `(f {})`. Paging, LRO and async
    variants are not generated. `az/items`, `az/pages` and `az/invoke-async`
    take the same `:op`. Async or paging wrappers would be a separate work item.
+   `(az/defservice kv-ops kv {:client-arg? true})` generates stateless vars
+   instead, `(f client)`, `(f client request)` and `(f client request opts)`,
+   for applications that pass clients around (multi-tenant or dependency
+   injection). `kv` then only supplies the operations, docs and the Malli
+   `:keys` style; `invoke` rejects a client whose scope lacks the operation.
 4. **Var metadata:**
    - `:doc` holds the operation's `:docs` (or `Invokes :op.`), then `METHOD
      path`, a deprecation note, and the `invoke`/`doc` equivalents.
-   - `:arglists` is `([] [request] [request opts])`.
+   - `:arglists` is `([] [request] [request opts])`, or `([client] [client
+     request] [client request opts])` with `:client-arg?`.
    - `:cloazure.client/op` holds the operation keyword.
    - `:deprecated true` is set when the descriptor marks the operation
      deprecated, so clj-kondo and IDEs flag calls to it.
@@ -76,7 +82,8 @@ their doc comments.
    `requiring-resolve` on `cloazure.malli/operation-schemas` and
    `malli.core/schema`. When both resolve, it attaches
    `[:function [:=> :cat result] [:=> [:cat request] result] [:=> [:cat request :map] :any]]`,
-   compiled once per var with the client's default `:keys` style. The opts
+   compiled once per var with the client's default `:keys` style (each arity
+   takes a leading `:any` client with `:client-arg?`). The opts
    arity's result is `:any` because `:return` and `:throw?` change its
    shape. A per-call `:keys` override that differs from the client default
    is outside that schema, so instrumentation flags it. Set `:keys` on the

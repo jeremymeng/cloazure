@@ -163,9 +163,16 @@
 
    is (invoke kv {:op :get-secret :request {:secret-name \"foo\"}}).
    Calling a generated function with no arguments sends an empty request
-   map. See cloazure.client.defservice/defservice for details."
-  [ns-sym client-expr]
-  `(defservice/intern-ops! '~ns-sym ~client-expr))
+   map. With {:client-arg? true} the functions take the client first:
+
+     (defservice kv-ops kv {:client-arg? true})
+     (kv-ops/get-secret other-kv {:secret-name \"foo\"})
+
+   See cloazure.client.defservice/intern-ops! for details."
+  ([ns-sym client-expr]
+   `(defservice/intern-ops! '~ns-sym ~client-expr))
+  ([ns-sym client-expr options]
+   `(defservice/intern-ops! '~ns-sym ~client-expr ~options)))
 
 (defn request-async
   "Sends a raw HTTP request through the client's pipeline and returns a
