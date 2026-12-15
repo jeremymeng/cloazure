@@ -387,8 +387,11 @@ it into the client's `:opts :cancel`, overriding an invocation token.
 Other client options belong in `:opts`, not the adapter context.
 Neither core.async nor the async module is a dependency of client, and
 the async module does not depend on client. Errors remain exception values
-on the channel; closing a channel does not cancel the call. LRO channel
-adapters are not provided.
+on the channel (`async/<?` and `async/<??` take and rethrow them), a nil
+success such as a 204 arrives as `:cloazure.async/nil`, and closing a
+channel does not cancel the call. Item streams park in a `go` block rather
+than holding a thread ([ADR 0017's parked-adapter amendment](adr/0017-core-async-adapters.md#amendment-parked-adapters-and-rethrowing-takes-2026-12-15)).
+LRO channel adapters are not provided.
 
 ### Client hierarchy
 TypeSpec services may have sub-clients (operation groups). Each operation records its `client` (descriptor spec §3). `(az/sub-client kv :secret-client)` narrows `ops` to that client's own operations and its sub-clients', sharing the parent's pipeline and client params (ADR 0026). For ARM, client params such as the subscription id can be bound once with `(az/with-defaults client {:subscription-id ...})`.

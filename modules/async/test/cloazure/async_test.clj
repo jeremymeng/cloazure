@@ -28,11 +28,14 @@
       (is (true? (deref completed 3000 :timeout)))
       (is (= {:answer 42} (take!! out)))
       (is (nil? (take!! out)))))
-  (testing "nil and invalid futures are error values"
-    (doseq [source [(future/completed nil) :not-a-future]]
-      (let [out (adapter/future->chan source)]
-        (is (= anomaly/incorrect (category (take!! out))))
-        (is (nil? (take!! out))))))
+  (testing "a nil success (e.g. 204 No Content) is the ::nil sentinel"
+    (let [out (adapter/future->chan (future/completed nil))]
+      (is (= ::adapter/nil (take!! out)))
+      (is (nil? (take!! out)))))
+  (testing "invalid futures are error values"
+    (let [out (adapter/future->chan :not-a-future)]
+      (is (= anomaly/incorrect (category (take!! out))))
+      (is (nil? (take!! out)))))
   (testing "nested wrappers preserve the original service exception"
     (let [error (ex-info "Not found" {:cognitect.anomalies/category anomaly/not-found
                                       :status 404})
@@ -93,9 +96,9 @@
                (deliver observed [actual (.getName (Thread/currentThread))])
                (future/completed :result))
              request)
-        [actual thread-name] (deref observed 3000 nil)]
+        [actual thread-name] (deref observed 0 nil)]
     (is (= request actual))
-    (is (not (.startsWith ^String thread-name "async-dispatch")))
+    (is (= (.getName (Thread/currentThread)) thread-name) "invoke-fn runs on the calling thread")
     (is (= :result (take!! out)))
     (is (nil? (take!! out))))
   (testing "synchronous errors and malformed return values become channel errors"
@@ -115,22 +118,14 @@
                                 (fn [_] (reset! called? true) (future/completed :wrong))
                                 {:cloazure/ctx {:cancel token}})))))
       (is (false? @called?))))
-  (testing "cancellation can finish even while function startup is blocked"
+  (testing "cancellation wins over a call whose future never completes"
     (let [token (cancel/token)
-          started (promise)
-          release (promise)
-          out (adapter/invoke-chan
-               (fn [_]
-                 (deliver started true)
-                 @release
-                 (future/completed :late))
-               {:cloazure/ctx {:cancel token}})]
-      (try
-        (is (true? (deref started 3000 :timeout)))
-        (cancel/cancel! token)
-        (is (= anomaly/interrupted (category (take!! out))))
-        (finally (deliver release true))))))
-
+          source (CompletableFuture.)
+          out (adapter/invoke-chan (constantly source) {:cloazure/ctx {:cancel token}})]
+      (cancel/cancel! token)
+      (is (= anomaly/interrupted (category (take!! out))))
+      (is (nil? (take!! out)))
+      (is (not (.isDone source)) "the adapter does not cancel the future itself"))))
 (deftest item-order-and-back-pressure
   (let [calls (atom [])
         first-called (promise)
@@ -229,3 +224,36 @@
       (is (= anomaly/interrupted (category (take!! out))))
       (is (nil? (take!! out)))
       (.complete source {:items []}))))
+
+(deftest parked-item-streams
+  (testing "pages are requested from a parked go block, not a dedicated thread"
+    (let [thread-name (promise)
+          out (adapter/items-chan
+               (fn [_]
+                 (deliver thread-name (.getName (Thread/currentThread)))
+                 (future/completed {:items [:only]}))
+               {})]
+      (is (= :only (take!! out)))
+      (is (nil? (take!! out)))
+      (is (.startsWith ^String (deref thread-name 3000 "timeout") "async-dispatch")))))
+
+(deftest rethrowing-takes
+  (let [error (ex-info "Forbidden" {:cognitect.anomalies/category anomaly/forbidden})]
+    (testing "<?? returns values, rethrows exception values and maps ::nil to nil"
+      (is (= :value (adapter/<?? (adapter/future->chan (future/completed :value)))))
+      (is (nil? (adapter/<?? (adapter/future->chan (future/completed nil)))))
+      (is (identical? error (try (adapter/<?? (adapter/future->chan (future/failed error)))
+                                 (catch Throwable thrown thrown)))))
+    (testing "<? does the same inside a go block"
+      (let [out (async/go
+                  [(adapter/<? (adapter/future->chan (future/completed :value)))
+                   (adapter/<? (adapter/future->chan (future/completed nil)))
+                   (try (adapter/<? (adapter/future->chan (future/failed error)))
+                        (catch Throwable thrown thrown))])
+            [value none thrown] (take!! out)]
+        (is (= :value value))
+        (is (nil? none))
+        (is (identical? error thrown))))
+    (testing "<?? on a drained item stream returns nil at closure"
+      (let [out (adapter/items-chan (constantly (future/completed {:items [1 2]})) {})]
+        (is (= [1 2 nil] [(adapter/<?? out) (adapter/<?? out) (adapter/<?? out)]))))))

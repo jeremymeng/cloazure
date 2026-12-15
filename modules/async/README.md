@@ -12,21 +12,43 @@ This module depends only on core and core.async, not on the generic client.
 ;; kv is a descriptor-backed Key Vault client from az/client.
 (def token (cancel/token))
 (def response
-  (a/<!! (az-async/invoke-chan
-          (az/invoke-fn kv)
-          {:op :get-secret :request {:secret-name "example"}
-           :opts {:timeout-ms 30000}
-           :cloazure/ctx {:cancel token}})))
-(when (instance? Throwable response) (throw response))
-;; response is the decoded secret bundle.
+  (az-async/<?? (az-async/invoke-chan
+                 (az/invoke-fn kv)
+                 {:op :get-secret :request {:secret-name "example"}
+                  :opts {:timeout-ms 30000}
+                  :cloazure/ctx {:cancel token}})))
+;; response is the decoded secret bundle; a failure was thrown by <??.
 ```
 
 `future->chan` adapts an already-started future. `invoke-chan` calls a supplied
-function on a core.async **worker**, not a dispatch thread. Both return a
-one-slot channel: one result or exception, followed by closure. Completion
-does not wait for a consumer. Nested future exceptions are unwrapped; service
-`ex-info` objects retain their identity and anomaly data. A successful nil
-result is an `incorrect` exception, since a channel cannot contain nil.
+function on the **calling thread** and adapts the future it returns. Both
+return a one-slot channel: one result or exception, followed by closure.
+Completion does not wait for a consumer. Nested future exceptions are
+unwrapped; service `ex-info` objects retain their identity and anomaly data.
+
+The invocation function must return its future promptly, without blocking:
+`az/invoke-fn`, `az/page-fn` and pipeline send functions do, so `invoke-chan`
+and `items-chan` are safe inside `go` blocks. Wrap a function that blocks
+before returning its future in your own thread or executor.
+
+## Taking values
+
+Errors are values on the channel, not exceptions thrown by `<!`/`<!!`.
+`<??` (blocking, like `<!!`) and the `<?` macro (inside `go`, like `<!`) take
+a value and rethrow an exception value, the usual core.async idiom:
+
+```clojure
+(a/go
+  (try
+    (consume (az-async/<? (az-async/invoke-chan (az/invoke-fn kv) invocation)))
+    (catch Exception e (report e))))
+```
+
+A successful nil result, such as a 204 No Content delete or purge, arrives as
+the `:cloazure.async/nil` sentinel because a channel cannot carry nil. `<?`
+and `<??` return it as nil. With plain `<!`/`<!!`, check for the sentinel
+yourself. On a one-result channel, nil from `<?`/`<??` therefore means a nil
+success; on an item stream it means closure, since nil items remain errors.
 
 ## Supplier-based item streams
 
@@ -37,10 +59,9 @@ result is an `incorrect` exception, since a channel cannot contain nil.
                        {:buffer-size 0}))
 (try
   (loop []
-    (when-some [item (a/<!! items)]
-      (if (instance? Throwable item)
-        (throw item)
-        (do (consume item) (recur)))))
+    (when-some [item (az-async/<?? items)]
+      (consume item)
+      (recur)))
   (finally (cancel/cancel! token)))
 ```
 
@@ -55,8 +76,9 @@ The default is an unbuffered rendezvous channel. A non-negative
 the next page starts only after all current items have been accepted by the
 channel. Positive buffering permits that many accepted but unconsumed items.
 Memory also includes the current page: this adapter cannot bound a supplier's
-page size. Each active item stream can park one worker thread. It does not
-park dispatch threads or transport completion threads.
+page size. Each item stream is a parked `go` block: waiting for a page or a
+consumer holds no thread, so many concurrent streams are cheap. The page
+supplier is called from that block and must not block.
 
 Errors are terminal: accepted items remain in order, then one exception is
 put, then the channel closes. A consumer must drain the error to observe
