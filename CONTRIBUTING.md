@@ -92,7 +92,11 @@ disagree, the architecture doc wins; fix both in one PR.
 ## Gates
 
 - `clojure -M:lint`: `clj-kondo` with zero warnings, no reflection warnings in
-  module `src/`, and `cljfmt check`. `clojure -M:lint fix` applies formatting.
+  module `src/`, and `cljfmt check` with `.cljfmt.edn`, over module `src/` and
+  `test/`, `services/*/test`, `tools/`, `build.clj` and `docs/demo.clj`.
+  `clojure -M:lint fix` applies formatting. `.clj-kondo/config.edn` loads the
+  clj-kondo configs that `cloazure-client` and `cloazure-test` export from
+  `resources/clj-kondo.exports/`.
 - `clojure -M:test` (unit + recorded) green.
 - **For Azure-facing changes, `clojure -M:test --focus-meta :live` for the
   affected modules and services is green against real Azure. This is the

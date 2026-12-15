@@ -83,8 +83,21 @@ recordings even when the body throws; use `call-with-recording` instead
 when a thrown failure should discard the recording.
 
 `call-with-recording` stops sessions in `finally` and discards recordings on
-thrown failures. `clojure.test` failed assertions do not throw: review the run
-and recording before committing, or explicitly stop with `{:save? false}`.
+thrown failures. `with-proxy` and `with-recording` are binding-form macros
+for `call-with-proxy` and `call-with-recording` that avoid nested callbacks:
+
+```clojure
+(ct/with-proxy [proxy {:mode mode}]
+  (ct/with-recording [session proxy {:recording-file "services/x/recordings/y.json"}]
+    (run-scenario session)))
+```
+
+The jar exports clj-kondo hooks for both macros (import them with
+`clj-kondo --dependencies --copy-configs`).
+
+`clojure.test` failed assertions do not throw, so neither form discards a
+recording for them: review the run and recording before committing, or
+explicitly stop with `{:save? false}`.
 Never persist secret-bearing variables: this API intentionally does not store
 proxy variables. Playback mismatches/missing files and admin failures fail
 explicitly; they never fall through to a live upstream request.

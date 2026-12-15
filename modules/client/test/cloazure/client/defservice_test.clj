@@ -118,7 +118,7 @@
         (let [get-secret (op-var ns-sym :get-secret)
               failure (failure-data #(get-secret {}))]
           (is (= anomaly/incorrect (:cognitect.anomalies/category failure)))
-          (is (= failure (failure-data #(get-secret)))))))))
+          (is (= failure (failure-data get-secret))))))))
 
 (deftest defservice-without-request
   (with-ns 'cloazure.client.defservice-test.items

@@ -3,6 +3,9 @@
             [clojure.java.io :as io]
             [clojure.string :as str]
             [clojure.test :refer [deftest is testing]]
+            [clojure.test.check.clojure-test :refer [defspec]]
+            [clojure.test.check.generators :as gen]
+            [clojure.test.check.properties :as prop]
             [cloazure.core.serde.body :as body]
             [cloazure.core.serde.json :as json]
             [cloazure.descriptor.codec :as codec]
@@ -10,6 +13,8 @@
             [cloazure.descriptor.load :as load])
   (:import (clojure.lang BigInt ExceptionInfo)
            (java.io File InputStream)
+           (java.net URLDecoder)
+           (java.nio.charset StandardCharsets)
            (java.time Duration Instant LocalDate LocalTime)))
 
 (set! *warn-on-reflection* true)
@@ -392,3 +397,66 @@
             :when (and type (= :ref (:kind type)) (= :model (get-in d [:types (:name type) :kind])))]
       (is (= {} (codec/decode-response d op {:status (first status) :headers {} :body "{}"}))
           (str file " " op)))))
+
+;; Property tests -----------------------------------------------------------------
+
+(def ^:private trials 200)
+
+(def ^:private gen-text
+  "Strings over every Unicode scalar value, not only ASCII."
+  (gen/fmap (fn [code-points] (String. (int-array code-points) 0 (count code-points)))
+            (gen/vector (gen/one-of [(gen/choose 0 0xD7FF) (gen/choose 0xE000 0x10FFFF)]))))
+
+(def ^:private gen-instant
+  (gen/let [seconds (gen/large-integer* {:min (.getEpochSecond (Instant/parse "0000-01-01T00:00:00Z"))
+                                         :max (.getEpochSecond (Instant/parse "9999-12-31T23:59:59Z"))})
+            nanos (gen/choose 0 999999999)]
+    (Instant/ofEpochSecond seconds nanos)))
+
+(def ^:private scalar-gens
+  "Generators for scalar TypeRefs whose values survive a JSON round trip."
+  {{:kind :string} gen-text
+   {:kind :boolean} gen/boolean
+   {:kind :int32} (gen/large-integer* {:min Integer/MIN_VALUE :max Integer/MAX_VALUE})
+   {:kind :int64} gen/large-integer
+   {:kind :float64} (gen/double* {:infinite? false :NaN? false})
+   {:kind :datetime :encoding :rfc3339} gen-instant
+   {:kind :duration :encoding :iso8601} (gen/fmap (fn [[s n]] (Duration/ofSeconds s n))
+                                                  (gen/tuple gen/large-integer (gen/choose 0 999999999)))
+   {:kind :date} (gen/fmap #(LocalDate/ofEpochDay %) (gen/choose -719528 2932896))
+   {:kind :time} (gen/fmap #(LocalTime/ofNanoOfDay %) (gen/large-integer* {:min 0 :max 86399999999999}))
+   {:kind :bytes :encoding :base64} gen/bytes
+   {:kind :bytes :encoding :base64url} gen/bytes})
+
+(def ^:private gen-type-ref
+  (gen/recursive-gen
+   (fn [inner]
+     (gen/one-of [(gen/fmap #(hash-map :kind :array :items %) inner)
+                  (gen/fmap #(hash-map :kind :dict :values %) inner)
+                  (gen/fmap #(hash-map :kind :nullable :type %) inner)]))
+   (gen/elements (keys scalar-gens))))
+
+(defn- gen-value
+  [{:keys [kind] :as type-ref}]
+  (case kind
+    :array (gen/vector (gen-value (:items type-ref)) 0 4)
+    :dict (gen/map gen-text (gen-value (:values type-ref)) {:max-elements 4})
+    :nullable (gen/one-of [(gen/return nil) (gen-value (:type type-ref))])
+    (scalar-gens type-ref)))
+
+(defspec values-round-trip-through-json trials
+  (let [d (fixture "codec-edge-cases.json")]
+    (prop/for-all [[type-ref value] (gen/bind gen-type-ref #(gen/tuple (gen/return %) (gen-value %)))]
+                  (let [wire (-> (codec/encode-value d type-ref value)
+                                 (json/encode-string)
+                                 (json/decode {:bigdecimals? true}))]
+                    (= (comparable value) (comparable (codec/decode-value d type-ref wire)))))))
+
+(defspec path-parameters-percent-encode-every-utf8-byte trials
+  (let [d (fixture "kv-secrets-mini.json")
+        client {:vault-base-url "https://v.vault.azure.net"}]
+    (prop/for-all [s (gen/not-empty gen-text)]
+                  (let [path (:path (codec/encode-request d :get-secret client {:secret-name s}))
+                        segment (subs path (count "/secrets/") (dec (count path)))]
+                    (and (re-matches #"(?:[A-Za-z0-9._~-]|%[0-9A-F]{2})+" segment)
+                         (= s (URLDecoder/decode segment StandardCharsets/UTF_8)))))))

@@ -1,0 +1,4 @@
+;; clj-kondo config for cloazure-test consumers; import it like
+;; cloazure-client's (clj-kondo --dependencies --copy-configs).
+{:hooks {:macroexpand {cloazure.test/with-proxy hooks.cloazure.test/with-proxy
+                       cloazure.test/with-recording hooks.cloazure.test/with-recording}}}

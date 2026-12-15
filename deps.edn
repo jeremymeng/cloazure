@@ -2,6 +2,8 @@
 ;; Each module under modules/ has its own deps.edn and is published separately
 ;; as io.github.jeremymeng/cloazure-<module>. The root aliases pull every
 ;; module in through :local/root for development, tests, lint and builds.
+;; tools.deps can't share :extra-deps between aliases, so :dev, :test and :lint
+;; each list every module; keep them (and tests.edn) in sync when adding one.
 {:paths []
  :deps {org.clojure/clojure {:mvn/version "1.12.0"}}
 

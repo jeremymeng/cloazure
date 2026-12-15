@@ -469,6 +469,19 @@
   (call-with-cleanup (start-recording! proxy opts) f
                      (fn [session success?] (stop-recording! session {:save? success?}))))
 
+(defmacro with-proxy
+  "(with-proxy [proxy opts] body...) evaluates body with proxy bound to a
+   managed proxy (nil in live mode), always stopping it; see call-with-proxy."
+  [[proxy-sym opts] & body]
+  `(call-with-proxy ~opts (fn [~proxy-sym] ~@body)))
+
+(defmacro with-recording
+  "(with-recording [session proxy opts] body...) evaluates body with session
+   bound to a started session, discarding the recording when body throws; see
+   call-with-recording. Unlike with-open, a thrown failure is not saved."
+  [[session-sym proxy opts] & body]
+  `(call-with-recording ~proxy ~opts (fn [~session-sym] ~@body)))
+
 (def ^:dynamic *proxy*
   "Proxy bound by proxy-fixture; nil in live mode."
   nil)

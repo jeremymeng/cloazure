@@ -1,6 +1,23 @@
-{:linters {:missing-docstring {:level :warning}
-           ;; defservice's first argument names the namespace it creates.
-           :unresolved-symbol {:exclude [(cloazure.client/defservice)
-                                         (cloazure.client.defservice/defservice)]}}
+{;; Dogfood the configs the cloazure-client and cloazure-test jars export.
+ :config-paths ["../modules/client/resources/clj-kondo.exports/io.github.jeremymeng/cloazure-client"
+                "../modules/test/resources/clj-kondo.exports/io.github.jeremymeng/cloazure-test"]
+ :linters {:missing-docstring {:level :warning}
+           :aliased-namespace-symbol {:level :warning}
+           :redundant-fn-wrapper {:level :warning}
+           :redundant-do {:level :warning}
+           :redundant-let {:level :warning}
+           :unused-referred-var {:level :warning}
+           :refer-all {:level :warning}
+           :docstring-leading-trailing-whitespace {:level :warning}
+           :consistent-alias {:level :warning
+                              :aliases {clojure.string str
+                                        clojure.java.io io
+                                        clojure.edn edn
+                                        clojure.test.check.generators gen
+                                        clojure.test.check.properties prop
+                                        cloazure.client az
+                                        cloazure.core.anomaly anomaly
+                                        cloazure.core.future future
+                                        cloazure.core.serde.json json}}}
  :lint-as {clojure.test.check.clojure-test/defspec clojure.test/deftest}
  :output {:linter-name true}}

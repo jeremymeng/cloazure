@@ -6,7 +6,10 @@
             [cloazure.core.policies.request-id :as request-id]
             [cloazure.core.policies.retry :as retry]
             [cloazure.core.test-transport :as transport]
-            [clojure.test :refer [deftest is testing]])
+            [clojure.test :refer [deftest is testing]]
+            [clojure.test.check.clojure-test :refer [defspec]]
+            [clojure.test.check.generators :as gen]
+            [clojure.test.check.properties :as prop])
   (:import (clojure.lang ExceptionInfo)
            (cloazure.core.cancel CancelToken)
            (java.io ByteArrayInputStream IOException)
@@ -282,3 +285,43 @@
   (doseq [options [{:mode :linear} {:max-retries -1} {:base-delay-ms 1.5}
                    {:max-delay-ms nil} {:clock {:now-ms (constantly 0)}} {:random nil}]]
     (is (thrown-with-msg? ExceptionInfo #"Retry options" (retry/retry-policy options)))))
+
+(defn- scripted-random
+  "A :random function returning jitters in order."
+  [jitters]
+  (let [remaining (atom jitters)]
+    (fn [] (let [[j] @remaining] (swap! remaining rest) j))))
+
+(defspec exponential-delays-stay-within-jitter-and-cap 200
+  (prop/for-all [max-retries (gen/choose 0 6)
+                 base-delay-ms (gen/choose 0 5000)
+                 max-delay-ms (gen/choose 0 60000)
+                 jitters (gen/vector (gen/double* {:min 0.0 :max 0.999999 :NaN? false}) 6)]
+                (let [clock (fake-clock)
+                      stub (transport/test-transport (repeat (inc max-retries) {:status 503}))
+                      response (await ((send-fn stub {:clock clock :max-retries max-retries
+                                                      :base-delay-ms base-delay-ms :max-delay-ms max-delay-ms
+                                                      :random (scripted-random jitters)})
+                                       request))
+                      sleeps @(:sleeps clock)]
+                  (and (= 503 (:status response))
+                       (= (inc max-retries) (count @stub))
+                       (= max-retries (count sleeps))
+                       (every? true?
+                               (map-indexed (fn [i delay]
+                                              (let [doubled (* base-delay-ms (Math/pow 2.0 i))]
+                                                (<= (long (min max-delay-ms (* 0.8 doubled)))
+                                                    delay
+                                                    (min max-delay-ms (* 1.2 doubled)))))
+                                            sleeps))))))
+
+(defspec fixed-delays-ignore-jitter 100
+  (prop/for-all [max-retries (gen/choose 0 6)
+                 base-delay-ms (gen/choose 0 5000)
+                 jitter (gen/double* {:min 0.0 :max 0.999999 :NaN? false})]
+                (let [clock (fake-clock)
+                      stub (transport/test-transport (repeat (inc max-retries) {:status 503}))]
+                  (await ((send-fn stub {:clock clock :mode :fixed :max-retries max-retries
+                                         :base-delay-ms base-delay-ms :random (constantly jitter)})
+                          request))
+                  (= (repeat max-retries base-delay-ms) @(:sleeps clock)))))

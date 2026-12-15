@@ -48,7 +48,7 @@
    (doseq [k (keys replacements)]
      (when-not (str/includes? markdown k)
        (throw (ex-info "A guide replacement doesn't occur in the guide" {:placeholder k}))))
-   (let [text (reduce-kv (fn [s k v] (str/replace s k v)) markdown replacements)
+   (let [text (reduce-kv str/replace markdown replacements)
          m (re-matcher fence text)]
      ;; :line is the Markdown line, so failures point into the guide.
      (loop [out [] block 1]

@@ -8,18 +8,24 @@
 
 (set! *warn-on-reflection* true)
 
+(defn- live-test-forms
+  "^:live deftests and the top-level defns they call by name, such as the
+   scenario functions they share with the playback tests."
+  [forms]
+  (let [live (filter #(and (seq? %) (= 'deftest (first %)) (:live (meta (second %)))) forms)
+        called (into #{} (comp (mapcat #(tree-seq coll? seq %)) (filter symbol?)) live)]
+    (concat live (filter #(and (seq? %) ('#{defn defn-} (first %)) (called (second %))) forms))))
+
 (defn- live-operations []
   (let [source (io/file "services" "appconfig" "test" "cloazure" "appconfig" "pilot_test.clj")]
     (if (.isFile source)
       (with-open [reader (PushbackReader. (io/reader source))]
         (binding [*read-eval* false]
           (into #{}
-                (comp (filter #(and (seq? %) (= 'deftest (first %))
-                                    (:live (meta (second %)))))
-                      (mapcat #(tree-seq coll? seq (drop 2 %)))
+                (comp (mapcat #(tree-seq coll? seq (drop 2 %)))
                       (keep #(when (map? %) (:op %))))
-                (take-while #(not= ::eof %)
-                            (repeatedly #(read {:eof ::eof} reader))))))
+                (live-test-forms (take-while #(not= ::eof %)
+                                             (repeatedly #(read {:eof ::eof} reader)))))))
       #{})))
 
 (deftest declared-operations-have-live-tests
