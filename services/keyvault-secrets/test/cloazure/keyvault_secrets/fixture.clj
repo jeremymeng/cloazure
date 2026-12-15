@@ -113,7 +113,8 @@
         (vreset! deployed? true)
         (when-not (= endpoint (str/replace url #"/$" ""))
           (throw (ex-info "Bicep returned an unexpected Key Vault endpoint" {})))
-        (f {:endpoint endpoint :vault vault :credential credential}))
+        (f {:endpoint endpoint :vault vault :credential credential
+            :subscription subscription :group group}))
       (catch Throwable error
         (vreset! failed error)
         (throw error))

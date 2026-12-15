@@ -47,23 +47,24 @@
     (is (guide/run (str service)))))
 
 (def ^:private guides
-  "Each guide and the golden descriptor its operations come from, when the
-   emitter has one."
-  {"README.md" "keyvault.secrets/7.6.json"
-   "docs/services/keyvault-secrets.md" "keyvault.secrets/7.6.json"
-   "docs/services/appconfig.md" "appconfig/2026-04-01.json"
-   "docs/services/arm-resources.md" "arm.resources/2025-04-01.json"
-   "docs/services/loadtesting.md" nil})
+  "Each guide and the golden descriptors its operations come from, when the
+   emitter has them."
+  {"README.md" ["keyvault.secrets/7.6.json" "arm.resources/2025-04-01.json"]
+   "docs/services/keyvault-secrets.md" ["keyvault.secrets/7.6.json"]
+   "docs/services/appconfig.md" ["appconfig/2026-04-01.json"]
+   "docs/services/arm-resources.md" ["arm.resources/2025-04-01.json"]
+   "docs/services/loadtesting.md" []})
 
 (deftest guides-compile-against-the-current-api
   (is (= (set (keys guides))
          (into #{"README.md"} (map #(str "docs/services/" (.getName ^File %)))
                (filter #(.endsWith (.getName ^File %) ".md") (.listFiles (io/file "docs" "services")))))
       "Every service guide is checked")
-  (doseq [[path golden] guides]
+  (doseq [[path goldens] guides]
     (testing path
       (is (guide/check path))
-      (when golden
-        (let [descriptor (load/from-file (io/file "emitter" "test" "goldens" "descriptors" golden))]
-          (is (= #{} (set/difference (guide/ops path) (set (keys (:operations descriptor)))))
-              "Every :op exists in the descriptor"))))))
+      (when (seq goldens)
+        (let [ops (into #{} (mapcat #(keys (:operations (load/from-file (io/file "emitter" "test" "goldens" "descriptors" %)))))
+                        goldens)]
+          (is (= #{} (set/difference (guide/ops path) ops))
+              "Every :op exists in a descriptor"))))))

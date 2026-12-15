@@ -98,20 +98,34 @@ vault's URL.
 ### Named functions
 
 `invoke` is all you need, but `az/defservice` interns one function per
-operation, with docstrings, and `az/sub-client` narrows a client to one
-operation group:
+operation, with docstrings:
 
 ```clojure
 (az/defservice kv-ops kv)
 
 (:value (kv-ops/get-secret {:secret-name "greeting"}))
 ;; => "hello"
+```
 
-(def arm (az/client {:descriptor (descriptor/load {:service "arm.resources" :api-version "2025-04-01"})
-                     :credential credential}))
+`az/sub-client` narrows a client to one operation group, and
+`az/with-defaults` binds client parameters such as an ARM subscription once.
+Both return new clients that share the parent's pipeline. Reading a resource
+group needs the **Reader** role on it:
 
-(az/ops (az/sub-client arm :resource-groups))
+```clojure
+(def arm
+  (-> (az/client {:descriptor (descriptor/load {:service "arm.resources" :api-version "2025-04-01"})
+                  :credential credential})
+      (az/with-defaults {:subscription-id "00000000-0000-0000-0000-000000000000"})))
+
+(def groups (az/sub-client arm :resource-groups))
+
+(az/ops groups)
 ;; => [:resource-groups-check-existence :resource-groups-create-or-update :resource-groups-delete :resource-groups-export-template :resource-groups-get :resource-groups-list :resource-groups-update]
+
+(:name (az/invoke groups {:op :resource-groups-get
+                          :request {:resource-group-name "my-resource-group"}}))
+;; => "my-resource-group"
 ```
 
 The [service guides](#supported-services) continue from here.
