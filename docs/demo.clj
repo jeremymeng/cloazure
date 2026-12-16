@@ -289,10 +289,9 @@
       (show "status after begin" (az/status poller))
       (wait! poller)
       (show "status after wait" (az/status poller))
-      (show "check-existence after delete"
-            (:status (az/invoke groups {:op :resource-groups-check-existence
-                                        :request {:resource-group-name crud}
-                                        :opts {:throw? false}}))))))
+      (show "exists after delete?"
+            (az/exists? groups {:op :resource-groups-check-existence
+                                :request {:resource-group-name crud}})))))
 
 (defn run-arm-resources
   "Deploys a disposable seed group, runs arm-resources-demo, then deletes

@@ -125,12 +125,12 @@ This is the contract between the TypeScript emitter and the Clojure runtime. Bot
   - **Binary bodies:** `content-types` like `application/octet-stream` with `type` `{"kind":"bytes","encoding":"binary"}`. The request value may be bytes, a String or an InputStream.
   - **Request-map rule:** for `mode: "param"`, the request key is the param `name`, e.g. `:parameters`.
   - The selected request content type supplies the `content-type` header when a body is present; fixtures use the first (and only) entry unless a constant header declares it.
-- **`responses`** is ordered and contains success (2xx) responses only. A non-2xx status that the spec declares as a normal response (for example ARM `checkExistence`'s 404) is dropped with an emitter warning, so the runtime treats it as an error response:
+- **`responses`** is ordered and contains the operation's declared normal responses. `status` lists exact HTTP status codes (100-599), including non-2xx outcomes the spec declares as normal (for example ARM `checkExistence`'s 404). TypeSpec error responses do not appear in this list. Codes that share a body, content types and headers can share an entry:
   ```json
   {"status": [200, 201], "type": TypeRef | null, "content-types": ["application/json"],
    "headers": [ {"name": "e-tag", "wire": "ETag", "type": TypeRef} ]}
   ```
-- **`error`**: the type for non-success bodies. `null` means the generic Azure error shape (`{"error":{"code","message","target","details","innererror"}}`).
+- **`error`**: the type for bodies of statuses outside the operation's `responses`. `null` means the generic Azure error shape (`{"error":{"code","message","target","details","innererror"}}`).
 
 ## 6. Paging
 ```json

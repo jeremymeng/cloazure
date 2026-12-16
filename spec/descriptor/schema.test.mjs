@@ -70,6 +70,12 @@ for (const [file, descriptor] of fixtures) {
   });
 }
 
+test("the ARM descriptor validates with a declared 404", () => {
+  const descriptor = read("../../emitter/test/goldens/descriptors/arm.resources/2025-04-01.json");
+  assert.ok(descriptor.operations["resource-groups-check-existence"].responses.some((r) => r.status.includes(404)));
+  assert.ok(validate(descriptor), JSON.stringify(validate.errors, null, 2));
+});
+
 for (const { name, fixture, path, value, remove } of read("invalid-cases.json")) {
   test(name, () => {
     const descriptor = structuredClone(fixtures.get(fixture));

@@ -276,3 +276,23 @@
   "The blocking invocation shared by the facade and generated operation functions."
   [client invocation]
   (future/deref-unwrapped (invoke-async client invocation)))
+
+(defn exists?
+  "Invokes a bodyless HEAD existence operation with service errors enabled."
+  [client {:keys [opts] :as invocation}]
+  (client/check-descriptor-client! client)
+  (check-invocation! invocation)
+  (let [op (docs/operation! client (:op invocation))
+        {:keys [http responses paging lro]} (get-in client [:descriptor :operations op])]
+    (when-not (and (= :head (:method http))
+                   (nil? paging)
+                   (nil? lro)
+                   (= #{204 404} (into #{} (mapcat :status) responses))
+                   (every? (comp nil? :type) responses))
+      (incorrect! "exists? requires a HEAD operation with bodyless 204 and 404 responses"
+                  {:op op}))
+    (when-not (or (nil? opts) (map? opts))
+      (incorrect! ":opts must be a map"))
+    (when (or (contains? opts :return) (contains? opts :throw?))
+      (incorrect! ":return and :throw? don't apply to exists?"))
+    (= 204 (:status (invoke client (assoc invocation :opts (assoc opts :return :response :throw? true)))))))

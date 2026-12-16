@@ -200,15 +200,16 @@ ${op}
 });
 
 describe("responses", () => {
-  it("drops a non-2xx normal response with a warning", async () => {
+  it("keeps a non-2xx normal response but excludes declared errors", async () => {
     const { descriptor, warnings } = await emitValid(
       `
 @service namespace S;
-@head op exists(): { @statusCode _: 204; } | { @statusCode _: 404; };
+@error model Forbidden { @statusCode _: 403; }
+@head op exists(): { @statusCode _: 204; } | { @statusCode _: 404; } | Forbidden;
 `,
       { "api-version": "1" },
     );
-    expect(codes(warnings)).toEqual([`${ERR}non-success-response`]);
-    expect(descriptor.operations.exists.responses.map((r) => r.status)).toEqual([[204]]);
+    expect(codes(warnings)).toEqual([]);
+    expect(descriptor.operations.exists.responses.map((r) => r.status)).toEqual([[204, 404]]);
   });
 });

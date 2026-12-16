@@ -66,9 +66,6 @@
         (throw (ex-info "The live tier requires CLOAZURE_TEST_MODE=live or record" {})))
       (fixture/with-resources #(run-case mode % scenario)))))
 
-(defn- response-status [client invocation]
-  (:status (az/invoke client (assoc invocation :opts {:throw? false}))))
-
 (defn- arm-resources-lifecycle-scenario
   [client {:keys [nonce] {:keys [seed crud]} :groups}]
   (let [groups (az/sub-client client :resource-groups)
@@ -111,16 +108,14 @@
                         (some-> (:type %) str/lower-case))
                     items))))
     (testing "delete the seeded group as a Location LRO"
-      (let [status (response-status groups {:op :resource-groups-check-existence :request seed-request})]
-        (is (= 204 status)))
+      (is (true? (az/exists? groups {:op :resource-groups-check-existence :request seed-request})))
       (let [poller (az/begin groups {:op :resource-groups-delete :request seed-request})]
         (is (= :in-progress (az/status poller)))
         (let [result (az/wait poller {:timeout-ms 600000
                                       :interval-ms (if *playback?* 0 1000)})]
           (is (nil? result))
           (is (= :succeeded (az/status poller)))))
-      (let [status (response-status groups {:op :resource-groups-check-existence :request seed-request})]
-        (is (= 404 status))))))
+      (is (false? (az/exists? groups {:op :resource-groups-check-existence :request seed-request}))))))
 
 (deftest ^:live arm-resources-lifecycle
   (run-lifecycle arm-resources-lifecycle-scenario))
