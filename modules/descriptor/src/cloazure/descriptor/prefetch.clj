@@ -9,7 +9,7 @@
 
   and a cloazure.edn next to it:
 
-    {:ref \"2026.12.4\"                          ; optional; tag, branch or SHA
+    {:ref \"2026.12.2\"                          ; optional; tag, branch or SHA
      :services {\"keyvault.secrets\" [\"7.5\" \"7.6\"]
                 \"appconfig\" [\"2024-09-01\"]}
      :resources \"resources\"}                    ; optional

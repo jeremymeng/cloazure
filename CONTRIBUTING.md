@@ -122,9 +122,9 @@ cloazure-descriptors release; other `emitter/` changes, such as `test/` or
 `eslint.config.js`, are not drift. PR drift is a non-blocking warning; pushes to
 `main`, daily scheduled runs and manual dispatches fail on drift. To resolve
 it, release cloazure-descriptors with the updated emitter, then bump
-`default-ref` in `modules/descriptor/src/cloazure/descriptor/typespec.clj` and
-update the current-default tests/docs. Run the local-loading integration tests
-with Node 22+:
+`default-ref` in `modules/descriptor/src/cloazure/descriptor/typespec.clj`; it
+is the only place that names the default release, and tests and docs refer to
+it. Run the local-loading integration tests with Node 22+:
 
 ```sh
 clojure -M:test --focus cloazure.descriptor.typespec-test --focus-meta :integration

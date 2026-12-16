@@ -33,8 +33,17 @@
 (def ^:private sha1 "99aa1b09f5ef59e56dedd40d56a1c76c756afcb5")
 ;; cloazure-descriptors' 2026.12.0 commit; that repo uses SHA-256 object ids.
 (def ^:private sha256 "553f205dd9325faf68dfc48bbbb308412517c2380942f5d87b1e713ccb155cd3")
-;; cloazure-descriptors' 2026.12.4 commit, which default-ref resolves to.
-(def ^:private released-commit "fc2b5d871a4a6276c944f8aad0673b0a8f4e77c3d1f3113ab88bc722182ceb99")
+
+(defn- tag-commit
+  "The commit a cloazure-descriptors tag points to, straight from git."
+  [tag]
+  (let [ref (str "refs/tags/" tag)
+        refs (->> (process/exec "git" "ls-remote" (str "https://github.com/" typespec/default-descriptors-repo ".git")
+                                ref (str ref "^{}"))
+                  str/split-lines
+                  (map #(vec (reverse (str/split % #"\t"))))
+                  (into {}))]
+    (or (refs (str ref "^{}")) (refs ref))))
 
 (deftest unused-file-monitors-are-forgotten
   (let [dir (temp-dir)
@@ -396,18 +405,23 @@
         descriptor (typespec/load-descriptor opts)
         published (#'typespec/fetch-bytes typespec/default-descriptors-repo typespec/default-ref
                                           "descriptors/keyvault.secrets/7.5.json")
-        released ((requiring-resolve 'cloazure.descriptor.load/from-string) (String. ^bytes published "UTF-8"))]
+        released ((requiring-resolve 'cloazure.descriptor.load/from-string) (String. ^bytes published "UTF-8"))
+        emitter-pin (edn/read-string (String. ^bytes (#'typespec/fetch-bytes typespec/default-descriptors-repo
+                                                                             typespec/default-ref
+                                                                             "toolchain/emitter.edn")
+                                              "UTF-8"))]
     (is (= "keyvault.secrets" (get-in descriptor [:service :id])))
     (is (= "7.5" (get-in descriptor [:service :api-version])))
     (is (= sha1 (get-in descriptor [:provenance :spec-commit])))
     (is (contains? (:operations descriptor) :get-secret))
     (testing "reports the toolchain the ref resolved to"
-      (is (= {:descriptors-repo "jeremymeng/cloazure-descriptors" :ref "2026.12.4" :descriptors-commit released-commit}
+      (is (= {:descriptors-repo "jeremymeng/cloazure-descriptors" :ref typespec/default-ref
+              :descriptors-commit (tag-commit typespec/default-ref)}
              (select-keys (:cloazure.descriptor/typespec descriptor) [:descriptors-repo :ref :descriptors-commit])))
       (is (= {:source :release
-              :tag "2026.12.4"
+              :tag typespec/default-ref
               :verified-against :emitter-edn
-              :sha256 "698e530691effbfd64f2f7d136c1f81c5bdc00dcc5483e805e45578a7c2ab146"}
+              :sha256 (:sha256 emitter-pin)}
              (-> (io/file (System/getProperty "user.home") ".cloazure" "cache" "toolchain" "emitters"
                           (str "cloazure-typespec-emitter-"
                                (get-in descriptor [:cloazure.descriptor/typespec :emitter :commit]) ".edn"))

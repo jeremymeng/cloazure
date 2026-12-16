@@ -30,5 +30,5 @@ unrelated service errors as absence.
 
 Existing descriptors still load unchanged, but `az/exists?` requires a
 descriptor generated with the updated emitter. Consumers using published
-descriptors need the corresponding `cloazure-descriptors` release, `2026.12.4`
-or later, which is the default ref.
+descriptors need a `cloazure-descriptors` release built with it, `2026.12.4`
+or later.

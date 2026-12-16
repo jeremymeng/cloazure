@@ -158,10 +158,10 @@ releases and tested live against Azure:
 | Resource Manager: Resources | `arm.resources` | 2025-04-01 | [docs/services/arm-resources.md](docs/services/arm-resources.md) |
 | Load Testing (data plane) | `loadtesting` | 2022-11-01, 2026-04-01 | [docs/services/loadtesting.md](docs/services/loadtesting.md) |
 
-`descriptor/load-descriptor` uses the release that this version of cloazure pins
-(currently `2026.12.4`). Pass `:ref` to use another release tag, branch or
-commit, for example `{:service "loadtesting" :api-version "2026-04-01"
-:ref "2026.12.3"}`.
+`descriptor/load-descriptor` uses the release that this version of cloazure
+pins, `cloazure.descriptor.typespec/default-ref`. Pass `:ref` to use another
+release tag, branch or commit, for example `{:service "loadtesting"
+:api-version "2026-04-01" :ref "2026.12.3"}`.
 
 Each guide covers setup and 3–5 common scenarios, chosen to match the other
 Azure SDKs' READMEs, plus error handling and an async example. Every code

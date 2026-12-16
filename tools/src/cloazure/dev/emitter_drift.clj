@@ -89,7 +89,7 @@
                         " in HEAD:emitter differ from " ref "'s pin " commit
                         ". Release cloazure-descriptors with the updated emitter,"
                         " then bump default-ref in modules/descriptor/src/cloazure/descriptor/typespec.clj"
-                        " and update its tests/docs (ADR 0022)."))
+                        " (ADR 0022)."))
           (if (= event "pull_request") 0 1))))))
 
 (defn -main
