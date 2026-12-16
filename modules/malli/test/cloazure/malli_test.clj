@@ -203,7 +203,10 @@
             [:vault-base-url {:optional true} :string]]
            (m/form request)))
     (testing "function schemas compose from the provider's schemas"
-      (is (m/validate [:=> [:cat request] result] (fn [_] {}))))))
+      (is (m/validate [:=> [:cat request] result] (fn [_] {}))))
+    (testing "an unknown operation suggests close names"
+      (is (= [:get-secret] (:cloazure/suggestions (failure #(cm/operation-schemas kv :get-secrte)))))
+      (is (not (contains? (failure #(cm/operation-schemas kv :zzz)) :cloazure/suggestions))))))
 
 (deftest schemas-are-cached-by-descriptor-identity
   (let [d (load/from-file (io/file fixtures "kv-secrets-mini.json"))

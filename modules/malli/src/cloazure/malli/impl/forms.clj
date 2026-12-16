@@ -16,7 +16,8 @@
                  generative tests.
 
   key-style is :kebab or :wire, as for the codec's :keys option."
-  (:require [cloazure.core.anomaly :refer [incorrect!]]))
+  (:require [cloazure.core.anomaly :refer [incorrect!]]
+            [cloazure.core.suggest :as suggest]))
 
 (set! *warn-on-reflection* true)
 
@@ -191,7 +192,9 @@
 (defn- operation!
   [descriptor op]
   (or (get-in descriptor [:operations op])
-      (incorrect! (str "Unknown operation " (pr-str op)) {:cloazure.malli/op op})))
+      (let [suggestions (suggest/suggestions op (keys (:operations descriptor)))]
+        (incorrect! (str "Unknown operation " (pr-str op) (suggest/hint suggestions))
+                    (merge {:cloazure.malli/op op} (suggest/data suggestions))))))
 
 (defn request-fields
   "Pairs the request-map key with its resolved operation, endpoint or body parameter."

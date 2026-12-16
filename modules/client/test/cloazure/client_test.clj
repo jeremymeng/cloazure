@@ -558,6 +558,16 @@
       (is (= (az/ops c) (:cloazure.client/ops (failure #(az/example c op))))))
     (is (= anomaly/incorrect (category #(az/example client :set-secret {:size -1}))))))
 
+(deftest did-you-mean-hints
+  (let [client (kv-client (tt/test-transport []))
+        data (failure #(az/invoke client {:op :get-secrte :request {:secret-name "s"}}))]
+    (is (= anomaly/incorrect (:cognitect.anomalies/category data)))
+    (is (= [:get-secret] (:cloazure/suggestions data)))
+    (is (str/ends-with? (:cognitect.anomalies/message data) "; did you mean :get-secret?"))
+    (is (= [:deleted-secrets] (:cloazure/suggestions (failure #(az/sub-client client :deleted-secret)))))
+    (is (= [:endpoint] (:cloazure/suggestions (failure #(kv-client (tt/test-transport []) {:endpiont "x"})))))
+    (is (not (contains? (failure #(az/invoke client {:op :zzz})) :cloazure/suggestions)))))
+
 (deftest invoke-validates-the-selected-patch-media-type
   (let [transport (tt/test-transport [{:status 200 :headers {"content-type" "application/json"}
                                        :body "{\"status\":\"ready\"}"}])

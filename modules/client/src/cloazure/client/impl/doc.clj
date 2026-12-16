@@ -1,5 +1,6 @@
 (ns cloazure.client.impl.doc
-  (:require [cloazure.core.anomaly :refer [check-keys! check-options! incorrect!]])
+  (:require [cloazure.core.anomaly :refer [check-keys! check-options! incorrect!]]
+            [cloazure.core.suggest :as suggest])
   (:import (java.io FileNotFoundException)))
 
 (set! *warn-on-reflection* true)
@@ -11,8 +12,10 @@
     (cond
       requested (if (contains? (:clients descriptor) requested)
                   requested
-                  (incorrect! (str "Unknown client " (pr-str requested))
-                              {:cloazure.client/clients (vec (sort (keys (:clients descriptor))))}))
+                  (let [clients (vec (sort (keys (:clients descriptor))))
+                        suggestions (suggest/suggestions requested clients)]
+                    (incorrect! (str "Unknown client " (pr-str requested) (suggest/hint suggestions))
+                                (merge {:cloazure.client/clients clients} (suggest/data suggestions)))))
       (= 1 (count roots)) (first roots)
       :else (incorrect! "The descriptor has several root clients; pass :client"
                         {:cloazure.client/clients roots}))))
@@ -42,7 +45,9 @@
   (let [op (if (string? op) (keyword op) op)]
     (if (and (keyword? op) (contains? (:operations client) op))
       op
-      (incorrect! (str "Unknown operation " (pr-str op)) {:cloazure.client/ops (ops client)}))))
+      (let [suggestions (suggest/suggestions op (ops client))]
+        (incorrect! (str "Unknown operation " (pr-str op) (suggest/hint suggestions))
+                    (merge {:cloazure.client/ops (ops client)} (suggest/data suggestions)))))))
 
 (defn- param-doc
   [param]

@@ -212,6 +212,28 @@
     (is (= :unknown-operation (reason #(codec/encode-request d :absent client {}))))
     (is (= :invalid-option (reason #(codec/encode-request d :get-secret client {} {:keys :camel}))))))
 
+(deftest did-you-mean-hints
+  (let [d (fixture "kv-secrets-mini.json")
+        client {:vault-base-url "https://v.vault.azure.net"}
+        hint (juxt :cloazure.codec/reason :cloazure.codec/path :cloazure/suggestions)]
+    (is (= [:unknown-operation [:get-secrte] [:get-secret]]
+           (hint (failure #(codec/encode-request d :get-secrte client {})))))
+    (is (= [:unknown-key [:secret-nmae] [:secret-name]]
+           (hint (failure #(codec/encode-request d :get-secret client {:secret-nmae "s"})))))
+    (is (= [:unknown-key [:parameters :valeu] [:value]]
+           (hint (failure #(codec/encode-request d :set-secret client {:secret-name "s" :parameters {:valeu "x"}})))))
+    (is (= [:unknown-key [:parameters :contnetType] [:contentType]]
+           (hint (failure #(codec/encode-request d :set-secret client
+                                                 {:secret-name "s" :parameters {:value "x" :contnetType "t"}}
+                                                 {:keys :wire}))))
+        ":keys :wire suggests wire-name keywords")
+    (is (= "Unknown parameter of operation get-secret at [:secret-nmae]; did you mean :secret-name?"
+           (try (codec/encode-request d :get-secret client {:secret-nmae "s"})
+                (catch ExceptionInfo e (ex-message e)))))
+    (let [data (failure #(codec/encode-request d :get-secret client {:secret-name "s" :bogus 1}))]
+      (is (= :unknown-key (:cloazure.codec/reason data)))
+      (is (not (contains? data :cloazure/suggestions)) "a far-off name gets no suggestion"))))
+
 (deftest path-encoding-and-styles
   (let [arm (fixture "arm-resource-group-mini.json")
         edge (fixture "codec-edge-cases.json")
