@@ -67,8 +67,13 @@
   (when (and (seq? form) (symbol? (first form)) (= "defservice" (name (first form))))
     (second form)))
 
-(defn- calls-into? [form namespaces]
-  (some #(and (qualified-symbol? %) (contains? namespaces (symbol (namespace %))))
+(defn- calls-into?
+  "True if form calls into one of namespaces or a defservice wrapper
+  namespace under one, e.g. kv-ops.async."
+  [form namespaces]
+  (some #(and (qualified-symbol? %)
+              (let [n (namespace %)]
+                (some (fn [s] (or (= n (str s)) (str/starts-with? n (str s ".")))) namespaces)))
         (tree-seq coll? seq form)))
 
 (defn- safe-failure

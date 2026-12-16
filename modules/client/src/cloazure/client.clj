@@ -163,10 +163,19 @@
 
    is (invoke kv {:op :get-secret :request {:secret-name \"foo\"}}).
    Calling a generated function with no arguments sends an empty request
-   map. With {:client-arg? true} the functions take the client first:
+   map. Paging, LRO and async wrappers go into sibling namespaces, so
+   their names can't collide with operation names:
+
+     (kv-ops.async/get-secret {:secret-name \"foo\"})  ; invoke-async
+     (kv-ops.items/get-secrets)                       ; items
+     ;; also kv-ops.pages, kv-ops.begin and kv-ops.begin-async
+
+   With {:client-arg? true} the functions take the client first:
 
      (defservice kv-ops kv {:client-arg? true})
      (kv-ops/get-secret other-kv {:secret-name \"foo\"})
+
+   {:wrappers #{:items}} limits which wrapper kinds are generated.
 
    See cloazure.client.defservice/intern-ops! for details."
   ([ns-sym client-expr]

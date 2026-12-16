@@ -113,6 +113,14 @@ For applications that pass clients around, `(az/defservice kv-ops kv
 `(kv-ops/get-secret kv {:secret-name "greeting"})`; `kv` then only supplies
 the operation list and docs.
 
+Paging, long-running and async variants live in sibling namespaces, so their
+names never collide with operation names: `kv-ops.async/get-secret` returns a
+`CompletableFuture`, and `kv-ops.items/get-secrets` and `kv-ops.pages/get-secrets`
+return lazy seqs. For long-running operations, such as ARM deletes,
+`ops.begin/...` and `ops.begin-async/...` return a poller. Each namespace is
+created only for operations of the matching kind, and
+`{:wrappers #{:items}}` limits which kinds are generated.
+
 `az/sub-clients` lists descendant operation groups, `az/sub-client`
 narrows a client to one of them, and
 `az/with-defaults` binds client parameters such as an ARM subscription once.

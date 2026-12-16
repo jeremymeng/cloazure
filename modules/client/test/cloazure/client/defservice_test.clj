@@ -159,6 +159,95 @@
       (is (= anomaly/incorrect (category #(defservice/intern-ops! 'cloazure.client.defservice-test.bad kv {:client-arg? 1}))))
       (is (nil? (find-ns 'cloazure.client.defservice-test.bad))))))
 
+(defn- json-step
+  ([status body] (json-step status body {}))
+  ([status body headers]
+   (cond-> {:status status :headers (cond-> headers body (assoc "content-type" "application/json"))}
+     body (assoc :body (ByteArrayInputStream. (.getBytes ^String body StandardCharsets/UTF_8))))))
+
+(defn- interned
+  [ns-sym]
+  (when (find-ns ns-sym) (set (keys (ns-interns ns-sym)))))
+
+(deftest defservice-wrappers
+  (testing "async wrappers for every operation; no paging or LRO namespaces without such operations"
+    (with-ns 'cloazure.client.defservice-test.w
+      (with-ns 'cloazure.client.defservice-test.w.async
+        (let [transport (tt/test-transport [(ok "{\"value\":\"v\"}")])
+              kv (kv-client transport)]
+          (az/defservice cloazure.client.defservice-test.w kv)
+          (is (= (interned 'cloazure.client.defservice-test.w)
+                 (interned 'cloazure.client.defservice-test.w.async)))
+          (doseq [suffix ["pages" "items" "begin" "begin-async"]]
+            (is (nil? (find-ns (symbol (str "cloazure.client.defservice-test.w." suffix)))) suffix))
+          (let [get-secret (op-var 'cloazure.client.defservice-test.w.async :get-secret)
+                m (meta get-secret)]
+            (is (= [:get-secret :async] ((juxt :cloazure.client/op :cloazure.client/wrapper) m)))
+            (is (str/includes? (:doc m) "(cloazure.client/invoke-async client {:op :get-secret"))
+            (is (= {:value "v"} (az/await (get-secret {:secret-name "a"})))))
+          (is (= :invoke (:cloazure.client/wrapper (meta (op-var 'cloazure.client.defservice-test.w :get-secret)))))
+          (testing "re-running drops stale wrapper vars too"
+            (defservice/intern-ops! 'cloazure.client.defservice-test.w (az/sub-client kv :deleted-secrets))
+            (is (= #{'get-deleted-secret} (interned 'cloazure.client.defservice-test.w.async))))
+          (testing ":wrappers selects the wrapper kinds; re-running with fewer drops the others"
+            (defservice/intern-ops! 'cloazure.client.defservice-test.w kv {:wrappers #{}})
+            (is (= #{} (interned 'cloazure.client.defservice-test.w.async)))
+            (is (contains? (interned 'cloazure.client.defservice-test.w) 'get-secret))
+            (is (= anomaly/incorrect
+                   (category #(defservice/intern-ops! 'cloazure.client.defservice-test.w kv {:wrappers [:invoke]})))))))))
+  (testing "pages and items for paging operations"
+    (with-ns 'cloazure.client.defservice-test.p
+      (with-ns 'cloazure.client.defservice-test.p.async
+        (with-ns 'cloazure.client.defservice-test.p.pages
+          (with-ns 'cloazure.client.defservice-test.p.items
+            (let [descriptor (load/from-file (io/file "spec" "descriptor" "fixtures" "paging-next-link.json"))
+                  transport (tt/test-transport
+                             (mapcat (fn [_] [(json-step 200 "{\"nextLink\":\"https://example.test/items?skip=1\",\"value\":[\"a\"]}")
+                                              (json-step 200 "{\"nextLink\":null,\"value\":[\"b\"]}")])
+                                     (range 2)))
+                  c (az/client {:descriptor descriptor :pipeline {:transport transport :retry false}})]
+              (az/defservice cloazure.client.defservice-test.p c {:client-arg? true})
+              (is (contains? (interned 'cloazure.client.defservice-test.p.items) 'list-items))
+              (is (nil? (find-ns 'cloazure.client.defservice-test.p.begin)))
+              (is (= ["a" "b"] ((op-var 'cloazure.client.defservice-test.p.items :list-items) c)))
+              (is (= [["a"] ["b"]]
+                     (map :items ((op-var 'cloazure.client.defservice-test.p.pages :list-items) c {}))))
+              (is (= '([client] [client request] [client request opts])
+                     (:arglists (meta (op-var 'cloazure.client.defservice-test.p.pages :list-items))))))))))))
+
+(deftest defservice-lro-wrappers
+  (let [ns-syms (map #(symbol (str "cloazure.client.defservice-test.lro" %))
+                     ["" ".async" ".pages" ".items" ".begin" ".begin-async"])
+        descriptor (load/from-file (io/file "spec" "descriptor" "fixtures" "lro-operation-location.json"))
+        accepted #(json-step 202 nil {"operation-location" "https://example.test/ops/1"})
+        succeeded #(json-step 200 "{\"status\":\"Succeeded\",\"result\":{\"value\":[\"a\"]}}")
+        transport (tt/test-transport [(accepted) (succeeded) (accepted) (succeeded) (accepted) (succeeded)])
+        c (az/client {:descriptor descriptor :pipeline {:transport transport :retry false}})]
+    (try
+      (az/defservice cloazure.client.defservice-test.lro c)
+      (let [[_ _ _ items begin begin-async] ns-syms]
+        (is (= #{'begin-job 'begin-original} (interned begin) (interned begin-async)))
+        (is (= #{'begin-job} (interned items)))
+        (is (= {:value ["a"]}
+               (az/wait ((op-var begin :begin-job)) {:interval-ms 0 :timeout-ms 10000})))
+        (is (= {:value ["a"]}
+               (az/wait (az/await ((op-var begin-async :begin-job) {})) {:interval-ms 0 :timeout-ms 10000})))
+        (is (= ["a"] ((op-var items :begin-job))))
+        (is (= ["https://example.test/jobs" "https://example.test/ops/1"]
+               (take 2 (map :url @transport)))))
+      (finally (run! remove-ns ns-syms)))))
+
+(deftest defservice-wrapper-conflicts
+  (with-ns 'cloazure.client.defservice-test.c
+    (with-ns 'cloazure.client.defservice-test.c.async
+      (intern (create-ns 'cloazure.client.defservice-test.c.async) 'get-secret :mine)
+      (is (= anomaly/incorrect
+             (category #(defservice/intern-ops! 'cloazure.client.defservice-test.c (kv-client (tt/test-transport []))))))
+      (is (nil? (find-ns 'cloazure.client.defservice-test.c)) "nothing is interned")
+      (is (= :mine @(op-var 'cloazure.client.defservice-test.c.async :get-secret)))))
+  (is (= 'kv-ops.begin-async (defservice/wrapper-ns-sym 'kv-ops :begin-async)))
+  (is (= 'kv-ops (defservice/wrapper-ns-sym 'kv-ops :invoke)))
+  (is (= anomaly/incorrect (category #(defservice/wrapper-ns-sym 'kv-ops :nope)))))
 (deftest defservice-redefinition-and-conflicts
   (with-ns 'cloazure.client.defservice-test.redef
     (let [ns-sym 'cloazure.client.defservice-test.redef

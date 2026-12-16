@@ -256,3 +256,33 @@ Azure/typespec-azure `8f4fc2f3b13f1e534ec76a42011e9f43025ec752`.
 [rust-response]: https://github.com/Azure/azure-sdk-for-rust/blob/fc8cef4207d1e2cbfb04094a102999d5cf3d8000/sdk/core/typespec_client_core/src/http/response.rs#L96-L148
 [rust-credential]: https://github.com/Azure/azure-sdk-for-rust/blob/fc8cef4207d1e2cbfb04094a102999d5cf3d8000/sdk/keyvault/azure_security_keyvault_secrets/src/clients.rs#L53-L85
 [rust-defaults]: https://github.com/Azure/azure-sdk-for-rust/blob/fc8cef4207d1e2cbfb04094a102999d5cf3d8000/sdk/core/azure_core/src/http/pipeline.rs#L155-L185
+
+## Amendment: `invoke` stays map-only (2026-12-15)
+
+Residual of [#115](https://github.com/jeremymeng/cloazure/issues/115)
+recommendation 3, tracked in
+[#126](https://github.com/jeremymeng/cloazure/issues/126). The suggestion was
+to add positional overloads such as `(invoke client op request opts)`
+alongside the invocation map. The user decided to keep `invoke` map-only.
+
+Rationale:
+
+- One shape for every operation entry point. `invoke`, `invoke-async`,
+  `pages`, `items`, the reducible variants, `page-async`, `begin`,
+  `begin-async` and `invoke-fn` all take `{:op :request :opts}`, plus
+  `:continuation` or `:poll` where they apply. A positional form on `invoke`
+  alone would give it two calling styles. Adding it everywhere would need
+  arities that the extra keys don't fit.
+- The map is data. It can be built, stored, logged, passed to
+  `cloazure.async/invoke-chan` or merged before the call, without
+  converting between two forms. This follows Cognitect's aws-api
+  (`(aws/invoke client {:op :ListBuckets})`), whose shape this API adopted.
+- Positional calls already exist where they help. `defservice` (ADR 0026)
+  generates `(kv-ops/get-secret request opts)` and the wrapper namespaces
+  `kv-ops.async`, `kv-ops.items` and so on, with docstrings and Malli
+  schemas. That is closer to the other Azure SDKs' generated methods than
+  `(invoke client :get-secret ...)` would be.
+- A positional keyword in the second argument would make
+  `(invoke client {...})` and `(invoke client :op)` differ only in the
+  argument's type, which complicates error messages for a mistyped
+  invocation.

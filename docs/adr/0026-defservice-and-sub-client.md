@@ -63,9 +63,8 @@ their doc comments.
    request)` and `(f request opts)`, equal to `(az/invoke client {:op op
    :request request :opts opts})`. Calling `(f)` sends `{}` and uses the
    same validation and defaults as `(f {})`. Paging, LRO and async
-   variants are not generated. `az/items`, `az/pages` and `az/invoke-async`
-   take the same `:op`. Async or paging wrappers would be a separate work item.
-   `(az/defservice kv-ops kv {:client-arg? true})` generates stateless vars
+   wrappers go into sibling namespaces; see "Amendment: wrapper
+   namespaces". `(az/defservice kv-ops kv {:client-arg? true})` generates stateless vars
    instead, `(f client)`, `(f client request)` and `(f client request opts)`,
    for applications that pass clients around (multi-tenant or dependency
    injection). `kv` then only supplies the operations, docs and the Malli
@@ -75,7 +74,9 @@ their doc comments.
      path`, a deprecation note, and the `invoke`/`doc` equivalents.
    - `:arglists` is `([] [request] [request opts])`, or `([client] [client
      request] [client request opts])` with `:client-arg?`.
-   - `:cloazure.client/op` holds the operation keyword.
+   - `:cloazure.client/op` holds the operation keyword, and
+     `:cloazure.client/wrapper` the wrapper kind (`:invoke`, `:async`,
+     `:pages`, `:items`, `:begin` or `:begin-async`).
    - `:deprecated true` is set when the descriptor marks the operation
      deprecated, so clj-kondo and IDEs flag calls to it.
 5. **`:malli/schema` comes from an optional provider.** `defservice` calls
@@ -83,7 +84,9 @@ their doc comments.
    `malli.core/schema`. When both resolve, it attaches
    `[:function [:=> :cat result] [:=> [:cat request] result] [:=> [:cat request :map] :any]]`,
    compiled once per var with the client's default `:keys` style (each arity
-   takes a leading `:any` client with `:client-arg?`). The opts
+   takes a leading `:any` client with `:client-arg?`). Wrapper vars other
+   than `:invoke` keep the request schemas but return `:any`: a future, a
+   lazy seq or a poller. The opts
    arity's result is `:any` because `:return` and `:throw?` change its
    shape. A per-call `:keys` override that differs from the client default
    is outside that schema, so instrumentation flags it. Set `:keys` on the
@@ -100,9 +103,9 @@ their doc comments.
 - Function namespaces exist only at runtime. Static completion needs AOT
   static namespaces (plan, deferred), which would call `operation-schemas`
   at load time rather than embedding schema forms.
-- clj-kondo can't see the generated vars. The repo's kondo config excludes
-  `defservice`'s namespace symbol from unresolved-symbol warnings. Callers
-  of `kv-ops/...` may want `:unresolved-namespace` excludes of their own.
+- clj-kondo can't see the generated vars. The exported kondo hook lints
+  `(defservice kv-ops ...)` as requiring `kv-ops` and its five wrapper
+  namespaces, so calls into them don't report unresolved namespaces.
 - Per-application aliases and hidden operations (architecture §7,
   customization layers) can later become `defservice` options without
   changing the generated vars' shape.
@@ -112,6 +115,65 @@ their doc comments.
 Approved as written by the user; all Decisions 1–6 accepted, no changes.
 The decisions above reflect the subsequent API updates in
 [#115](https://github.com/jeremymeng/cloazure/issues/115).
+
+## Amendment: wrapper namespaces (2026-12-15)
+
+Residual of [#115](https://github.com/jeremymeng/cloazure/issues/115)
+recommendation 7, tracked in
+[#126](https://github.com/jeremymeng/cloazure/issues/126). The user asked
+for paging, LRO and async wrappers, named so that they can't collide with
+operation names, and working with both the bound-client and
+`{:client-arg? true}` forms.
+
+**Decision.** `defservice` puts each wrapper kind in its own sibling
+namespace, named `<ns-sym>.<suffix>`. Vars keep the operation's name,
+arities and docs:
+
+| Namespace | Wraps | Operations |
+|---|---|---|
+| `kv-ops` | `invoke` | all |
+| `kv-ops.async` | `invoke-async` | all |
+| `kv-ops.pages` | `pages` | `paging`, `lro-paging` |
+| `kv-ops.items` | `items` | `paging`, `lro-paging` |
+| `kv-ops.begin` | `begin` | `lro`, `lro-paging` |
+| `kv-ops.begin-async` | `begin-async` | `lro`, `lro-paging` |
+
+- Operation names are only unique within a namespace, so another
+  namespace can't collide with them. An operation named `async`
+  (`kv-ops/async`) and the `kv-ops.async` namespace are unrelated.
+- A wrapper namespace is created only when it gets a var.
+  `(cloazure.client.defservice/wrapper-ns-sym 'kv-ops :pages)` names it
+  for code that builds names dynamically.
+- `{:client-arg? true}` applies to every wrapper, e.g.
+  `(kv-ops.items/list-secrets kv {})`.
+- `{:wrappers #{:items}}` limits generation to those kinds; the default is
+  all five. The `invoke` vars are always generated. Re-running with fewer
+  kinds unmaps the others' vars.
+- Conflict checks (decision 6) cover every target namespace before any var
+  is interned, so a conflict in `kv-ops.async` leaves `kv-ops` untouched.
+- Each var's `(f request opts)` sends `:opts`. For `:continuation` or
+  `:poll`, call `az/pages` or `az/begin` directly. `page-async`, the
+  reducible variants and `wait` aren't wrapped: they take a continuation or
+  a poller rather than an operation.
+
+**Alternatives considered.**
+
+- *Name suffixes* such as `get-secret-async` or `list-secrets-items`. A
+  descriptor may already have an operation with that name, and TypeSpec
+  operation names often end in a noun like `items`, so collisions would
+  need a rename rule.
+- *Prefixes* such as `async-get-secret` or `begin-delete-secret` have the
+  same problem (`begin-*` LRO names are common) and break alphabetical
+  grouping in completion.
+- *A mode option on one var*, e.g. `(kv-ops/list-secrets req {:mode
+  :items})`. The return type would depend on an argument, and the Malli
+  schema and docs couldn't describe it.
+- *A map of functions per operation*, e.g. `((:items kv-ops/list-secrets)
+  req)`. It's collision-free, but vars would no longer be callable
+  directly, and docstrings and arglists wouldn't apply.
+- *Nested namespaces under the operation*, e.g. `kv-ops.list-secrets/items`.
+  This would mean one namespace per operation, and it can't express "all
+  async functions" as one alias.
 
 ## Links
 
