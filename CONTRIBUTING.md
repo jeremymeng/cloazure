@@ -57,7 +57,8 @@ disagree, the architecture doc wins; fix both in one PR.
 ## Code
 
 - Clojure 1.12+, JDK 17+. Every namespace starts with
-  `(set! *warn-on-reflection* true)`, and reflection warnings in `src/` fail CI.
+  `(set! *warn-on-reflection* true)`, and reflection warnings in `src/`,
+  service tests and the demo fail CI.
 - The JVM is the only runtime, so every namespace is `.clj` and reader
   conditionals aren't used.
 - Public vars have docstrings. Implementation details go in `*.impl.*`
@@ -92,7 +93,8 @@ disagree, the architecture doc wins; fix both in one PR.
 ## Gates
 
 - `clojure -M:lint`: `clj-kondo` with zero warnings, no reflection warnings in
-  module `src/`, and `cljfmt check` with `.cljfmt.edn`, over module `src/` and
+  module `src/`, `services/*/test` or `docs/demo.clj` (loaded, not run), and
+  `cljfmt check` with `.cljfmt.edn`, over module `src/` and
   `test/`, `services/*/test`, `tools/`, `build.clj` and `docs/demo.clj`.
   `clojure -M:lint fix` applies formatting. `.clj-kondo/config.edn` loads the
   clj-kondo configs that `cloazure-client` and `cloazure-test` export from
