@@ -1,7 +1,8 @@
 #kaocha/v1
 {:tests [{:id :cloazure
           :cloazure.dev.kaocha-tiers/service-test-root "services"
-          :source-paths ["modules/core/src"
+          :source-paths ["examples/keyvault-secrets/src"
+                         "modules/core/src"
                          "modules/http-jdk/src"
                          "modules/identity/src"
                          "modules/identity-java/src"

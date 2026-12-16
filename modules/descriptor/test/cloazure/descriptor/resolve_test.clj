@@ -4,6 +4,7 @@
             [clojure.test :refer [deftest is testing]]
             [cloazure.descriptor :as descriptor]
             [cloazure.descriptor.cache :as cache]
+            [cloazure.descriptor.facade :as facade]
             [cloazure.descriptor.fetch :as fetch]
             [cloazure.descriptor.prefetch :as prefetch]
             [cloazure.descriptor.resolve :as resolve]
@@ -331,6 +332,50 @@
       #(is (= [:cognitect.anomalies/incorrect :descriptor-mismatch]
               (reason (fn [] (descriptor/load-descriptor {:service "keyvault.secrets" :api-version "7.6" :fetch? false
                                                           :cache-dir (temp-dir)}))))))))
+
+(deftest facade-regeneration-is-byte-stable
+  (with-server (default-fixture)
+    (fn [_ _]
+      (let [opts {:service "keyvault.secrets" :api-version "7.5" :ref "2026.12.0"
+                  :descriptors-repo repo :cache-dir (temp-dir)
+                  :namespace 'example.secrets.v7-5 :source-root (str (temp-dir))}
+            {:keys [commit sha256 files]} (facade/generate opts)
+            output (fn [entries] (mapv #(vec (cache/read-bytes (io/file (:file %)))) entries))]
+        (try
+          (is (= [tag-commit (cache/sha256-hex kv-7-5)] [commit sha256]))
+          (is (= '[example.secrets.v7-5 example.secrets.v7-5.items example.secrets.v7-5.pages]
+                 (mapv :namespace files)))
+          (is (= [:written :written :written] (mapv :status files)))
+          (let [expected (output files)
+                cached (assoc opts :fetch? false)]
+            (is (= [:unchanged :unchanged :unchanged] (mapv :status (:files (facade/generate cached)))))
+            (doseq [{:keys [file]} files] (io/delete-file file))
+            (is (= expected (output (:files (facade/generate cached))))))
+          (finally
+            (doseq [file (reverse (file-seq (io/file (:source-root opts))))]
+              (io/delete-file file))))))))
+
+(deftest ^:integration released-key-vault-facade-matches-example
+  (let [root (temp-dir)
+        example (io/file "examples" "keyvault-secrets" "src")]
+    (try
+      (let [{:keys [commit sha256 files]}
+            (facade/generate {:service "keyvault.secrets" :api-version "7.6" :ref "2026.12.4"
+                              :namespace 'cloazure.examples.keyvault.secrets.v7-6
+                              :source-root (str root)})]
+        (is (= ["fc2b5d871a4a6276c944f8aad0673b0a8f4e77c3d1f3113ab88bc722182ceb99"
+                "959c9640d8748911efddcdeefa7fc40f6023303d630b7935d6ba6e9de8fc5d48"]
+               [commit sha256]))
+        (is (= 3 (count files)))
+        (doseq [{:keys [file]} files
+                :let [generated (io/file file)
+                      relative (.relativize (.toPath root) (.toPath generated))]]
+          (is (= (seq (cache/read-bytes (io/file example (str relative))))
+                 (seq (cache/read-bytes generated)))
+              (str relative))))
+      (finally
+        (doseq [file (reverse (file-seq root))]
+          (io/delete-file file))))))
 
 (deftest ^:integration resolves-the-default-release-from-github
   (let [cache-dir (temp-dir)

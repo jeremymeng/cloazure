@@ -2,9 +2,8 @@
   "Repository lint gate (docs/architecture.md §12).
 
     clojure -M:lint       clj-kondo, reflection warnings in module src/,
-                          services/*/test and docs/demo.clj, cljfmt check
-                          (.cljfmt.edn) over modules, services/*/test, tools,
-                          build.clj and docs/demo.clj
+                          service tests, the facade example and docs/demo.clj,
+                          plus cljfmt (.cljfmt.edn)
     clojure -M:lint fix   rewrite misformatted files with cljfmt"
   (:require [cljfmt.config :as config]
             [cljfmt.core :as cljfmt]
@@ -36,6 +35,7 @@
        (sort)))
 
 (def ^:private demo-file "docs/demo.clj")
+(def ^:private facade-root "examples/keyvault-secrets/src")
 
 (defn- lint-paths
   "Paths checked by clj-kondo and cljfmt."
@@ -43,7 +43,7 @@
   (existing (concat (map #(str "modules/" % "/src") modules)
                     (map #(str "modules/" % "/test") modules)
                     (service-test-dirs)
-                    ["tools/src" "tools/test" "build.clj" demo-file])))
+                    [facade-root "tools/src" "tools/test" "build.clj" demo-file])))
 
 (def ^:private cljfmt-options
   "Project cljfmt options from .cljfmt.edn, so CI matches editor formatting."
@@ -66,6 +66,22 @@
     (kondo/print! results)
     (zero? (+ (or error 0) (or warning 0)))))
 
+(defn- facade-arity-check
+  []
+  (let [consumer (str "(ns facade-consumer (:require [cloazure.examples.keyvault.secrets.v7-6 :as kv]))\n"
+                      "(kv/get-secret nil)\n"
+                      "(kv/get-secret nil {})\n"
+                      "(kv/get-secret nil {} {})\n"
+                      "(kv/get-secret)\n")
+        result (with-in-str consumer
+                 (kondo/run! {:lint [facade-root "-"] :filename "facade_consumer.clj"}))
+        findings (filter #(#{:error :warning} (:level %)) (:findings result))]
+    (if (= [{:type :invalid-arity :row 5}] (mapv #(select-keys % [:type :row]) findings))
+      true
+      (do (println "Expected only :invalid-arity on line 5 of the facade consumer")
+          (kondo/print! result)
+          false))))
+
 (defn- file->ns
   [^File root ^File f]
   (-> (str (.relativize (.toPath root) (.toPath f)))
@@ -75,7 +91,7 @@
       (symbol)))
 
 (defn- reflection-loader
-  "A class loader that adds the service test roots, which aren't on the :lint
+  "A class loader that adds source roots that aren't on the :lint
    classpath, so their namespaces (and the fixtures they require) can load."
   ^DynamicClassLoader [roots]
   (let [loader (DynamicClassLoader. (.getContextClassLoader (Thread/currentThread)))]
@@ -84,17 +100,17 @@
     loader))
 
 (defn- reflection-warnings
-  "Loads every module source and service test namespace, then docs/demo.clj,
+  "Loads module, service test and example namespaces, then docs/demo.clj,
    and returns their reflection warnings. Loading only compiles definitions:
    tests aren't run, and fixtures and the demo defer Azure, credential and
    process work to function calls."
   []
   (let [out (StringWriter.)
         err (PrintWriter. out true)
-        test-roots (service-test-dirs)]
-    (with-bindings {Compiler/LOADER (reflection-loader test-roots)
+        extra-roots (conj (vec (service-test-dirs)) facade-root)]
+    (with-bindings {Compiler/LOADER (reflection-loader extra-roots)
                     #'*err* err}
-      (doseq [dir (concat (src-dirs) test-roots)
+      (doseq [dir (concat (src-dirs) extra-roots)
               ^File f (clojure-files dir)
               :when (not (str/ends-with? (.getName f) ".cljs"))]
         (require (file->ns (io/file dir) f)))
@@ -114,6 +130,7 @@
 (defn- check
   []
   (let [kondo-ok? (run-kondo)
+        facade-ok? (facade-arity-check)
         reflection (reflection-warnings)
         unformatted (misformatted-files)]
     (doseq [warning reflection]
@@ -122,7 +139,7 @@
     (doseq [f unformatted]
       (println "Needs formatting (run clojure -M:lint fix):" (str f)))
     (println "cljfmt misformatted files:" (count unformatted))
-    (and kondo-ok? (empty? reflection) (empty? unformatted))))
+    (and kondo-ok? facade-ok? (empty? reflection) (empty? unformatted))))
 
 (defn- fix
   []
