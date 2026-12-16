@@ -1,6 +1,7 @@
 (ns cloazure.descriptor.typespec-test
   (:require [clojure.edn :as edn]
             [clojure.java.io :as io]
+            [clojure.java.process :as process]
             [clojure.string :as str]
             [clojure.test :refer [deftest is testing]]
             [cloazure.descriptor.typespec :as typespec]
@@ -212,16 +213,14 @@
   "Runs git in dir with a fixed identity, so commits and annotated tags work
   where no git user is configured, as on CI runners."
   [dir & args]
-  (let [pb (doto (ProcessBuilder. ^java.util.List (into ["git" "-C" (str dir)] args))
-             (.redirectErrorStream true))
-        _ (doto (.environment pb)
-            (.put "GIT_AUTHOR_NAME" "cloazure-test")
-            (.put "GIT_AUTHOR_EMAIL" "cloazure-test@example.invalid")
-            (.put "GIT_COMMITTER_NAME" "cloazure-test")
-            (.put "GIT_COMMITTER_EMAIL" "cloazure-test@example.invalid"))
-        p (.start pb)
-        out (slurp (.getInputStream p))]
-    (assert (zero? (.waitFor p)) out)
+  (let [child (apply process/start {:err :stdout
+                                    :env {"GIT_AUTHOR_NAME" "cloazure-test"
+                                          "GIT_AUTHOR_EMAIL" "cloazure-test@example.invalid"
+                                          "GIT_COMMITTER_NAME" "cloazure-test"
+                                          "GIT_COMMITTER_EMAIL" "cloazure-test@example.invalid"}}
+                     "git" "-C" (str dir) args)
+        out (slurp (process/stdout child))]
+    (assert (zero? @(process/exit-ref child)) out)
     (str/trim out)))
 
 (deftest refs-resolve-to-commits-with-git

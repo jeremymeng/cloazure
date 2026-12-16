@@ -75,6 +75,17 @@ therefore tested directly rather than inferred from another implementation.
    keeps blocking I/O off the caller and future-completion pool.
    Kill descendants before the parent on cancellation or timeout, including
    Windows's cmd/az child relationship.
+
+   The built-in runner creates its daemon worker pool and deadline scheduler
+   lazily. Both CLI credential constructors accept a caller-owned
+   `:executor` for the process task; the pipe readers stay on the SDK's
+   worker pool so they can drain both streams even with a single-threaded
+   caller executor. On JDK 21+, applications can pass an executor created by
+   `Executors/newVirtualThreadPerTaskExecutor` and close it after pending
+   requests finish. The SDK keeps the same default on JDK 17 and 21: the
+   factory is unavailable on JDK 17, and the existing opt-in avoids SDK-side
+   reflection or a runtime-specific implementation with no demonstrated
+   benefit for CLI token acquisition.
 6. **Cancellation boundary.** Cancelling the returned credential future kills
    that invocation. A direct request may additionally carry a cancel token at
    `[:cloazure/ctx :cancel]`, following ADR 0004's existing context convention;
