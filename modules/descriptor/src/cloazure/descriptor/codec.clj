@@ -355,14 +355,34 @@
     (or (string? value) (number? value) (boolean? value)) (decode-unknown value)
     :else (mismatch! ctx path "Expected an enum value")))
 
+(defn- variant-may-match?
+  "False only when encode/decode of the variant would certainly fail with a
+   codec error, so try-variants can skip it without building an exception.
+   Kinds that need deeper inspection always return true."
+  [ctx {:keys [kind] :as type-ref} value]
+  (cond
+    (nil? value) (nullable? type-ref)
+    (and (:text? ctx) (string? value)) true
+    :else (case kind
+            :nullable (recur ctx (:type type-ref) value)
+            :string (string? value)
+            :boolean (boolean? value)
+            (:int32 :int64 :safeint :uint64 :integer :float32 :float64 :decimal) (number? value)
+            :array (sequential? value)
+            :dict (map? value)
+            true)))
+
 (defn- try-variants
+  "The first variant that encodes/decodes the value, as a 1-vector. Variants
+   are tried in order; a codec error moves on to the next variant."
   [ctx f variants value path]
   (or (some (fn [variant]
-              (try
-                [(f ctx variant value path)]
-                (catch ExceptionInfo e
-                  (when-not (:cloazure.codec/reason (ex-data e)) (throw e))
-                  nil)))
+              (when (variant-may-match? ctx variant value)
+                (try
+                  [(f ctx variant value path)]
+                  (catch ExceptionInfo e
+                    (when-not (:cloazure.codec/reason (ex-data e)) (throw e))
+                    nil))))
             variants)
       (fail! (error-category ctx) :no-union-variant path "No union variant matches the value")))
 

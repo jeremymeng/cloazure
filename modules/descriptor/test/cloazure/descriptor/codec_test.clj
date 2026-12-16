@@ -266,6 +266,25 @@
     (is (= :no-union-variant (reason #(codec/encode-value d choice true))))
     (is (= :cognitect.anomalies/fault
            (:cognitect.anomalies/category (failure #(codec/decode-value d choice true)))))
+    (testing "variants are tried in order and the first match wins"
+      (let [numbers {:kind :union :variants [{:kind :int32} {:kind :int64} {:kind :float64}]}
+            widest {:kind :union :variants [{:kind :float64} {:kind :int32}]}]
+        (is (= 1099511627776 (codec/encode-value d numbers 1099511627776))
+            "an int32 range failure falls through to int64")
+        (is (= 1.5 (codec/encode-value d numbers 1.5)))
+        (is (= 7.0 (codec/decode-value d widest 7)) "float64 listed first decodes before int32")
+        (is (= ["a"] (codec/encode-value d {:kind :union :variants [{:kind :string}
+                                                                    {:kind :dict :values {:kind :string}}
+                                                                    {:kind :array :items {:kind :string}}]}
+                                         ["a"])))))
+    (testing "nil only matches nullable variants"
+      (is (nil? (codec/encode-value d {:kind :union :variants [{:kind :string} {:kind :nullable :type {:kind :int32}}]} nil)))
+      (is (nil? (codec/encode-value d {:kind :union :variants [{:kind :boolean} {:kind :unknown}]} nil)))
+      (is (= :no-union-variant (reason #(codec/encode-value d choice nil))))
+      (is (= {"a" 1} (codec/encode-value d {:kind :union :variants [{:kind :nullable :type {:kind :string}}
+                                                                    {:kind :dict :values {:kind :int32}}]}
+                                         {"a" 1}))
+          "a nullable wrapper is skipped by its inner kind"))
     (is (= :unsupported-media-type
            (reason #(codec/encode-request (assoc-in d [:operations :echo-types :body :content-types] ["application/xml"])
                                           :echo-types {} {:parameters {}}))))
