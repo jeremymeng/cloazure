@@ -283,6 +283,44 @@
     (is (= anomaly/incorrect (category #(az/with-defaults groups [:subscription-id "bound"]))))
     (is (= anomaly/incorrect (category #(az/with-defaults (az/client {}) {:subscription-id "bound"}))))))
 
+(deftest arm-existence-responses
+  (let [check {:op :resource-groups-check-existence
+               :request {:resource-group-name "pilot"}}
+        make-client (fn [statuses opts]
+                      (az/client {:descriptor @arm-golden
+                                  :params {:subscription-id "sub"}
+                                  :credential (fake-credential)
+                                  :opts opts
+                                  :pipeline {:retry false
+                                             :transport (tt/test-transport
+                                                         (mapv #(hash-map :status % :headers {} :body nil)
+                                                               statuses))}}))]
+    (testing "a declared 404 is a normal bodyless response, not an error"
+      (let [groups (az/sub-client (make-client [204 404 404] {}) :resource-groups)]
+        (is (nil? (az/invoke groups check)))
+        (is (nil? (az/invoke groups check)))
+        (is (= {:status 404 :headers {} :body nil}
+               (az/invoke groups (assoc check :opts {:throw? false}))))))
+    (testing "the helper returns booleans and cannot suppress undeclared errors"
+      (let [groups (az/sub-client (make-client [204 404 403 500] {:return :raw :throw? false})
+                                  :resource-groups)]
+        (is (true? (az/exists? groups check)))
+        (is (false? (az/exists? groups check)))
+        (doseq [status [403 500]]
+          (is (= status (:status (failure #(az/exists? groups check))))))))
+    (testing "undeclared statuses still use the ordinary error paths"
+      (let [groups (make-client [403 500 403] {})]
+        (doseq [status [403 500]]
+          (is (= status (:status (failure #(az/invoke groups check))))))
+        (let [response (az/invoke groups (assoc check :opts {:throw? false}))]
+          (is (= 403 (:status response)))
+          (is (= anomaly/forbidden (get-in response [:cloazure/error :cognitect.anomalies/category]))))))
+    (testing "the helper requires an existence operation and fixed result semantics"
+      (let [groups (make-client [] {})]
+        (is (= anomaly/incorrect (category #(az/exists? groups (assoc check :op :resource-groups-get)))))
+        (doseq [opts [{:throw? false} {:return :raw}]]
+          (is (= anomaly/incorrect (category #(az/exists? groups (assoc check :opts opts))))))))))
+
 (deftest with-defaults-rebinds-the-endpoint-and-clears-an-optional-binding
   (let [transport (tt/test-transport (repeat 2 {:status 200 :headers {} :body nil}))
         original (kv-client transport {:params {:api-version "7.4"}})

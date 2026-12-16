@@ -113,14 +113,15 @@ the service finishes in the initial response, so `az/invoke` returns it
 ;; => "Microsoft.ManagedIdentity/userAssignedIdentities"
 ```
 
-Check whether a group exists without reading it. The service answers 204 or
-404, so ask for the response instead of the decoded body:
+Check whether a group exists without reading it. `az/exists?` returns `true`
+on 204 and `false` on a declared 404. Undeclared responses, such as 403 or
+500, still throw. Use a descriptor that includes 404 in the operation's
+`responses`; descriptors generated with older emitters need to be regenerated.
 
 ```clojure
-(:status (az/invoke groups {:op :resource-groups-check-existence
-                            :request {:resource-group-name "my-resource-group"}
-                            :opts {:throw? false}}))
-;; => 204
+(az/exists? groups {:op :resource-groups-check-existence
+                    :request {:resource-group-name "my-resource-group"}})
+;; => true
 ```
 
 ## List the resources in a group
@@ -156,10 +157,9 @@ another one, on any client for the same service:
 (az/status resumed)
 ;; => :succeeded
 
-(:status (az/invoke groups {:op :resource-groups-check-existence
-                            :request {:resource-group-name "my-resource-group"}
-                            :opts {:throw? false}}))
-;; => 404
+(az/exists? groups {:op :resource-groups-check-existence
+                    :request {:resource-group-name "my-resource-group"}})
+;; => false
 ```
 
 ## Handle errors

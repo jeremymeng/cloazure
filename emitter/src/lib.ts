@@ -131,12 +131,6 @@ export const $lib = createTypeSpecLibrary({
         default: paramMessage`Operation "${"operation"}" has LRO final state "custom-link" (a polling or final-result link in a response-body field or a non-standard header), which descriptor v1 does not support.`,
       },
     },
-    "non-success-response": {
-      severity: "warning",
-      messages: {
-        default: paramMessage`Operation "${"operation"}" declares status ${"status"} as a normal response; descriptor v1 responses are 2xx only, so the runtime treats it as an error response.`,
-      },
-    },
     "multiple-error-types": {
       severity: "warning",
       messages: {

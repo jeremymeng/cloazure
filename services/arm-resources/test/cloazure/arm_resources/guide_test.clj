@@ -15,9 +15,8 @@
   (let [groups (-> (az/client {:descriptor (fixture/descriptor) :credential credential})
                    (az/with-defaults {:subscription-id subscription})
                    (az/sub-client :resource-groups))
-        exists? #(= 204 (:status (az/invoke groups {:op :resource-groups-check-existence
-                                                    :request {:resource-group-name crud}
-                                                    :opts {:throw? false}})))]
+        exists? #(az/exists? groups {:op :resource-groups-check-existence
+                                     :request {:resource-group-name crud}})]
     (when (exists?)
       (az/wait (az/begin groups {:op :resource-groups-delete :request {:resource-group-name crud}})
                {:timeout-ms 1800000})
@@ -30,6 +29,9 @@
       (try
         (is (guide/run "docs/services/arm-resources.md"
                        {"00000000-0000-0000-0000-000000000000" subscription
-                        "my-resource-group" crud}))
+                        "my-resource-group" crud
+                        ;; Exercise the current emitter's descriptor before it is published.
+                        "(descriptor/load-descriptor {:service \"arm.resources\" :api-version \"2025-04-01\"})"
+                        "(cloazure.arm-resources.fixture/descriptor)"}))
         (finally
           (delete-if-present! context))))))

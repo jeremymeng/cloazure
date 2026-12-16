@@ -122,14 +122,14 @@ Assembled order (a slot is skipped while its policy doesn't exist yet):
 Helpers: `cloazure.core.future/{then, catch, all, delay}` keep policy code readable without core.async. Custom async policies follow the cancellation contract in §4.5.
 
 ### 4.4 Errors
-- Non-success responses **throw `ex-info`** (the mainstream Clojure convention, as in clj-http, hato and next.jdbc). The `ex-data` uses the standard **Cognitect anomaly vocabulary** plus Azure details:
+- Descriptor calls accept statuses listed in the operation's `responses`, including declared non-2xx outcomes. Undeclared statuses **throw `ex-info`** by default. Raw `az/request` has no descriptor and treats statuses 400 and up as errors. The `ex-data` uses the standard **Cognitect anomaly vocabulary** plus Azure details:
   `{:cognitect.anomalies/category :cognitect.anomalies/not-found, :cognitect.anomalies/message "...", :status 404, :error-code "SecretNotFound", :headers {...}, :body {...}, :request-id "...", :cloazure/response <raw response>}`.
   Keywords only; no dependency on the anomalies library.
 - Category mapping: 400/422 → `incorrect`, 401/403 → `forbidden`, 404 → `not-found`, 409/412 → `conflict`, 429/503 → `busy`, other 5xx → `fault`, 501 → `unsupported`, connect/DNS/timeout → `unavailable`, cancellation → `interrupted`.
 - The Azure error body (`{"error":{"code","message","details"}}`, including OData/ARM variants) is parsed into `:error-code`, `:cognitect.anomalies/message` and kebab-cased `:error`.
 - `cloazure.core.errors/response->ex-info` builds it (ADR 0007). `:error-code` prefers the `x-ms-error-code` header over the body. `:body` is the decoded body (JSON with wire-name string keys, or text). A 401's `www-authenticate` is parsed into `:www-authenticate`. `:cloazure/retry-skipped` from the response (ADR 0005) is kept. The `ex-message` is `"HTTP <status> <error-code>: <message>"`.
 - Async: the `CompletableFuture` completes exceptionally with the same `ex-info`; `deref` unwraps `ExecutionException` to the original. The core.async adapter puts the exception object on the channel, following the common `<?` convention.
-- Opt-out: `{:throw? false}` per call returns the response map with `:status` instead of throwing, which is handy for existence checks (e.g. a HEAD 404). Expected-status lists come from the descriptor.
+- Opt-out: `{:throw? false}` per call returns error responses as data instead of throwing. It is not needed for declared outcomes. `az/exists?` returns `true` for 204 and `false` for 404 on compatible descriptor HEAD operations, and always throws for undeclared statuses ([ADR 0036](adr/0036-declared-non-2xx-responses.md)).
 
 ### 4.5 Context, cancellation, timeouts
 Per-call options live under `:cloazure/ctx`:

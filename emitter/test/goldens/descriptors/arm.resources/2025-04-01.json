@@ -1063,7 +1063,8 @@
           "content-types": [],
           "headers": [],
           "status": [
-            204
+            204,
+            404
           ],
           "type": null
         }
@@ -1755,7 +1756,8 @@
           "content-types": [],
           "headers": [],
           "status": [
-            204
+            204,
+            404
           ],
           "type": null
         }
@@ -1813,7 +1815,8 @@
           "content-types": [],
           "headers": [],
           "status": [
-            204
+            204,
+            404
           ],
           "type": null
         }

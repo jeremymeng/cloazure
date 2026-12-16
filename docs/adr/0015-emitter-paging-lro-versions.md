@@ -83,7 +83,8 @@ TCGC 0.74 by the vitest cases in `emitter/test/paging-lro.test.ts`.
    metadata objects, and `paging` describes the final result
    ([TCGC][tcgc-lropaging]), as in TS, Go, C#, Python and Java
    ([TS][ts-lropaging]); Rust skips such methods ([Rust][ru-lropaging]).
-9. **Non-2xx normal responses are dropped with a warning.** ARM
+9. **Non-2xx normal responses are dropped with a warning.** (Superseded by
+   [ADR 0036](0036-declared-non-2xx-responses.md).) ARM
    `checkExistence` declares 404 as a normal response, but descriptor
    `responses` are 2xx only. The emitter drops it and warns
    `non-success-response`, so the runtime raises a 404 service error that

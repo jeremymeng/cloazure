@@ -21,7 +21,7 @@
   {"name":"require relative path","fixture":"kv-secrets-mini.json","path":["operations","get-secret","http","path"],"value":"https://example.test/"},
   {"name":"reject missing named body parameter","fixture":"kv-secrets-mini.json","path":["operations","set-secret","body","param"],"remove":true},
   {"name":"reject spread param combination","fixture":"codec-edge-cases.json","path":["operations","echo-spread","body","param"],"value":{"name":"bad","required":true,"type":{"kind":"string"}}},
-  {"name":"reject error status in success responses","fixture":"kv-secrets-mini.json","path":["operations","get-secret","responses",0,"status"],"value":[404]},
+  {"name":"reject status outside the HTTP range","fixture":"kv-secrets-mini.json","path":["operations","get-secret","responses",0,"status"],"value":[600]},
   {"name":"reject unknown response header field","fixture":"kv-secrets-mini.json","path":["operations","get-secret","responses",0,"headers",0,"unknown"],"value":true},
   {"name":"require paging metadata","fixture":"paging-next-link.json","path":["operations","list-items","paging"],"value":null},
   {"name":"reject paging on basic operation","fixture":"kv-secrets-mini.json","path":["operations","get-secret","kind"],"value":"paging"},

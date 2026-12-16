@@ -234,7 +234,7 @@ class Builder {
   }
 
   private warn(
-    code: "client-param-shadowed" | "multiple-error-types" | "lro-custom-operation-reference" | "non-success-response",
+    code: "client-param-shadowed" | "multiple-error-types" | "lro-custom-operation-reference",
     format: Record<string, string>,
     target: DiagnosticTarget | undefined,
   ): void {
@@ -820,11 +820,6 @@ class Builder {
         this.unsupported("A status code range", where, method.__raw);
         continue;
       }
-      if (r.statusCodes < 200 || r.statusCodes > 299) {
-        // For example ARM checkExistence's 404.
-        this.warn("non-success-response", { operation: method.crossLanguageDefinitionId, status: String(r.statusCodes) }, method.__raw);
-        continue;
-      }
       const contentTypes = [...(r.contentTypes ?? [])];
       const headers: ResponseHeader[] = r.headers.map((h) => ({
         name: this.name(h.name, "Response header", h.__raw),
@@ -853,7 +848,7 @@ class Builder {
       }
     }
     if (responses.length === 0 && method.operation.responses.length === 0) {
-      this.unsupported("An operation without a success response", where, method.__raw);
+      this.unsupported("An operation without a normal response", where, method.__raw);
     }
     return responses;
   }

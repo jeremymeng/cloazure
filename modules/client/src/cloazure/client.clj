@@ -305,6 +305,14 @@
   [client invocation]
   (invoke/invoke client invocation))
 
+(defn exists?
+  "Invokes a descriptor HEAD operation that declares bodyless 204 and 404
+   responses, such as ARM resource group check-existence. Returns true on 204
+   and false on 404; any undeclared status throws. Takes the same invocation
+   map as `invoke`, except per-call :return and :throw? are not accepted."
+  [client invocation]
+  (invoke/exists? client invocation))
+
 (defn begin-async
   "Starts a long-running operation (LRO) and returns a CompletableFuture of
    its poller, once the service accepted it. invocation is one of:
