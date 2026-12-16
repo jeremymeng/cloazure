@@ -214,7 +214,12 @@ The descriptor is documentation you can query at the REPL:
 ;; => {:method :get, :path "/secrets/{secret-name}/{secret-version}"}
 ```
 
-`az/doc` also lists each parameter with its docs. With `cloazure-malli` and
+`az/doc` also lists each parameter with its docs. With `cloazure-malli`,
+`(:malli (az/doc kv :get-secret {:schema? true}))` returns the request and
+result schema forms (`true` is the default; pass `false` to omit them).
+For REPL instrumentation of named functions, see the
+[Malli module guide](modules/malli/README.md#repl-instrumentation).
+With `cloazure-malli` and
 `org.clojure/test.check`, `(az/example kv :set-secret)` generates a sample
 request map, and `(clojure.repl/doc kv-ops/get-secret)` shows the docstring
 of a [named function](#named-functions).

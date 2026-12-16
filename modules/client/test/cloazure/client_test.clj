@@ -457,7 +457,14 @@
           "in the client's default key style"))
     (testing "without cloazure.malli, doc has no :malli"
       (with-redefs [requiring-resolve (fn [_] (throw (java.io.FileNotFoundException. "absent")))]
-        (is (not (contains? (az/doc client :get-secret) :malli)))))
+        (is (not (contains? (az/doc client :get-secret {:schema? true}) :malli)))))
+    (testing "schemas are included by default but can be skipped without resolving Malli"
+      (let [d (az/doc client :get-secret)]
+        (is (= d (az/doc client :get-secret {:schema? true})))
+        (with-redefs [requiring-resolve (fn [sym] (throw (ex-info "Unexpected resolution" {:sym sym})))]
+          (is (= (dissoc d :malli) (az/doc client :get-secret {:schema? false}))))))
+    (doseq [opts [{:schema? :yes} {:schemas? false}]]
+      (is (= anomaly/incorrect (category #(az/doc client :get-secret opts)))))
     (is (= anomaly/incorrect (category #(az/doc client :nope))))
     (is (= anomaly/incorrect (category #(az/doc sub :get-secret))) "sub-clients narrow operations")))
 

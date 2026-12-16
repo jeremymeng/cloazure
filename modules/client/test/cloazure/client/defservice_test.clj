@@ -9,6 +9,7 @@
             [cloazure.core.future :as future]
             [cloazure.core.test-transport :as tt]
             [cloazure.descriptor.load :as load]
+            [cloazure.malli :as cm]
             [malli.core :as m])
   (:import (clojure.lang ExceptionInfo)
            (java.io ByteArrayInputStream)
@@ -325,3 +326,35 @@
         (is (= :function (m/type schema)))
         (is (m/validate (m/schema [:cat request]) [{:secret-name "a"}]))
         (is (not (m/validate (m/schema [:cat request]) [{:typo 1}])))))))
+
+(deftest defservice-instrumentation
+  (let [base 'cloazure.client.defservice-test.instrumented
+        wrapper (defservice/wrapper-ns-sym base :async)]
+    (with-ns base
+      (with-ns wrapper
+        (let [transport (tt/test-transport [(ok "{\"value\":\"v\"}")])
+              kv (kv-client transport)
+              service-ns (defservice/intern-ops! base kv {:client-arg? true :wrappers #{:async}})
+              get-secret (op-var base :get-secret)
+              get-secret-async (op-var wrapper :get-secret)
+              original @get-secret
+              original-async @get-secret-async
+              unrelated (intern service-ns (with-meta 'unrelated {:malli/schema [:=> :cat :nil]}) identity)]
+          (try
+            (is (= (set (map #(op-var base %) (az/ops kv))) (cm/instrument! service-ns)))
+            (is (identical? identity @unrelated))
+            (is (identical? original-async @get-secret-async))
+            (is (= :malli.core/invalid-input (-> #(get-secret kv {:typo 1}) failure-data :type)))
+            (is (empty? @transport))
+            (is (= {:value "v"} (get-secret kv {:secret-name "s"})))
+            (is (contains? (cm/instrument! wrapper) get-secret-async))
+            (is (= :malli.core/invalid-input (-> #(get-secret-async kv {:typo 1}) failure-data :type)))
+            (cm/instrument! base)
+            (is (contains? (cm/unstrument! base) get-secret))
+            (is (identical? original @get-secret))
+            (is (not (identical? original-async @get-secret-async)))
+            (cm/unstrument! wrapper)
+            (is (identical? original-async @get-secret-async))
+            (finally
+              (cm/unstrument! base)
+              (cm/unstrument! wrapper))))))))
