@@ -24,8 +24,7 @@ treat it as part of the gate.
 against the descriptor and the `^:live` test.
 
 The descriptor, Load Testing 2026-04-01, is loaded at runtime from the
-cloazure-descriptors release `2026.12.3` (`fixture/descriptor-ref`). The
-project's global default descriptor ref is unchanged.
+default cloazure-descriptors release.
 
 Run from the repository root with JDK 17+ and Clojure CLI:
 

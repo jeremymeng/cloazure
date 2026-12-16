@@ -33,8 +33,8 @@
 (def ^:private sha1 "99aa1b09f5ef59e56dedd40d56a1c76c756afcb5")
 ;; cloazure-descriptors' 2026.12.0 commit; that repo uses SHA-256 object ids.
 (def ^:private sha256 "553f205dd9325faf68dfc48bbbb308412517c2380942f5d87b1e713ccb155cd3")
-;; cloazure-descriptors' 2026.12.2 commit, which default-ref resolves to.
-(def ^:private released-commit "0cd0fad2b16e46df628aaa8b62ef4882d7dab33e9ef5a337144ae7e55d205019")
+;; cloazure-descriptors' 2026.12.4 commit, which default-ref resolves to.
+(def ^:private released-commit "fc2b5d871a4a6276c944f8aad0673b0a8f4e77c3d1f3113ab88bc722182ceb99")
 
 (deftest unused-file-monitors-are-forgotten
   (let [dir (temp-dir)
@@ -402,12 +402,12 @@
     (is (= sha1 (get-in descriptor [:provenance :spec-commit])))
     (is (contains? (:operations descriptor) :get-secret))
     (testing "reports the toolchain the ref resolved to"
-      (is (= {:descriptors-repo "jeremymeng/cloazure-descriptors" :ref "2026.12.2" :descriptors-commit released-commit}
+      (is (= {:descriptors-repo "jeremymeng/cloazure-descriptors" :ref "2026.12.4" :descriptors-commit released-commit}
              (select-keys (:cloazure.descriptor/typespec descriptor) [:descriptors-repo :ref :descriptors-commit])))
       (is (= {:source :release
-              :tag "2026.12.2"
+              :tag "2026.12.4"
               :verified-against :emitter-edn
-              :sha256 "e689fb127559c2858f83582123e06ce6f950a763d4616a40ec7ef10b0e5af920"}
+              :sha256 "698e530691effbfd64f2f7d136c1f81c5bdc00dcc5483e805e45578a7c2ab146"}
              (-> (io/file (System/getProperty "user.home") ".cloazure" "cache" "toolchain" "emitters"
                           (str "cloazure-typespec-emitter-"
                                (get-in descriptor [:cloazure.descriptor/typespec :emitter :commit]) ".edn"))

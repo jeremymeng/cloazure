@@ -32,8 +32,7 @@ Add `cloazure-client` and `cloazure-identity` to your dependencies (see the
 [root README](../../README.md#install)). The signed-in principal needs the
 **Load Test Contributor** role on the Load Testing resource.
 
-The Load Testing 2026-04-01 descriptor is in cloazure-descriptors release
-`2026.12.3` and later, so pass `:ref`. The API has two clients, one to
+The API has two clients, one to
 administer tests and one for test runs. Both use the resource's data-plane
 host, without `https://`; `az load show --name <resource> --resource-group
 <group> --query dataPlaneURI` prints it.
@@ -45,7 +44,7 @@ host, without `https://`; `az load show --name <resource> --resource-group
          '[cloazure.identity :as identity])
 
 (def load-testing
-  (descriptor/load-descriptor {:service "loadtesting" :api-version "2026-04-01" :ref "2026.12.3"}))
+  (descriptor/load-descriptor {:service "loadtesting" :api-version "2026-04-01"}))
 
 (def credential (identity/default-credential))
 

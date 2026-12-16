@@ -122,7 +122,7 @@ offline.
   :aliases {:cloazure {:deps {io.github.jeremymeng/cloazure-descriptor {:mvn/version "..."}}
                        :ns-default cloazure.descriptor.prefetch}}
   ;; cloazure.edn
-  {:ref "2026.12.2"                                ; optional
+  {:ref "2026.12.4"                                ; optional
    :services {"keyvault.secrets" ["7.5" "7.6"]}
    :resources "resources"}                         ; optional
   ```

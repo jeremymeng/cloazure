@@ -156,10 +156,10 @@ releases and tested live against Azure:
 | Key Vault Secrets | `keyvault.secrets` | 7.5, 7.6, 2025-07-01, 2026-04-01 and previews | [docs/services/keyvault-secrets.md](docs/services/keyvault-secrets.md) |
 | App Configuration (Microsoft Entra ID auth) | `appconfig` | 2023-11-01, 2024-09-01, 2026-04-01 and 2026-05-01-preview | [docs/services/appconfig.md](docs/services/appconfig.md) |
 | Resource Manager: Resources | `arm.resources` | 2025-04-01 | [docs/services/arm-resources.md](docs/services/arm-resources.md) |
-| Load Testing (data plane) | `loadtesting` | 2022-11-01, 2026-04-01 (release 2026.12.3 or later) | [docs/services/loadtesting.md](docs/services/loadtesting.md) |
+| Load Testing (data plane) | `loadtesting` | 2022-11-01, 2026-04-01 | [docs/services/loadtesting.md](docs/services/loadtesting.md) |
 
 `descriptor/load-descriptor` uses the release that this version of cloazure pins
-(currently `2026.12.2`). Pass `:ref` to use another release tag, branch or
+(currently `2026.12.4`). Pass `:ref` to use another release tag, branch or
 commit, for example `{:service "loadtesting" :api-version "2026-04-01"
 :ref "2026.12.3"}`.
 
