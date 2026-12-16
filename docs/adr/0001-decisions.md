@@ -46,6 +46,28 @@ ADRs may supersede individual entries.
   JDK 16), so the W1.1 transport could not guarantee that token cancellation
   releases the connection. JDK 17 is the oldest LTS release with the fix.
 
+### Subprocesses on Clojure 1.12.0
+
+Use `clojure.java.process/start` when the caller needs to manage the child
+process or interpret its exit status. In the
+[pinned implementation](https://github.com/clojure/clojure/blob/d4bb93f0d1ab2004f89c6ead1b32449fd7ed1a6d/src/clj/clojure/java/process.clj),
+`process/exec` waits without a timeout, gives the caller no process handle,
+and returns only captured stdout on success. It inherits stderr by default,
+does not close a piped stdin or expose an encoding option, and throws a
+plain `RuntimeException` on nonzero exit with no structured status or output.
+`:out :string` is not a supported redirect; capturing stdout uses `:pipe`.
+
+- CLI credentials need separate bounded streams, closed stdin, process-tree
+  cancellation, and secret-free error classification ([ADR 0011](0011-cli-credentials.md)).
+- TypeSpec commands need a timed wait with forceful cleanup and UTF-8
+  combined output for failure diagnostics.
+- Test-proxy startup needs a handle for readiness and teardown. Installation
+  inherits all three streams and maps nonzero status to `unavailable`;
+  `exec` cannot distinguish a nonzero exit from another runtime failure
+  without relying on exception text.
+- Emitter drift keeps UTF-8 stdout separate from stderr and reports stderr
+  and the numeric exit code on failure.
+
 ## Consequences
 
 - The Phase 0 scaffold pins Clojure 1.12.0 and the allowed third-party
