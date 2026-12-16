@@ -1,7 +1,6 @@
 (ns cloazure.core.future
   "JDK CompletableFuture helpers for composing policies without blocking.
    Only deref-unwrapped waits for completion; use it at the sync API boundary."
-  (:refer-clojure :exclude [delay])
   (:require [cloazure.core.anomaly :as anomaly])
   (:import (clojure.lang ExceptionInfo)
            (java.util.concurrent CancellationException CompletableFuture CompletionException
@@ -76,11 +75,6 @@
                      (completed value))))
         identity))
 
-(defn ^:deprecated catch
-  "Use `recover` instead."
-  ^CompletableFuture [future f]
-  (recover future f))
-
 (defn run-steps!
   "Drives (step state) until result completes. A step returns a future
    of the next state, or nil (directly or through the future) to stop.
@@ -119,11 +113,6 @@
   ^CompletableFuture [ms]
   (CompletableFuture/runAsync (fn [] nil)
                               (CompletableFuture/delayedExecutor ms TimeUnit/MILLISECONDS)))
-
-(defn ^:deprecated delay
-  "Use `after` instead."
-  ^CompletableFuture [ms]
-  (after ms))
 
 (defn timeout
   "Returns a CompletableFuture that follows future, but fails with an

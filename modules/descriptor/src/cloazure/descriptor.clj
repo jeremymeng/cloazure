@@ -2,7 +2,6 @@
   "cloazure-descriptor: loads, validates and resolves service descriptors and
   maps models between kebab-case keys and wire names (docs/architecture.md §6,
   docs/descriptor-spec.md)."
-  (:refer-clojure :exclude [load])
   (:require [cloazure.core.anomaly :as anomaly]
             [cloazure.descriptor.resolve :as resolve]
             [cloazure.descriptor.typespec :as typespec]))
@@ -33,8 +32,3 @@
                      :cloazure.descriptor/value (:source opts)}))
 
     :else (resolve/load-descriptor opts)))
-
-(defn ^:deprecated load
-  "Use `load-descriptor` instead."
-  [opts]
-  (load-descriptor opts))
