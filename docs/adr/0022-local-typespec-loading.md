@@ -287,7 +287,8 @@ descriptors release can pin it. A red main run during that interval is expected.
 
 To resolve drift, release cloazure-descriptors with the new emitter commit and
 its verified tarball, then bump `default-ref` in
-`modules/descriptor/src/cloazure/descriptor/typespec.clj` to that release; tests
-and docs refer to `default-ref` rather than naming the release. Run the
+`modules/descriptor/src/cloazure/descriptor/typespec.clj` to that release, and
+the release the root README names; other tests and docs refer to
+`default-ref`. Run the
 local-loading integration tests against the release. The check becomes green
 when the packed inputs match again.

@@ -47,7 +47,7 @@
 
 ;; A cloazure-descriptors release whose toolchain/emitter.edn pins the emitter
 ;; tarball's :sha256. That repo uses SHA-256 object ids, so its commit SHAs
-;; have 64 hex digits. Bumping this is the only change a new default needs.
+;; have 64 hex digits. The root README.md names it too; a test checks they match.
 (def default-ref
   "cloazure-descriptors tag or commit whose toolchain compiles TypeSpec."
   "2026.12.4")
