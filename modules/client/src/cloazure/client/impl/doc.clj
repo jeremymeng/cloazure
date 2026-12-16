@@ -1,5 +1,6 @@
 (ns cloazure.client.impl.doc
-  (:require [cloazure.core.anomaly :refer [incorrect!]]))
+  (:require [cloazure.core.anomaly :refer [check-keys! check-options! incorrect!]])
+  (:import (java.io FileNotFoundException)))
 
 (set! *warn-on-reflection* true)
 
@@ -52,7 +53,8 @@
   "{:request form :result form} from cloazure.malli's schema provider, or nil
    when cloazure.malli is not on the classpath."
   [client op]
-  (when-let [provider (try (requiring-resolve 'cloazure.malli/operation-schemas) (catch Exception _ nil))]
+  (when-let [provider (try (requiring-resolve 'cloazure.malli/operation-schemas)
+                           (catch FileNotFoundException _ nil))]
     (let [form (requiring-resolve 'malli.core/form)]
       (update-vals (provider (:descriptor client) op {:keys (get-in client [:opts :keys] :kebab)}) form))))
 
@@ -62,28 +64,32 @@
    parameter), responses and error type. Parameter :name is the request map
    key. With cloazure.malli on the classpath, :malli holds
    {:request form :result form}: the Malli forms of the request map and the
-   decoded result, keyed in the client's default :keys style (ADR 0025)."
-  [client op]
-  (let [op (operation! client op)
-        {:keys [descriptor]} client
-        operation (get-in descriptor [:operations op])
-        by-name (get-in descriptor [:cloazure/index :operation-params op :by-name])
-        body-param (when (= :param (get-in operation [:body :mode])) (get-in operation [:body :param]))
-        params (concat (map #(get by-name (:name %)) (:params operation))
-                       (endpoint-params descriptor (:client operation)))
-        schemas (malli-schemas client op)]
-    (cond-> {:op op
-             :client (:client operation)
-             :kind (:kind operation)
-             :deprecated (boolean (:deprecated operation))
-             :http (:http operation)
-             :params (into [] (comp (remove #(contains? % :constant)) (map param-doc)) params)
-             :responses (:responses operation)
-             :error (get-in operation [:error :type])}
-      (:docs operation) (assoc :docs (:docs operation))
-      body-param (update :params conj (assoc (param-doc body-param) :in :body))
-      (:body operation) (assoc :body (dissoc (:body operation) :param))
-      schemas (assoc :malli schemas))))
+   decoded result, keyed in the client's default :keys style (ADR 0025).
+   Pass {:schema? false} to omit :malli without loading the optional module."
+  ([client op] (doc client op nil))
+  ([client op opts]
+   (check-keys! opts #{:schema?} "doc option")
+   (check-options! opts [[:schema? boolean? ":schema? must be a boolean"]])
+   (let [op (operation! client op)
+         {:keys [descriptor]} client
+         operation (get-in descriptor [:operations op])
+         by-name (get-in descriptor [:cloazure/index :operation-params op :by-name])
+         body-param (when (= :param (get-in operation [:body :mode])) (get-in operation [:body :param]))
+         params (concat (map #(get by-name (:name %)) (:params operation))
+                        (endpoint-params descriptor (:client operation)))
+         schemas (when-not (false? (:schema? opts)) (malli-schemas client op))]
+     (cond-> {:op op
+              :client (:client operation)
+              :kind (:kind operation)
+              :deprecated (boolean (:deprecated operation))
+              :http (:http operation)
+              :params (into [] (comp (remove #(contains? % :constant)) (map param-doc)) params)
+              :responses (:responses operation)
+              :error (get-in operation [:error :type])}
+       (:docs operation) (assoc :docs (:docs operation))
+       body-param (update :params conj (assoc (param-doc body-param) :in :body))
+       (:body operation) (assoc :body (dissoc (:body operation) :param))
+       schemas (assoc :malli schemas)))))
 
 (defn example
   "Generates a synthetic request map for an operation in the client's scope

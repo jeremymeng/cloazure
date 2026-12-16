@@ -228,10 +228,13 @@
    parameter), responses and error type. Parameter :name is the request map
    key. With cloazure.malli on the classpath, :malli holds
    {:request form :result form}: the Malli forms of the request map and the
-   decoded result, keyed in the client's default :keys style (ADR 0025)."
-  [client op]
-  (client/check-descriptor-client! client)
-  (docs/doc client op))
+   decoded result, keyed in the client's default :keys style (ADR 0025).
+   Pass {:schema? false} to omit :malli without loading the optional module.
+   {:schema? true} is the default and still works without cloazure.malli."
+  ([client op] (doc client op nil))
+  ([client op opts]
+   (client/check-descriptor-client! client)
+   (docs/doc client op opts)))
 
 (defn example
   "Generates a synthetic request map for an operation in the client's scope

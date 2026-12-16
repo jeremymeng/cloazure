@@ -41,6 +41,33 @@
 
 (set! *warn-on-reflection* true)
 
+(defn- strument!
+  [action service-ns]
+  (let [schemas (into {}
+                      (keep (fn [[sym v]]
+                              (let [{op :cloazure.client/op schema :malli/schema} (meta v)]
+                                (when (and op schema)
+                                  [sym {:schema schema}]))))
+                      (ns-publics service-ns))]
+    (if (seq schemas)
+      (into #{} ((requiring-resolve action) {:data {(ns-name service-ns) schemas}}))
+      #{})))
+
+(defn instrument!
+  "Instruments generated defservice vars with :malli/schema in one existing
+   namespace (a symbol or Namespace). Returns the affected Vars as a set.
+   Pass a wrapper namespace separately to instrument it. For REPL and test
+   use; this changes Var roots for all callers."
+  [service-ns]
+  (strument! 'malli.instrument/instrument! service-ns))
+
+(defn unstrument!
+  "Restores the original functions in one generated namespace (a symbol or
+   Namespace). Returns the targeted Vars as a set. Pass wrapper namespaces
+   separately, as with instrument!."
+  [service-ns]
+  (strument! 'malli.instrument/unstrument! service-ns))
+
 ;; Value schemas -----------------------------------------------------------------
 
 (defn- finite-number?
