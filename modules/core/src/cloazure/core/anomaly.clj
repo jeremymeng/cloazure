@@ -5,7 +5,8 @@
   :cognitect.anomalies/message. For a service error it also carries :status,
   :headers, :body and :cloazure/response (the raw wire response), with
   :error-code, :error (kebab-cased Azure error details), and :request-id when
-  available. Failures with no HTTP response do not carry response details.")
+  available. Failures with no HTTP response do not carry response details."
+  (:require [cloazure.core.suggest :as suggest]))
 
 (set! *warn-on-reflection* true)
 
@@ -53,8 +54,10 @@
   (when-not (or (nil? options) (map? options))
     (incorrect! (str label " must be a map")))
   (when-let [unknown (seq (remove allowed (keys options)))]
-    (incorrect! (str "Unknown " label " keys " (pr-str (vec unknown)) "; expected some of "
-                     (pr-str (vec (sort allowed)))))))
+    (let [suggestions (into [] (comp (mapcat #(suggest/suggestions % allowed)) (distinct)) unknown)]
+      (incorrect! (str "Unknown " label " keys " (pr-str (vec unknown)) "; expected some of "
+                       (pr-str (vec (sort allowed))) (suggest/hint suggestions))
+                  (suggest/data suggestions)))))
 
 (defn check-options!
   "Checks non-nil option values against ordered [key predicate message]

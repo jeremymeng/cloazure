@@ -22,6 +22,7 @@
             [cloazure.core.serde.form :as form]
             [cloazure.core.serde.json :as json]
             [cloazure.core.serde.scalar :as scalar]
+            [cloazure.core.suggest :as suggest]
             [cloazure.core.util :as util])
   (:import (clojure.lang BigInt ExceptionInfo IObj Ratio)
            (java.io InputStream)
@@ -43,6 +44,14 @@
 (defn- incorrect!
   [reason path message]
   (fail! anomaly/incorrect reason path message))
+
+(defn- unknown!
+  "Throws an incorrect anomaly for an unknown name, hinting close candidates."
+  [reason path message unknown candidates]
+  (let [suggestions (suggest/suggestions unknown candidates)]
+    (anomaly/fail! anomaly/incorrect (str message " at " (pr-str path) (suggest/hint suggestions))
+                   (merge {:cloazure.codec/reason reason :cloazure.codec/path path}
+                          (suggest/data suggestions)))))
 
 (defn- fault!
   [reason path message]
@@ -290,8 +299,9 @@
                    (keyword? k)
                    (let [{:keys [type wire read-only] :as property} (get by-key k)]
                      (cond
-                       (nil? property) (incorrect! :unknown-key path
-                                                   (str "Unknown property of model " (name model-name)))
+                       (nil? property) (unknown! :unknown-key path
+                                                 (str "Unknown property of model " (name model-name))
+                                                 k (keys by-key))
                        read-only out
                        (and (nil? v) (not (nullable? type))
                             (or (not (:merge-patch? ctx))
@@ -676,7 +686,7 @@
   [descriptor op]
   (let [op-name (if (string? op) (keyword op) op)]
     (or (when (keyword? op-name) (get-in descriptor [:operations op-name]))
-        (incorrect! :unknown-operation [op] "Unknown operation"))))
+        (unknown! :unknown-operation [op] "Unknown operation" op (keys (:operations descriptor))))))
 
 (defn- request-keys
   "Request map key -> parameter. In :wire mode, keys are wire-name keywords,
@@ -832,7 +842,9 @@
        (let [param (get key->param k)]
          (cond
            (and (string? k) spread?) nil
-           (nil? param) (incorrect! :unknown-key [k] (str "Unknown parameter of operation " (name op-name)))
+           (nil? param) (unknown! :unknown-key [k] (str "Unknown parameter of operation " (name op-name))
+                                  k (remove #(let [p (get key->param %)] (or (= ::ambiguous p) (contains? p :constant)))
+                                            (keys key->param)))
            (= ::ambiguous param) (incorrect! :ambiguous-key [k] "More than one parameter has this wire name")
            (contains? param :constant) (incorrect! :constant-param [k] "Constant parameters cannot be set"))))
      (let [parts (encode-params ctx (remove body-property? params) request client-params)

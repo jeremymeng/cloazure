@@ -8,6 +8,7 @@
             [cloazure.core.cancel :as cancel]
             [cloazure.core.http :as core-http]
             [cloazure.core.policies.logging :as logging]
+            [cloazure.core.suggest :as suggest]
             [cloazure.core.util :as util])
   (:import (clojure.lang ILookup)
            (java.io Writer)))
@@ -129,12 +130,16 @@
         known-params (into #{} (comp (mapcat #(get-in descriptor [:clients % :params])) (map :name)) scope)]
     (doseq [k (keys endpoint)]
       (when-not (contains? known-endpoint k)
-        (incorrect! (str "Unknown endpoint parameter " (pr-str k))
-                    {:cloazure.client/endpoint-params (vec (sort known-endpoint))})))
+        (let [suggestions (suggest/suggestions k known-endpoint)]
+          (incorrect! (str "Unknown endpoint parameter " (pr-str k) (suggest/hint suggestions))
+                      (merge {:cloazure.client/endpoint-params (vec (sort known-endpoint))}
+                             (suggest/data suggestions))))))
     (doseq [k (keys params)]
       (when-not (or (contains? known-params k) (contains? known-endpoint k))
-        (incorrect! (str "Unknown client parameter " (pr-str k))
-                    {:cloazure.client/client-params (vec (sort (into known-params known-endpoint)))})))
+        (let [known (vec (sort (into known-params known-endpoint)))
+              suggestions (suggest/suggestions k known)]
+          (incorrect! (str "Unknown client parameter " (pr-str k) (suggest/hint suggestions))
+                      (merge {:cloazure.client/client-params known} (suggest/data suggestions))))))
     (let [values (merge existing endpoint params)]
       (doseq [{:keys [name required] :as param} ep-params]
         (when (and required (nil? (get values name)) (not (contains? param :default)))
@@ -232,8 +237,10 @@
         subtree (docs/client-subtree descriptor (:client-name client))
         requested (if (string? client-name) (keyword client-name) client-name)]
     (when-not (some #{requested} subtree)
-      (incorrect! (str "Unknown sub-client " (pr-str client-name) " of " (pr-str (:client-name client)))
-                  {:cloazure.client/sub-clients (docs/sub-clients client)}))
+      (let [suggestions (suggest/suggestions requested (docs/sub-clients client))]
+        (incorrect! (str "Unknown sub-client " (pr-str client-name) " of " (pr-str (:client-name client))
+                         (suggest/hint suggestions))
+                    (merge {:cloazure.client/sub-clients (docs/sub-clients client)} (suggest/data suggestions)))))
     (with-client-fields client
       :client-name requested
       :operations (into #{} (mapcat #(get-in descriptor [:clients % :operations]))
