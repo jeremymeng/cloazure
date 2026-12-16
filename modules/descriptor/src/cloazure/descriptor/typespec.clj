@@ -22,6 +22,7 @@
             [cloazure.core.util :as util]
             [cloazure.descriptor.cache :as cache]
             [cloazure.descriptor.fetch :as fetch]
+            [cloazure.descriptor.impl.anomaly :refer [fail!]]
             [cloazure.descriptor.load :as load]
             [clojure.tools.logging :as log]
             [jsonista.core :as json])
@@ -70,15 +71,6 @@
 (def ^:private ^:dynamic *github-url*
   "Base of git remotes and release downloads."
   "https://github.com")
-
-;; ---------------------------------------------------------------------------
-;; Errors
-
-(defn- fail!
-  ([category reason message] (fail! category reason message {} nil))
-  ([category reason message data] (fail! category reason message data nil))
-  ([category reason message data cause]
-   (anomaly/fail! category message (assoc data :cloazure.descriptor/reason reason) cause)))
 
 ;; ---------------------------------------------------------------------------
 ;; Hashing and files
@@ -266,8 +258,7 @@
   (fail! anomaly/incorrect :invalid-options message data))
 
 (defn- validate!
-  [{:keys [source path spec api-version service-id resource-provider-namespace ref descriptors-repo cache-dir
-           build-emitter?] :as opts}]
+  [{:keys [source path spec cache-dir] :as opts}]
   (when-not (map? opts) (incorrect! "Expected an options map" {}))
   (when-not (= :typespec source) (incorrect! "Expected :source :typespec" {:cloazure.descriptor/value source}))
   (when (= (some? path) (some? spec)) (incorrect! "Expected exactly one of :path or :spec" {}))
@@ -289,24 +280,19 @@
                       {:cloazure.descriptor/value d})))
       (when-not (or (nil? additional-directories) (sequential? additional-directories))
         (incorrect! "Expected :spec :additional-directories to be a sequence" {}))))
-  (when (and (some? api-version) (not (and (string? api-version) (seq api-version) (not= "all" api-version))))
-    (incorrect! "Expected :api-version to be a single api-version string" {:cloazure.descriptor/value api-version}))
-  (when (and (some? service-id) (not (and (string? service-id) (re-matches service-id-pattern service-id))))
-    (incorrect! "Expected :service-id to be dotted lower-case, e.g. keyvault.secrets"
-                {:cloazure.descriptor/value service-id}))
-  (when (and (some? resource-provider-namespace)
-             (not (and (string? resource-provider-namespace)
-                       (re-matches resource-provider-namespace-pattern resource-provider-namespace))))
-    (incorrect! "Expected :resource-provider-namespace to be two or more dot-separated segments of letters and digits, e.g. Microsoft.KeyVault"
-                {:cloazure.descriptor/value resource-provider-namespace}))
-  (when (and (some? ref) (not (and (string? ref) (re-matches ref-pattern ref)
-                                   (not-any? #{"." ".."} (str/split ref #"/")))))
-    (incorrect! "Expected :ref to be a cloazure-descriptors tag, branch or full commit SHA"
-                {:cloazure.descriptor/value ref}))
-  (when (and (some? build-emitter?) (not (boolean? build-emitter?)))
-    (incorrect! "Expected :build-emitter? to be a boolean" {:cloazure.descriptor/value build-emitter?}))
-  (when (and (some? descriptors-repo) (not (and (string? descriptors-repo) (re-matches #"[\w.-]+/[\w.-]+" descriptors-repo))))
-    (incorrect! "Expected :descriptors-repo to be a GitHub owner/name" {:cloazure.descriptor/value descriptors-repo}))
+  (anomaly/check-options! opts
+                          [[:api-version #(and (string? %) (seq %) (not= "all" %))
+                            "Expected :api-version to be a single api-version string"]
+                           [:service-id #(and (string? %) (re-matches service-id-pattern %))
+                            "Expected :service-id to be dotted lower-case, e.g. keyvault.secrets"]
+                           [:resource-provider-namespace #(and (string? %) (re-matches resource-provider-namespace-pattern %))
+                            "Expected :resource-provider-namespace to be two or more dot-separated segments of letters and digits, e.g. Microsoft.KeyVault"]
+                           [:ref #(and (string? %) (re-matches ref-pattern %) (not-any? #{"." ".."} (str/split % #"/")))
+                            "Expected :ref to be a cloazure-descriptors tag, branch or full commit SHA"]
+                           [:build-emitter? boolean? "Expected :build-emitter? to be a boolean"]
+                           [:descriptors-repo #(and (string? %) (re-matches #"[\w.-]+/[\w.-]+" %))
+                            "Expected :descriptors-repo to be a GitHub owner/name"]]
+                          (fn [message _ value] (incorrect! message {:cloazure.descriptor/value value})))
   (when (and (some? cache-dir) (not (seq (str cache-dir))))
     (incorrect! "Expected :cache-dir to be a directory path" {}))
   opts)

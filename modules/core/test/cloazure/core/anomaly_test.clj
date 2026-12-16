@@ -26,3 +26,20 @@
       (is (= :cognitect.anomalies/incorrect (anomaly/status->category status)) (str "HTTP " status)))
     (doseq [status [100 199 300 399 500 502 599 600 nil "200"]]
       (is (= :cognitect.anomalies/fault (anomaly/status->category status)) (pr-str status)))))
+
+(deftest check-options-failure-function
+  (let [rules [[:a string? ":a must be a string"]
+               [:b boolean? ":b must be a boolean"]]
+        caught (fn [options]
+                 (try (anomaly/check-options! options rules
+                                              (fn [message k value]
+                                                (anomaly/incorrect! message {::key k ::value value})))
+                      nil
+                      (catch clojure.lang.ExceptionInfo e (ex-data e))))]
+    (is (nil? (caught {:a "x" :b nil})))
+    (is (= {:cognitect.anomalies/category :cognitect.anomalies/incorrect
+            :cognitect.anomalies/message ":b must be a boolean"
+            ::key :b
+            ::value "no"}
+           (caught {:a "x" :b "no"})))
+    (is (= :a (::key (caught {:a 1 :b "no"}))) "the first invalid rule wins")))

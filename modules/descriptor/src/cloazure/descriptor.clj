@@ -3,6 +3,7 @@
   maps models between kebab-case keys and wire names (docs/architecture.md §6,
   docs/descriptor-spec.md)."
   (:require [cloazure.core.anomaly :as anomaly]
+            [cloazure.descriptor.impl.anomaly :as descriptor-anomaly]
             [cloazure.descriptor.resolve :as resolve]
             [cloazure.descriptor.typespec :as typespec]))
 
@@ -19,16 +20,13 @@
   [opts]
   (cond
     (not (map? opts))
-    (throw (ex-info "Expected an options map"
-                    {:cognitect.anomalies/category anomaly/incorrect
-                     :cloazure.descriptor/reason :invalid-options}))
+    (descriptor-anomaly/fail! anomaly/incorrect :invalid-options "Expected an options map")
 
     (= :typespec (:source opts)) (typespec/load-descriptor opts)
 
     (contains? opts :source)
-    (throw (ex-info "Expected :source to be absent (published descriptors) or :typespec"
-                    {:cognitect.anomalies/category anomaly/incorrect
-                     :cloazure.descriptor/reason :invalid-options
-                     :cloazure.descriptor/value (:source opts)}))
+    (descriptor-anomaly/fail! anomaly/incorrect :invalid-options
+                              "Expected :source to be absent (published descriptors) or :typespec"
+                              {:cloazure.descriptor/value (:source opts)})
 
     :else (resolve/load-descriptor opts)))

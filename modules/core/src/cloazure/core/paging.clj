@@ -50,7 +50,7 @@
 
 (defn check-paging!
   "Validates a paging spec and returns it. Throws an incorrect anomaly."
-  [{:keys [item-path next-link-path next-link-reinject next-link-request continuation] :as paging}]
+  [{:keys [item-path next-link-path continuation] :as paging}]
   (let [bad #(anomaly/incorrect! (str "Invalid paging spec: " %) {:cloazure.paging/paging paging})]
     (when-not (map? paging) (bad "expected a map"))
     (when-not (path? item-path) (bad ":item-path must be a non-empty vector of wire names"))
@@ -58,10 +58,11 @@
     (when-not (or next-link-path continuation) (bad "needs :next-link-path or :continuation"))
     (when (and next-link-path (not (path? next-link-path)))
       (bad ":next-link-path must be a non-empty vector of wire names"))
-    (when-not (or (nil? next-link-reinject) (and (sequential? next-link-reinject) (every? string? next-link-reinject)))
-      (bad ":next-link-reinject must be wire query parameter names"))
-    (when-not (or (nil? next-link-request) (ifn? next-link-request))
-      (bad ":next-link-request must be a function"))
+    (anomaly/check-options! paging
+                            [[:next-link-reinject #(and (sequential? %) (every? string? %))
+                              ":next-link-reinject must be wire query parameter names"]
+                             [:next-link-request ifn? ":next-link-request must be a function"]]
+                            (fn [message _ _] (bad message)))
     (when continuation
       (let [{:keys [request response]} continuation]
         (when-not (and (#{:query :header} (:in request)) (string? (:wire request)))

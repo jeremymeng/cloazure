@@ -102,18 +102,16 @@
   (check-keys! pipeline-opts pipeline-keys ":pipeline")
   (let [{retry-opts :retry logging-opts :logging redirect? :redirect tracing :tracing
          :keys [policies transport]} pipeline-opts]
-    (doseq [[k v] [[:retry retry-opts] [:logging logging-opts]]]
-      (when-not (or (nil? v) (false? v) (map? v))
-        (incorrect! (str ":pipeline " k " must be an options map or false"))))
-    (when-not (or (nil? redirect?) (boolean? redirect?))
-      (incorrect! ":pipeline :redirect must be a boolean"))
-    (when-not (or (nil? tracing) (false? tracing)
-                  (and (map? tracing) (every? #{:operation :attempt} (keys tracing))
-                       (every? ifn? (vals tracing))))
-      (incorrect! (str ":pipeline :tracing must be false or a map of :operation and :attempt "
-                       "policies, e.g. from cloazure.otel/tracing")))
-    (when-not (or (nil? policies) (sequential? policies))
-      (incorrect! ":pipeline :policies must be a vector of {:name :position :policy} entries"))
+    (anomaly/check-options! pipeline-opts
+                            [[:retry (some-fn false? map?) ":pipeline :retry must be an options map or false"]
+                             [:logging (some-fn false? map?) ":pipeline :logging must be an options map or false"]
+                             [:redirect boolean? ":pipeline :redirect must be a boolean"]
+                             [:tracing #(or (false? %)
+                                            (and (map? %) (every? #{:operation :attempt} (keys %))
+                                                 (every? ifn? (vals %))))
+                              (str ":pipeline :tracing must be false or a map of :operation and :attempt "
+                                   "policies, e.g. from cloazure.otel/tracing")]
+                             [:policies sequential? ":pipeline :policies must be a vector of {:name :position :policy} entries"]])
     (let [{operation-policy :operation attempt-policy :attempt} (when (map? tracing) tracing)
           sdk (cond-> {:user-agent (user-agent-entry descriptor)
                        :request-id {:name :request-id :policy (request-id/request-id-policy)}}

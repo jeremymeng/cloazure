@@ -27,9 +27,7 @@
 (defn unavailable
   "Returns an ex-info that a chain treats as credential-unavailable."
   [message]
-  (ex-info message {:cognitect.anomalies/category anomaly/unavailable
-                    :cognitect.anomalies/message message
-                    :cloazure/credential-unavailable true}))
+  (anomaly/exception anomaly/unavailable message {:cloazure/credential-unavailable true}))
 
 (defn- attempt
   "A safe summary of one credential's failure. Keeps only the anomaly
@@ -59,14 +57,11 @@
                        "\nAttempted credentials:\n" lines)
                   (str chain-name " failed: no credential was available."
                        "\nAttempted credentials:\n" lines))]
-    (ex-info message
-             (cond-> {:cognitect.anomalies/category (if stopped?
-                                                      (:category last-attempt)
-                                                      anomaly/unavailable)
-                      :cognitect.anomalies/message message
-                      :cloazure/credential-errors attempts}
-               (not stopped?) (assoc :cloazure/credential-unavailable true)
-               (and stopped? (:status last-attempt)) (assoc :status (:status last-attempt))))))
+    (anomaly/exception (if stopped? (:category last-attempt) anomaly/unavailable)
+                       message
+                       (cond-> {:cloazure/credential-errors attempts}
+                         (not stopped?) (assoc :cloazure/credential-unavailable true)
+                         (and stopped? (:status last-attempt)) (assoc :status (:status last-attempt))))))
 
 (defn- credential-name [cred index]
   (let [name (when (or (satisfies? credential/NamedCredential cred)

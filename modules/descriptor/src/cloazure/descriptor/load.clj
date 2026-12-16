@@ -2,6 +2,7 @@
   "Reads and indexes descriptor v1 JSON. Does not resolve services or compile TypeSpec."
   (:require [clojure.java.io :as io]
             [cloazure.core.anomaly :as anomaly]
+            [cloazure.descriptor.impl.anomaly :as descriptor-anomaly]
             [cloazure.descriptor.index :as index]
             [jsonista.core :as json])
   (:import (com.fasterxml.jackson.core JsonParser$Feature JsonProcessingException)
@@ -21,10 +22,7 @@
 
 (defn- invalid!
   [reason message details]
-  (throw (ex-info message
-                  (assoc details
-                         :cognitect.anomalies/category anomaly/incorrect
-                         :cloazure.descriptor/reason reason))))
+  (descriptor-anomaly/fail! anomaly/incorrect reason message details))
 
 (defn- token
   [value]
@@ -165,12 +163,7 @@
 
 (defn- read-error
   [source category reason message cause]
-  (ex-info message
-           {:cognitect.anomalies/category category
-            :cognitect.anomalies/message message
-            :cloazure.descriptor/reason reason
-            :cloazure.descriptor/source source}
-           cause))
+  (descriptor-anomaly/exception category reason message {:cloazure.descriptor/source source} cause))
 
 (defn- descriptor-view
   [{:keys [clients operations] :as descriptor}]
@@ -242,6 +235,4 @@
                   (if-let [resource (io/resource resource-name)]
                     (with-open [in (io/input-stream resource)]
                       (json/read-value in mapper))
-                    (throw (ex-info "Descriptor resource not found"
-                                    {:cognitect.anomalies/category anomaly/not-found
-                                     :cloazure.descriptor/reason :not-found}))))))
+                    (descriptor-anomaly/fail! anomaly/not-found :not-found "Descriptor resource not found")))))

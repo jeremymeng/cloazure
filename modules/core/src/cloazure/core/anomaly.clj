@@ -58,12 +58,14 @@
 
 (defn check-options!
   "Checks non-nil option values against ordered [key predicate message]
-   rules. Throws an incorrect anomaly for the first invalid value."
-  [options rules]
-  (doseq [[k pred message] rules
-          :let [value (get options k)]
-          :when (and (some? value) (not (pred value)))]
-    (incorrect! message)))
+   rules. For the first invalid value, calls (invalid! message key value),
+   which must throw; by default it throws an incorrect anomaly with message."
+  ([options rules] (check-options! options rules (fn [message _ _] (incorrect! message))))
+  ([options rules invalid!]
+   (doseq [[k pred message] rules
+           :let [value (get options k)]
+           :when (and (some? value) (not (pred value)))]
+     (invalid! message k value))))
 
 (defn status->category
   "Returns nil for 2xx, the mapped anomaly category for a known HTTP status,
