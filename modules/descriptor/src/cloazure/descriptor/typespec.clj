@@ -45,12 +45,12 @@
   "GitHub repository that pins the TypeSpec toolchain."
   "jeremymeng/cloazure-descriptors")
 
-;; Release 2026.12.2 of cloazure-descriptors, whose toolchain/emitter.edn pins
-;; the emitter tarball's :sha256. That repo uses SHA-256 object ids, so its
-;; commit SHAs have 64 hex digits.
+;; A cloazure-descriptors release whose toolchain/emitter.edn pins the emitter
+;; tarball's :sha256. That repo uses SHA-256 object ids, so its commit SHAs
+;; have 64 hex digits. The root README.md names it too; a test checks they match.
 (def default-ref
   "cloazure-descriptors tag or commit whose toolchain compiles TypeSpec."
-  "2026.12.2")
+  "2026.12.4")
 
 (def default-spec-repo
   "Repository of :spec sources when :repo is omitted."

@@ -102,3 +102,8 @@
         (is (= command (:command (ex-data e))))
         (is (pos? (:exit (ex-data e))))
         (is (re-find #"\n.*cloazure-no-such-command" (ex-message e)))))))
+
+(deftest readme-names-the-default-descriptors-release
+  (let [expected (str "(currently `" typespec/default-ref "`)")]
+    (is (true? (str/includes? (slurp "README.md" :encoding "UTF-8") expected))
+        (str "README.md should say " expected "; update it when bumping typespec/default-ref"))))

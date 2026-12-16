@@ -123,8 +123,9 @@ cloazure-descriptors release; other `emitter/` changes, such as `test/` or
 `main`, daily scheduled runs and manual dispatches fail on drift. To resolve
 it, release cloazure-descriptors with the updated emitter, then bump
 `default-ref` in `modules/descriptor/src/cloazure/descriptor/typespec.clj` and
-update the current-default tests/docs. Run the local-loading integration tests
-with Node 22+:
+the release named in the root `README.md` (a unit test checks they match);
+other tests and docs refer to `default-ref`. Run the local-loading integration
+tests with Node 22+:
 
 ```sh
 clojure -M:test --focus cloazure.descriptor.typespec-test --focus-meta :integration
