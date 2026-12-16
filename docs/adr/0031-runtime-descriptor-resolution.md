@@ -43,7 +43,7 @@ outside Azure:
 ### 1. One public entry point and its result
 
 - `cloazure.descriptor/load-descriptor` takes one map. Without `:source` it resolves a
-  published descriptor (`cloazure.descriptor.resolve/load`); with
+  published descriptor (`cloazure.descriptor.resolve/load-descriptor`); with
   `:source :typespec` it compiles locally (ADR 0022). Any other `:source` is
   an `incorrect` anomaly.
 - `:service` and `:api-version` are required; there is no "latest" default.

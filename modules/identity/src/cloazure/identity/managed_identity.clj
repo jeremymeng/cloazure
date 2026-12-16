@@ -377,8 +377,3 @@
                   :cloazure/ctx (merge {:timeout-ms 90000 :try-timeout-ms 10000}
                                        (:cloazure/ctx token-request))}))
           (catch Exception error (future/failed error))))))))
-
-(defn ^:deprecated managed-identity
-  "Use `managed-identity-credential` instead."
-  ([] (managed-identity-credential))
-  ([options] (managed-identity-credential options)))

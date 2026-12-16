@@ -14,7 +14,6 @@
   tarball is the one a cloazure-descriptors release attaches, checked against
   the :sha256 pinned in toolchain/emitter.edn; it is built from source only
   when asked to with :build-emitter?."
-  (:refer-clojure :exclude [load])
   (:require [clojure.edn :as edn]
             [clojure.java.io :as io]
             [clojure.java.process :as process]
@@ -954,8 +953,3 @@
   [opts]
   (let [{:keys [file source]} (compile* opts)]
     (assoc (load/from-file file) :cloazure.descriptor/typespec source)))
-
-(defn ^:deprecated load
-  "Use `load-descriptor` instead."
-  [opts]
-  (load-descriptor opts))
