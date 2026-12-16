@@ -1,7 +1,8 @@
 (ns cloazure.dev.lint
   "Repository lint gate (docs/architecture.md §12).
 
-    clojure -M:lint       clj-kondo, reflection warnings in module src/, cljfmt check
+    clojure -M:lint       clj-kondo, reflection warnings in module src/,
+                          services/*/test and docs/demo.clj, cljfmt check
                           (.cljfmt.edn) over modules, services/*/test, tools,
                           build.clj and docs/demo.clj
     clojure -M:lint fix   rewrite misformatted files with cljfmt"
@@ -10,7 +11,8 @@
             [clj-kondo.core :as kondo]
             [clojure.java.io :as io]
             [clojure.string :as str])
-  (:import (java.io File PrintWriter StringWriter)))
+  (:import (clojure.lang Compiler DynamicClassLoader)
+           (java.io File PrintWriter StringWriter)))
 
 (set! *warn-on-reflection* true)
 
@@ -33,14 +35,15 @@
        (keep (fn [^File dir] (let [test (io/file dir "test")] (when (.isDirectory test) (str test)))))
        (sort)))
 
+(def ^:private demo-file "docs/demo.clj")
+
 (defn- lint-paths
-  "Paths checked by clj-kondo and cljfmt. Service tests and the demo aren't
-   loaded for reflection warnings: they need service fixtures and live Azure."
+  "Paths checked by clj-kondo and cljfmt."
   []
   (existing (concat (map #(str "modules/" % "/src") modules)
                     (map #(str "modules/" % "/test") modules)
                     (service-test-dirs)
-                    ["tools/src" "tools/test" "build.clj" "docs/demo.clj"])))
+                    ["tools/src" "tools/test" "build.clj" demo-file])))
 
 (def ^:private cljfmt-options
   "Project cljfmt options from .cljfmt.edn, so CI matches editor formatting."
@@ -71,16 +74,32 @@
       (str/replace "_" "-")
       (symbol)))
 
+(defn- reflection-loader
+  "A class loader that adds the service test roots, which aren't on the :lint
+   classpath, so their namespaces (and the fixtures they require) can load."
+  ^DynamicClassLoader [roots]
+  (let [loader (DynamicClassLoader. (.getContextClassLoader (Thread/currentThread)))]
+    (doseq [root roots]
+      (.addURL loader (.toURL (.toURI (io/file root)))))
+    loader))
+
 (defn- reflection-warnings
-  "Loads every module source namespace and returns its reflection warnings."
+  "Loads every module source and service test namespace, then docs/demo.clj,
+   and returns their reflection warnings. Loading only compiles definitions:
+   tests aren't run, and fixtures and the demo defer Azure, credential and
+   process work to function calls."
   []
   (let [out (StringWriter.)
-        err (PrintWriter. out true)]
-    (binding [*err* err]
-      (doseq [dir (src-dirs)
+        err (PrintWriter. out true)
+        test-roots (service-test-dirs)]
+    (with-bindings {Compiler/LOADER (reflection-loader test-roots)
+                    #'*err* err}
+      (doseq [dir (concat (src-dirs) test-roots)
               ^File f (clojure-files dir)
               :when (not (str/ends-with? (.getName f) ".cljs"))]
-        (require (file->ns (io/file dir) f))))
+        (require (file->ns (io/file dir) f)))
+      (doseq [script (existing [demo-file])]
+        (load-file script)))
     (.flush err)
     (filterv #(str/includes? % "Reflection warning") (str/split-lines (str out)))))
 
