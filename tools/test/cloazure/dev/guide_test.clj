@@ -37,7 +37,8 @@
                                  "                    :endpoint \"https://example.vault.azure.net\"\n"
                                  "                    :credential (reify credential/TokenCredential (get-token [_ _]))}))\n"
                                  "(az/defservice guide-test-ops kv)\n"
-                                 "(:arglists (meta #'guide-test-ops/get-secret))\n;; => ([] [request] [request opts])\n" fence "\n"))]
+                                 "(:arglists (meta #'guide-test-ops/get-secret))\n;; => ([] [request] [request opts])\n"
+                                 "(:cloazure.client/wrapper (meta #'guide-test-ops.async/get-secret))\n;; => :async\n" fence "\n"))]
     (is (= 41 @(ns-resolve (guide/run (str ok)) 'a)))
     (is (thrown-with-msg? clojure.lang.ExceptionInfo #"unexpected value" (guide/run (str wrong))))
     (is (guide/check (str side-effect)) "check compiles without evaluating")

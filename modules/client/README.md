@@ -72,9 +72,9 @@ See [ADR 0034](../../docs/adr/0034-api-key-auth-policy.md).
 ## Linting with clj-kondo
 
 The jar exports a clj-kondo config with a hook for `az/defservice`, so calls
-such as `kv-ops/get-secret` in the namespace it creates don't report
-unresolved namespaces or symbols. Import it once per project (clojure-lsp does
-this automatically):
+such as `kv-ops/get-secret` or `kv-ops.async/get-secret` in the namespaces it
+creates don't report unresolved namespaces or symbols. Import it once per
+project (clojure-lsp does this automatically):
 
 ```sh
 clj-kondo --lint "$(clojure -Spath)" --dependencies --copy-configs --skip-lint
