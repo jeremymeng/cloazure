@@ -249,9 +249,7 @@
   ([descriptor type-ref opts]
    (let [direction (get opts :direction :response)]
      (when-not (#{:request :response} direction)
-       (throw (ex-info ":direction must be :request or :response"
-                       {:cognitect.anomalies/category anomaly/incorrect
-                        :cognitect.anomalies/message ":direction must be :request or :response"})))
+       (anomaly/incorrect! ":direction must be :request or :response"))
      (schema descriptor [:type type-ref direction (key-style opts)]
              #(forms/type-schema-form descriptor type-ref direction (key-style opts))))))
 
@@ -313,9 +311,7 @@
 
 (defn- example-error
   [category op message]
-  (ex-info message {:cognitect.anomalies/category category
-                    :cognitect.anomalies/message message
-                    :cloazure.malli/op op}))
+  (anomaly/exception category message {:cloazure.malli/op op}))
 
 (defn- example-generator
   [op]
@@ -413,9 +409,7 @@
    (validate! descriptor op direction value nil))
   ([descriptor op direction value opts]
    (when-not (#{:request :response} direction)
-     (throw (ex-info "direction must be :request or :response"
-                     {:cognitect.anomalies/category anomaly/incorrect
-                      :cognitect.anomalies/message "direction must be :request or :response"})))
+     (anomaly/incorrect! "direction must be :request or :response"))
    (let [{:keys [validator explainer]} (compiled descriptor op direction value opts)]
      (if (validator value)
        value
@@ -426,10 +420,9 @@
                           (str/join "; " (map (fn [{:keys [in message]}] (str (pr-str in) " " message))
                                               (take 5 errors)))
                           (when (< 5 (count errors)) (str "; and " (- (count errors) 5) " more")))]
-         (throw (ex-info message
-                         {:cognitect.anomalies/category (if (= :request direction) anomaly/incorrect anomaly/fault)
-                          :cognitect.anomalies/message message
-                          :cloazure.malli/op op
-                          :cloazure.malli/direction direction
-                          :cloazure.malli/service (select-keys (:service descriptor) [:id :api-version])
-                          :cloazure.malli/errors errors})))))))
+         (anomaly/fail! (if (= :request direction) anomaly/incorrect anomaly/fault)
+                        message
+                        {:cloazure.malli/op op
+                         :cloazure.malli/direction direction
+                         :cloazure.malli/service (select-keys (:service descriptor) [:id :api-version])
+                         :cloazure.malli/errors errors}))))))

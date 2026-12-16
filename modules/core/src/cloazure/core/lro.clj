@@ -78,15 +78,14 @@
 
 (defn check-spec!
   "Validates an LRO spec and returns it. Throws an incorrect anomaly."
-  [{:keys [final-state-via default-interval-ms final-get? poll context] :as spec}]
+  [{:keys [poll context] :as spec}]
   (let [bad #(anomaly/incorrect! (str "Invalid LRO spec: " %) {:cloazure.lro/spec (dissoc spec :poll)})]
     (when-not (map? spec) (bad "expected a map"))
-    (when-not (or (nil? final-state-via) (contains? final-states final-state-via))
-      (bad (str ":final-state-via must be one of " (pr-str (sort final-states)))))
-    (when-not (or (nil? default-interval-ms) (nat-int? default-interval-ms))
-      (bad ":default-interval-ms must be a non-negative integer"))
-    (when-not (or (nil? final-get?) (boolean? final-get?))
-      (bad ":final-get? must be a boolean"))
+    (anomaly/check-options! spec [[:final-state-via final-states
+                                   (str ":final-state-via must be one of " (pr-str (sort final-states)))]
+                                  [:default-interval-ms nat-int? ":default-interval-ms must be a non-negative integer"]
+                                  [:final-get? boolean? ":final-get? must be a boolean"]]
+                            (fn [message _ _] (bad message)))
     (when poll
       (when-not (and (map? (:request poll)) (string? (get-in poll [:request :url])))
         (bad ":poll :request must be a wire request"))

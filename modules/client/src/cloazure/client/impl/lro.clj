@@ -3,7 +3,7 @@
             [cloazure.client.impl.doc :as docs]
             [cloazure.client.impl.invoke :as invoke]
             [cloazure.client.lro :as client-lro]
-            [cloazure.core.anomaly :refer [check-keys! incorrect!]]
+            [cloazure.core.anomaly :refer [check-keys! check-options! incorrect!]]
             [cloazure.core.cancel :as cancel]
             [cloazure.core.errors :as errors]
             [cloazure.core.future :as future]
@@ -35,11 +35,9 @@
   (check-keys! poll #{:op :request :pending-statuses} ":poll")
   (when-not (contains? poll :op)
     (incorrect! ":poll needs :op, the operation that polls"))
-  (when-not (or (nil? (:request poll)) (map? (:request poll)))
-    (incorrect! ":poll :request must be a map"))
-  (when-not (or (nil? (:pending-statuses poll))
-                (and (coll? (:pending-statuses poll)) (every? pos-int? (:pending-statuses poll))))
-    (incorrect! ":poll :pending-statuses must be a collection of HTTP statuses")))
+  (check-options! poll [[:request map? ":poll :request must be a map"]
+                        [:pending-statuses #(and (coll? %) (every? pos-int? %))
+                         ":poll :pending-statuses must be a collection of HTTP statuses"]]))
 
 (defn- operation-lro
   "{:spec :wire :success? :finish} for beginning a descriptor operation."
@@ -127,13 +125,9 @@
   [poller opts]
   (try
     (check-keys! opts #{:interval-ms :timeout-ms :cancel} "wait option")
-    (let [{:keys [interval-ms timeout-ms cancel]} opts]
-      (when-not (or (nil? interval-ms) (nat-int? interval-ms))
-        (incorrect! ":interval-ms must be a non-negative integer"))
-      (when-not (or (nil? timeout-ms) (pos-int? timeout-ms))
-        (incorrect! ":timeout-ms must be a positive integer"))
-      (when-not (or (nil? cancel) (cancel/token? cancel))
-        (incorrect! ":cancel must be a cloazure.core.cancel token")))
+    (check-options! opts [[:interval-ms nat-int? ":interval-ms must be a non-negative integer"]
+                          [:timeout-ms pos-int? ":timeout-ms must be a positive integer"]
+                          [:cancel cancel/token? ":cancel must be a cloazure.core.cancel token"]])
     (core-lro/wait-async poller opts)
     (catch Exception error
       (future/failed error))))

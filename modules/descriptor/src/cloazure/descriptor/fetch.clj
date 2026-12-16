@@ -3,7 +3,8 @@
   §6.2, ADR 0031): raw files at a commit, from GitHub or a mirror, and
   tag/branch to commit resolution from git's smart-HTTP ref advertisement."
   (:require [clojure.string :as str]
-            [cloazure.core.anomaly :as anomaly])
+            [cloazure.core.anomaly :as anomaly]
+            [cloazure.descriptor.impl.anomaly :refer [fail!]])
   (:import (java.io IOException)
            (java.net URI)
            (java.net.http HttpClient HttpClient$Redirect HttpRequest HttpResponse
@@ -21,10 +22,6 @@
 (def ^:private ^:dynamic *git-url*
   "Base of git remotes on GitHub: <git-url>/<owner>/<repo>.git."
   "https://github.com")
-
-(defn- fail!
-  [category reason message data cause]
-  (anomaly/fail! category message (assoc data :cloazure.descriptor/reason reason) cause))
 
 (def ^:private default-client
   (delay (-> (HttpClient/newBuilder)

@@ -17,6 +17,7 @@
             [cloazure.core.util :as util]
             [cloazure.descriptor.cache :as cache]
             [cloazure.descriptor.fetch :as fetch]
+            [cloazure.descriptor.impl.anomaly :refer [fail!]]
             [cloazure.descriptor.load :as load]
             [cloazure.descriptor.typespec :as typespec]
             [jsonista.core :as json])
@@ -37,11 +38,6 @@
 (def mirror-env
   "Base URL of a mirror serving <url>/<commit>/<path> of cloazure-descriptors."
   "CLOAZURE_DESCRIPTORS_MIRROR")
-
-(defn- fail!
-  ([category reason message data] (fail! category reason message data nil))
-  ([category reason message data cause]
-   (anomaly/fail! category message (assoc data :cloazure.descriptor/reason reason) cause)))
 
 ;; ---------------------------------------------------------------------------
 ;; Options
@@ -68,18 +64,15 @@
   (when-not (and (string? api-version) (re-matches api-version-pattern api-version)
                  (not (str/ends-with? api-version ".")))
     (incorrect! "Expected :api-version to be an api-version string, e.g. \"7.5\"" api-version))
-  (when (and (some? ref) (not (and (string? ref) (re-matches ref-pattern ref)
-                                   (not-any? #{"." ".."} (str/split ref #"/")))))
-    (incorrect! "Expected :ref to be a cloazure-descriptors tag, branch or full commit SHA" ref))
-  (when (and (some? fetch?) (not (boolean? fetch?)))
-    (incorrect! "Expected :fetch? to be a boolean" fetch?))
-  (when (and (some? descriptors-repo)
-             (not (and (string? descriptors-repo) (re-matches #"[\w.-]+/[\w.-]+" descriptors-repo))))
-    (incorrect! "Expected :descriptors-repo to be a GitHub owner/name" descriptors-repo))
-  (when (and (some? cache-dir) (not (and (or (string? cache-dir) (instance? File cache-dir)
-                                             (instance? Path cache-dir))
-                                         (seq (str cache-dir)))))
-    (incorrect! "Expected :cache-dir to be a directory path" cache-dir))
+  (anomaly/check-options! opts
+                          [[:ref #(and (string? %) (re-matches ref-pattern %) (not-any? #{"." ".."} (str/split % #"/")))
+                            "Expected :ref to be a cloazure-descriptors tag, branch or full commit SHA"]
+                           [:fetch? boolean? "Expected :fetch? to be a boolean"]
+                           [:descriptors-repo #(and (string? %) (re-matches #"[\w.-]+/[\w.-]+" %))
+                            "Expected :descriptors-repo to be a GitHub owner/name"]
+                           [:cache-dir #(and (or (string? %) (instance? File %) (instance? Path %)) (seq (str %)))
+                            "Expected :cache-dir to be a directory path"]]
+                          (fn [message _ value] (incorrect! message value)))
   (let [mirror (or mirror-url (not-empty (some-> (*getenv* mirror-env) str/trim)))]
     (when (and (some? mirror) (not (and (string? mirror) (re-matches #"(?i)https?://\S+" mirror))))
       (incorrect! (str "Expected :mirror-url or " mirror-env " to be an http(s) URL") mirror))

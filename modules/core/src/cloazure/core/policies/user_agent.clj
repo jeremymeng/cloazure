@@ -15,9 +15,7 @@
   [package version]
   (when-not (every? #(and (string? %) (re-matches #"[!#$%&'*+.^_`|~0-9A-Za-z-]+" %))
                     [package version])
-    (throw (ex-info "Package and version must be nonempty HTTP tokens"
-                    {:cognitect.anomalies/category anomaly/incorrect
-                     :cognitect.anomalies/message "Package and version must be nonempty HTTP tokens"})))
+    (anomaly/incorrect! "Package and version must be nonempty HTTP tokens"))
   (let [agent (str "azsdk-clj-" package "/" version
                    " (Clojure " (clojure-version)
                    "; JVM " (component (System/getProperty "java.version"))

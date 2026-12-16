@@ -256,11 +256,10 @@
                        "Managed identity is unavailable")
                   (str "Managed identity token acquisition failed"
                        (when status (str " (HTTP " status ")"))))]
-    (ex-info message
-             (cond-> {:cognitect.anomalies/category category
-                      :cognitect.anomalies/message message}
-               status (assoc :status status)
-               unavailable? (assoc :cloazure/credential-unavailable true)))))
+    (anomaly/exception category message
+                       (cond-> {}
+                         status (assoc :status status)
+                         unavailable? (assoc :cloazure/credential-unavailable true)))))
 
 (defn- probe-failure [error]
   (if (= anomaly/interrupted (:cognitect.anomalies/category (ex-data error)))

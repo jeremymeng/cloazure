@@ -21,6 +21,7 @@
             [clojure.java.io :as io]
             [cloazure.core.anomaly :as anomaly]
             [cloazure.descriptor.cache :as cache]
+            [cloazure.descriptor.impl.anomaly :as descriptor-anomaly]
             [cloazure.descriptor.load :as load]
             [cloazure.descriptor.resolve :as resolve])
   (:import (java.io File)
@@ -30,7 +31,7 @@
 
 (defn- incorrect!
   [message data]
-  (anomaly/incorrect! message (assoc data :cloazure.descriptor/reason :invalid-config)))
+  (descriptor-anomaly/fail! anomaly/incorrect :invalid-config message data))
 
 (defn- read-config
   [file]
