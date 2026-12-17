@@ -201,6 +201,16 @@ resources and explicitly cancels in `finally`. ARM has no recording harness
 in this repository, so there is no ARM playback to extend; Key Vault's
 separate pilot recordings are not substituted for this acceptance.
 
+Amended 2026-12-17 (#143, user decision): the ARM live acceptance test was
+removed because it depended on pre-existing resource groups and raced with
+parallel live-gate workers that create and delete groups. The Key Vault
+Secrets pilot now carries this acceptance, live and in recorded playback:
+`items-chan` over `az/page-fn` with `:maxresults 1` crossing at least two
+pages, then `invoke-chan` over `az/invoke-fn`, sharing one explicitly
+cancelled token. Unit tests in `cloazure.async-client-test` cover the same
+bridges over a test transport: cancel-token propagation to the pending
+transport call, errors as values and closure after the last value.
+
 ## Amendment: parked adapters and rethrowing takes (2026-12-15)
 
 - Status: proposed for review in the #115 `async-ergonomics` workstream

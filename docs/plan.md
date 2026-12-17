@@ -281,6 +281,7 @@ Design: `cloazure-architecture.md` (cited as **A§n**). Descriptor contract: `cl
 - Versioning: `0.1.0-alpha.N`, one version for all modules. cljdoc config. Release on tag.
 - **2026-12-16:** W5.5 follows the first alpha (user decision). Until it exists, the local live gate (`clojure -M:live-gate --jars <version>`) on the commit to be tagged is the release gate. Details in [ADR 0038](adr/0038-release-versioning.md) and [CONTRIBUTING.md](../CONTRIBUTING.md#releasing).
 - **2026-12-17:** `0.1.0-alpha.1` released. User decision: the gate runs once, on the `main` commit to be tagged after the changelog PR merges, and not on the PR branch ([ADR 0038 amendment](adr/0038-release-versioning.md#amendment-gate-once-on-the-main-commit-to-be-tagged-2026-12-17)).
+- **2026-12-17:** User decision: the gate runs representative services only (ARM Resources, Key Vault Secrets, Content Safety), in parallel, by default; `--full` keeps the whole live tier available, also in parallel with one worker per service ([ADR 0038 amendment](adr/0038-release-versioning.md#amendment-representative-parallel-gate-2026-12-17)).
 
 ## Post-v0 backlog
 - **Credentials:** `client-secret`/`env` (reuse the `entra` namespace from W2.4), client-certificate, interactive/device-code (MSAL4J or pure).

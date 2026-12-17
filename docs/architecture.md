@@ -424,7 +424,7 @@ Shared API-surface fixes (names, access, client layout) are TCGC decorators in t
 - Recordings are regenerated only from live runs. Hand-editing recordings is not allowed except via sanitizers.
 - When a live test and a unit test disagree about service behavior, the live test wins. Fix the code and the unit test.
 - Malli `:validate :both` is on in live suites, so drift between spec, descriptor and the real service surfaces as failures.
-- A red nightly live run blocks releases. Until the nightly workflow (W5.5) exists, the local pre-release live gate (`clojure -M:live-gate --jars <version>`, run once on the `main` commit to be tagged, which also verifies cleanup) must pass before a release ([ADR 0038](adr/0038-release-versioning.md)).
+- A red nightly live run blocks releases. Until the nightly workflow (W5.5) exists, the local pre-release live gate (`clojure -M:live-gate --jars <version>`, run once on the `main` commit to be tagged: representative live tests for ARM Resources, Key Vault Secrets and Content Safety in parallel, plus a cleanup check; `--full` runs every live suite) must pass before a release ([ADR 0038](adr/0038-release-versioning.md)).
 
 **Details**
 - **Recorded**: `cloazure.test` integrates the Azure SDK **test-proxy**. It handles start/stop and sets the `x-recording-id` / `x-recording-mode` headers via a policy. Sanitizers scrub vault names, tokens, subscription ids and secrets. Recordings are committed to this repo (no assets repo in v0).

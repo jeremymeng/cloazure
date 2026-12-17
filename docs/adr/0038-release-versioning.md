@@ -128,9 +128,13 @@ Pinned references:
     amendment](#amendment-gate-once-on-the-main-commit-to-be-tagged-2026-12-17)).
     It refuses a dirty worktree, checks the `az`
     sign-in with a real token request (reporting an expired sign-in such as
-    AADSTS70043), installs every module jar at that version, and runs kaocha's
-    whole `^:live` tier in live mode against those jars, with no module
-    sources on the classpath: the Key Vault, App Configuration, ARM, Load
+    AADSTS70043), installs every module jar at that version, and runs `^:live`
+    tests in live mode against those jars, with no module sources on the
+    classpath. By default that is a representative selection run in parallel
+    (see the [representative-gate
+    amendment](#amendment-representative-parallel-gate-2026-12-17)); `--full`
+    runs the whole `^:live` tier, one worker per service, also in parallel:
+    the Key Vault, App Configuration, ARM, Load
     Testing and Content Safety pilots, the guide and README tests, and the
     module live tests. It then checks that no `cloazure*` resource groups,
     subscription deployments or soft-deleted Key Vaults, App Configuration
@@ -147,7 +151,7 @@ Pinned references:
 - Users depend on one version across modules; a patch to one module
   re-releases all ten.
 - Releasing needs a maintainer's Azure sign-in until W5.5, and the gate takes
-  as long as the live suites (provisioning included).
+  as long as its slowest selected live test (provisioning included).
 - The tag workflow can't publish from an unreviewed branch, a dirty tree, an
   undated changelog or a SNAPSHOT version; a partial publish is recoverable.
 - The first `-beta.N` or stable release, and any move to per-module versions,
@@ -174,3 +178,61 @@ decision 10.
   releases tag the gated `main` commit.
 - The tooling is unchanged: the gate tests whatever commit is checked out, and
   `release.yml` still requires the tagged commit to be on `main`.
+
+## Amendment: representative, parallel gate (2026-12-17)
+
+Accepted by the user on 2026-12-17 ("we only want the live test gate to run
+for representative services, not all services that we support"), who then
+asked for the gate to be representative by default and to run those checks
+in parallel. Later that day the user asked for `--full` to run in parallel
+too ("each JVM per service").
+It changes what decision 10 runs, not when: the gate still runs once, on the
+`main` commit to be tagged.
+
+- By default the gate runs one focused, existing `^:live` scenario per
+  representative service, each in its own JVM and all at once:
+
+  | Service | Test | Covers |
+  |---|---|---|
+  | ARM Resources | `cloazure.arm-resources.pilot-test/arm-resources-lifecycle` | management plane, paging, LRO |
+  | Key Vault Secrets | `cloazure.keyvault-secrets.pilot-test/key-vault-secret-lifecycle` | Entra ID data plane |
+  | Content Safety | `cloazure.contentsafety.pilot-test/analyze-text-with-a-rotated-api-key` | API-key auth and key rotation |
+
+  The list is `representative` in `cloazure.dev.live-gate`; changing it
+  needs the user's decision.
+- The jars are built and installed once, before the workers start. Each
+  fixture provisions its own randomly named resource group (and vault or
+  account), and live mode uses no test proxy, so workers share only the `az`
+  sign-in and the subscription. The gate checks the Bicep CLI first so that
+  the workers don't race to install it.
+- A worker must run exactly its one test with at least one assertion and no
+  errors or failures; kaocha exits 0 when a misspelled or untagged focus
+  skips everything, so the gate reads kaocha's summary instead of trusting
+  the exit code. The gate waits for every worker, including its fixture
+  cleanup, even after another fails, then prints each worker's result and
+  duration and runs the same leftover-resource check.
+- The gate no longer prints the subscription or tenant ID and redacts both
+  from worker output.
+- `clojure -M:live-gate --full [--jars <version>]` runs every `^:live` test,
+  also in parallel: `full-partition` in `cloazure.dev.live-gate` assigns each
+  `^:live` namespace to one worker per service (Key Vault Secrets, App
+  Configuration, ARM Resources, Load Testing, Content Safety), plus `client`
+  for the client module's live tests and `modules` for the other modules'
+  (core, http-jdk, identity, identity-java, otel). Each worker must run
+  exactly the number of `^:live` deftests its namespaces declare, pending ones
+  included (so conditional live tests use `:kaocha/pending`, which kaocha
+  counts, not `:kaocha/skip`). A unit test, and the gate itself before it starts, fail when a
+  `^:live` namespace is in no worker or in more than one. Both App
+  Configuration tests stay in one worker, so at most one store exists at a
+  time.
+- The async module's ARM live test is removed: it needed at least two
+  pre-existing resource groups and read groups that other workers create and
+  delete. Its live acceptance, `items-chan` over `az/page-fn` crossing a real
+  page boundary and `invoke-chan` over `az/invoke-fn`, moved into the Key
+  Vault Secrets pilot, which runs live and in recorded playback ([ADR 0017
+  acceptance](0017-core-async-adapters.md#acceptance)).
+- `--parallel N` caps how many workers run at once in either mode (default:
+  all of them); `--parallel 1` runs them one after another. Kaocha arguments
+  (`--focus <ns>`) still run one focused live run. Neither `--full` nor a
+  focused run is required for a release. PR CI coverage is unchanged;
+  developers still run the live tests for the services their change affects.
