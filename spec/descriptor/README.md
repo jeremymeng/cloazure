@@ -30,7 +30,7 @@ enforced by the schema itself, so both validators check them through the shared
 invalid mutations.
 These are standalone test manifests; their dependencies are not published or
 included in runtime modules. They do not run as part of the root test alias.
-Root CI runs Ajv on Node 24 and networknt on JDK 17 and 21.
+Root CI runs Ajv on Node 24 and networknt on JDK 17, 21 and 25.
 
 The `*.examples.edn` files are golden inputs/outputs for future codec and client
 tests, **not an implementation of those components**. See descriptor spec
