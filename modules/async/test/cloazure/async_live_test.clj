@@ -4,6 +4,7 @@
    with at least two resource groups to prove a real page boundary."
   (:require [clojure.core.async :as async]
             [clojure.java.io :as io]
+            [clojure.string :as str]
             [clojure.test :refer [deftest is]]
             [cloazure.async :as adapter]
             [cloazure.client :as az]
@@ -85,7 +86,9 @@
                          :else (recur (conj groups value)))))]
         (is (< 1 @pages-seen) "Must fetch at least two real Azure pages")
         (is (< 1 (count groups)) "Subscription must have at least two resource groups")
-        (when-let [group (first groups)]
+        ;; Other live workers create and delete cloazure-* groups concurrently.
+        (when-let [group (or (first (remove #(str/starts-with? (str (:name %)) "cloazure") groups))
+                             (first groups))]
           (let [result-out (adapter/invoke-chan
                             (az/invoke-fn client)
                             {:op :resource-groups-get

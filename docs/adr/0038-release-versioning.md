@@ -133,7 +133,8 @@ Pinned references:
     classpath. By default that is a representative selection run in parallel
     (see the [representative-gate
     amendment](#amendment-representative-parallel-gate-2026-12-17)); `--full`
-    runs the whole `^:live` tier: the Key Vault, App Configuration, ARM, Load
+    runs the whole `^:live` tier, one worker per service, also in parallel:
+    the Key Vault, App Configuration, ARM, Load
     Testing and Content Safety pilots, the guide and README tests, and the
     module live tests. It then checks that no `cloazure*` resource groups,
     subscription deployments or soft-deleted Key Vaults, App Configuration
@@ -183,7 +184,8 @@ decision 10.
 Accepted by the user on 2026-12-17 ("we only want the live test gate to run
 for representative services, not all services that we support"), who then
 asked for the gate to be representative by default and to run those checks
-in parallel.
+in parallel. Later that day the user asked for `--full` to run in parallel
+too ("each JVM per service").
 It changes what decision 10 runs, not when: the gate still runs once, on the
 `main` commit to be tagged.
 
@@ -211,8 +213,21 @@ It changes what decision 10 runs, not when: the gate still runs once, on the
   duration and runs the same leftover-resource check.
 - The gate no longer prints the subscription or tenant ID and redacts both
   from worker output.
-- `clojure -M:live-gate --full [--jars <version>]` still runs the whole
-  `^:live` tier in one JVM, and kaocha arguments (`--focus <ns>`) still run a
-  focused live run; neither is required for a release. PR CI coverage and the
-  live tests themselves are unchanged; developers still run the live tests
-  for the services their change affects.
+- `clojure -M:live-gate --full [--jars <version>]` runs every `^:live` test,
+  also in parallel: `full-partition` in `cloazure.dev.live-gate` assigns each
+  `^:live` namespace to one worker per service (Key Vault Secrets, App
+  Configuration, ARM Resources, Load Testing, Content Safety), plus `client`
+  for the client module's live tests and `modules` for the other modules'
+  (async, core, http-jdk, identity, identity-java, otel). Each worker must run
+  exactly the number of `^:live` deftests its namespaces declare, pending ones
+  included. A unit test, and the gate itself before it starts, fail when a
+  `^:live` namespace is in no worker or in more than one. Both App
+  Configuration tests stay in one worker, so at most one store exists at a
+  time. The async test that reads one listed resource group skips the
+  `cloazure*` groups other workers create and delete.
+- `--parallel N` caps how many workers run at once in either mode (default:
+  all of them); `--parallel 1` runs them one after another. Kaocha arguments
+  (`--focus <ns>`) still run one focused live run. Neither `--full` nor a
+  focused run is required for a release. PR CI coverage and the live tests
+  themselves are unchanged; developers still run the live tests for the
+  services their change affects.

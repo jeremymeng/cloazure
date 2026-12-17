@@ -4,29 +4,34 @@
   test resources are left behind.
 
   By default the gate runs the `representative` selection: one focused ^:live
-  scenario per service in that list, each in its own JVM, concurrently. Every
-  worker must run exactly its one test.
+  scenario per service in that list, each in its own JVM, concurrently. With
+  --full it runs every ^:live test, partitioned by `full-partition` into one
+  JVM per service (module tests in two), also concurrently; a ^:live
+  namespace missing from the partition, or in it twice, stops the gate. Every
+  worker must run exactly its expected number of tests.
 
     clojure -M:live-gate                         representative, module sources
     clojure -M:live-gate --jars 0.1.0-alpha.1    representative, module jars
                                                  built and installed first
-    clojure -M:live-gate --full [--jars <v>]     every ^:live suite, one JVM
+    clojure -M:live-gate --full [--jars <v>]     every ^:live test
     clojure -M:live-gate --focus <ns>            one JVM with these kaocha
                                                  arguments, after the gate's
                                                  options (focused runs)
 
-  Options: --allow-dirty (run with uncommitted changes), --allow-existing
-  (cloazure resources that already exist are reported but don't fail the
-  gate). Uses the az CLI login; the suites need no other secrets. Subscription
-  and tenant IDs are not printed and are redacted from test output.
+  Options: --parallel N (at most N workers at once; 1 runs them serially),
+  --allow-dirty (run with uncommitted changes), --allow-existing (cloazure
+  resources that already exist are reported but don't fail the gate). Uses
+  the az CLI login; the suites need no other secrets. Subscription and tenant
+  IDs are not printed and are redacted from test output.
 
   Exits 0 when the tests pass and cleanup is verified, 1 when tests fail, run
   no tests or leave resources behind, 2 when az isn't signed in and 3 when
   the gate can't start."
-  (:require [clojure.string :as str])
+  (:require [clojure.java.io :as io]
+            [clojure.string :as str])
   (:import (java.io BufferedReader InputStreamReader)
            (java.nio.charset StandardCharsets)
-           (java.util.concurrent TimeUnit)
+           (java.util.concurrent Semaphore TimeUnit)
            (java.util.regex Pattern)))
 
 (set! *warn-on-reflection* true)
@@ -48,6 +53,66 @@
    {:service "contentsafety"
     :covers "API-key auth and key rotation"
     :test 'cloazure.contentsafety.pilot-test/analyze-text-with-a-rotated-api-key}])
+
+(def full-partition
+  "--full workers: every namespace with ^:live tests, each in exactly one
+  worker (one per service; module tests in two). Workers provision their own
+  randomly named resources, and the App Configuration tests stay in one worker
+  so the Free-tier limit of one store per subscription can't bite."
+  [{:label "keyvault-secrets" :namespaces '[cloazure.keyvault-secrets.pilot-test
+                                            cloazure.keyvault-secrets.guide-test]}
+   {:label "appconfig" :namespaces '[cloazure.appconfig.pilot-test
+                                     cloazure.appconfig.guide-test]}
+   {:label "arm-resources" :namespaces '[cloazure.arm-resources.pilot-test
+                                         cloazure.arm-resources.guide-test]}
+   {:label "loadtesting" :namespaces '[cloazure.loadtesting.pilot-test
+                                       cloazure.loadtesting.guide-test]}
+   {:label "contentsafety" :namespaces '[cloazure.contentsafety.pilot-test]}
+   {:label "client" :namespaces '[cloazure.client-live-test]}
+   {:label "modules" :namespaces '[cloazure.async-live-test
+                                   cloazure.core.policies.bearer-token-live-test
+                                   cloazure.http.jdk-test
+                                   cloazure.identity.cli-live-test
+                                   cloazure.identity.default-live-test
+                                   cloazure.identity.managed-identity-test
+                                   cloazure.identity.java-live-test
+                                   cloazure.otel-live-test]}])
+
+(def live-test-roots
+  "Directories holding the ^:live test namespaces (tools/test has none)."
+  ["modules" "services"])
+
+(defn source-live-tests
+  "Counts the ^:live deftests (including pending ones, which kaocha counts as
+  tests) in the source of one namespace; returns [ns-symbol count], or nil
+  when it has none. A ^:live namespace counts all its deftests."
+  [source]
+  (when-let [[_ ns-meta ns-name] (re-find #"\(ns\s+(\^:live\s+)?([^\s()]+)" source)]
+    (let [n (count (re-seq (if ns-meta
+                             #"\(deftest\s"
+                             #"\(deftest\s+\^(?::live\b|\{[^}]*:live\s+true\b)")
+                           source))]
+      (when (pos? n) [(symbol ns-name) n]))))
+
+(defn live-tests
+  "Namespace symbol -> ^:live deftest count, from the test sources under
+  live-test-roots."
+  []
+  (into (sorted-map)
+        (comp (filter #(re-find #"[/\\]test[/\\].*\.clj$" (str %)))
+              (keep #(source-live-tests (slurp %))))
+        (mapcat #(file-seq (io/file %)) live-test-roots)))
+
+(defn partition-problems
+  "Problems with a worker partition against the live test counts: ^:live
+  namespaces in no worker or in more than one, and listed namespaces without
+  ^:live tests."
+  [partition live]
+  (let [assigned (frequencies (mapcat :namespaces partition))]
+    (concat
+     (for [n (keys live) :when (not (assigned n))] (str n " is in no --full worker"))
+     (for [[n k] assigned :when (< 1 k)] (str n " is in " k " --full workers"))
+     (for [n (keys assigned) :when (not (live n))] (str n " has no ^:live tests")))))
 
 (def leftover-queries
   "Kind of leftover -> az arguments listing it. Every live fixture names its
@@ -75,17 +140,27 @@
       "--allow-dirty" (recur more (assoc opts :allow-dirty true))
       "--allow-existing" (recur more (assoc opts :allow-existing true))
       "--full" (recur more (assoc opts :full true))
+      "--parallel" (if-let [n (some-> (first more) parse-long)]
+                     (if (pos? n)
+                       (recur (rest more) (assoc opts :parallel n))
+                       (throw (ex-info "--parallel needs a positive number" {})))
+                     (throw (ex-info "--parallel needs a positive number" {})))
       (assoc opts :kaocha-args (vec remaining)))))
 
 (defn workers
   "The kaocha runs for the parsed options, one JVM each: the representative
-  selection by default, else a single run of the whole ^:live tier (--full)
-  or of the given kaocha arguments. :tests is the exact test count a
-  representative worker must run; other runs need at least one test."
-  [{:keys [full kaocha-args]}]
+  selection by default, the full-partition (every ^:live test, one worker per
+  service) with --full, or one run of the given kaocha arguments. :tests is
+  the exact test count a worker must run, from live (namespace -> ^:live
+  deftest count); custom runs need at least one test."
+  [{:keys [full kaocha-args]} live]
   (cond
     (seq kaocha-args) [{:label "custom" :kaocha-args kaocha-args}]
-    full [{:label "full" :kaocha-args []}]
+    full (mapv (fn [{:keys [label namespaces]}]
+                 {:label label
+                  :kaocha-args (vec (mapcat (fn [n] ["--focus" (str n)]) namespaces))
+                  :tests (reduce + (map #(get live % 0) namespaces))})
+               full-partition)
     :else (mapv (fn [{:keys [service test]}]
                   {:label service :kaocha-args ["--focus" (str test)] :tests 1})
                 representative)))
@@ -169,32 +244,37 @@
 (def ^:private print-lock (Object.))
 
 (defn- run-worker
-  "Starts a worker JVM and returns a future of {:exit :output :minutes}. Its
-  merged output is printed line by line with a [label] prefix and with the
-  secrets redacted. A worker is never stopped early, so its fixture cleanup
-  always finishes."
-  [command {:keys [label]} env secrets]
-  (let [pb (doto (ProcessBuilder. ^java.util.List (vec command))
-             (.redirectErrorStream true))]
-    (doseq [[k v] env] (.put (.environment pb) k v))
-    (let [started (System/nanoTime)
-          process (.start pb)]
-      (.close (.getOutputStream process))
-      (future
-        (let [reader (BufferedReader. (InputStreamReader. (.getInputStream process) StandardCharsets/UTF_8))
-              lines (volatile! [])
-              read-error (try
-                           (loop []
-                             (when-let [line (.readLine reader)]
-                               (let [line (redact line secrets)]
-                                 (locking print-lock (println (str "[" label "] " line)))
-                                 (vswap! lines conj line)
-                                 (recur))))
-                           (catch java.io.IOException e e))]
-          {:exit (.waitFor process)
-           :output (cond-> (str/join "\n" @lines)
-                     read-error (str "\nlive gate: lost worker output: " (ex-message read-error)))
-           :minutes (/ (- (System/nanoTime) started) 6e10)})))))
+  "Returns a future that waits for a permit from slots, runs a worker JVM and
+  returns {:exit :output :minutes}. Its merged output is printed line by line
+  with a [label] prefix and with the secrets redacted. A worker is never
+  stopped early, so its fixture cleanup always finishes."
+  [command {:keys [label]} env secrets ^Semaphore slots]
+  (future
+    (.acquire slots)
+    (try
+      (let [pb (doto (ProcessBuilder. ^java.util.List (vec command))
+                 (.redirectErrorStream true))
+            _ (doseq [[k v] env] (.put (.environment pb) k v))
+            started (System/nanoTime)
+            process (.start pb)
+            _ (.close (.getOutputStream process))
+            reader (BufferedReader. (InputStreamReader. (.getInputStream process) StandardCharsets/UTF_8))
+            lines (volatile! [])
+            read-error (try
+                         (loop []
+                           (when-let [line (.readLine reader)]
+                             (let [line (redact line secrets)]
+                               (locking print-lock (println (str "[" label "] " line)))
+                               (vswap! lines conj line)
+                               (recur))))
+                         (catch java.io.IOException e e))]
+        {:exit (.waitFor process)
+         :output (cond-> (str/join "\n" @lines)
+                   read-error (str "\nlive gate: lost worker output: " (ex-message read-error)))
+         :minutes (/ (- (System/nanoTime) started) 6e10)})
+      (catch java.io.IOException e
+        {:exit -1 :output (str "live gate: could not start the worker: " (ex-message e)) :minutes 0.0})
+      (finally (.release slots)))))
 
 (defn- windows? []
   (str/starts-with? (System/getProperty "os.name") "Windows"))
@@ -280,16 +360,27 @@
 
 (defn run-gate
   "Runs the gate and returns the process exit code."
-  [{:keys [jars allow-dirty allow-existing] :as opts}]
+  [{:keys [jars allow-dirty allow-existing full kaocha-args parallel] :as opts}]
   (let [commit (git! "rev-parse" "HEAD")
         dirty (git! "status" "--porcelain")
-        workers (workers opts)
-        selection (if (= 1 (count workers)) (:label (first workers)) "representative")]
+        live (live-tests)
+        workers (workers opts live)
+        parallel (min (count workers) (or parallel (count workers)))
+        selection (cond (seq kaocha-args) "custom" full "full" :else "representative")
+        problems (when (and full (empty? kaocha-args)) (seq (partition-problems full-partition live)))]
     (println "Live gate for commit" commit (if jars (str "against jars " jars) "against sources")
-             (str "(" selection ": " (str/join ", " (map :label workers)) ")"))
-    (if (and (seq dirty) (not allow-dirty))
+             (str "(" selection ": " (str/join ", " (map :label workers)) "; up to " parallel " at once)"))
+    (cond
+      problems
+      (do (println "The --full partition (full-partition in cloazure.dev.live-gate) doesn't match the ^:live tests:")
+          (doseq [p problems] (println " " p))
+          3)
+
+      (and (seq dirty) (not allow-dirty))
       (do (println "The worktree has uncommitted changes; commit them or pass --allow-dirty:\n" dirty)
           3)
+
+      :else
       (let [{:keys [subscription tenant]} (account)
             _ (println "Signed in to az (subscription and tenant IDs are not printed).")
             before (leftovers)]
@@ -298,7 +389,7 @@
               3)
           (let [_ (when (some seq (vals before)) (print-leftovers "Pre-existing cloazure resources (ignored):" before))
                 _ (when jars ((requiring-resolve 'build/install-all) {:version jars}))
-                _ (when (< 1 (count workers)) (ensure-bicep!))
+                _ (when (< 1 parallel) (ensure-bicep!))
                 command (test-command jars)
                 env-subscription (System/getenv "AZURE_SUBSCRIPTION_ID")
                 env-tenant (System/getenv "AZURE_TENANT_ID")
@@ -306,8 +397,9 @@
                       (str/blank? env-subscription) (assoc "AZURE_SUBSCRIPTION_ID" subscription)
                       (str/blank? env-tenant) (assoc "AZURE_TENANT_ID" tenant))
                 secrets [subscription tenant env-subscription env-tenant]
+                slots (Semaphore. parallel true)
                 started (System/nanoTime)
-                runs (mapv #(run-worker (into command (:kaocha-args %)) % env secrets) workers)
+                runs (mapv #(run-worker (into command (:kaocha-args %)) % env secrets slots) workers)
                 results (mapv (fn [worker run]
                                 (let [{:keys [output] :as result} @run]
                                   (assoc result
@@ -318,8 +410,8 @@
                 fresh (new-leftovers before (leftovers))
                 passed? (and (not-any? :problem results) (empty? fresh))]
             (println)
-            (println (format "Live gate: commit %s, %s, %s selection, %d worker(s), %.1f min"
-                             commit (if jars (str "jars " jars) "sources") selection (count workers) minutes))
+            (println (format "Live gate: commit %s, %s, %s selection, %d worker(s), up to %d at once, %.1f min"
+                             commit (if jars (str "jars " jars) "sources") selection (count workers) parallel minutes))
             (print-results workers results)
             (if (seq fresh)
               (print-leftovers "FAILED: cleanup left cloazure resources behind:" fresh)

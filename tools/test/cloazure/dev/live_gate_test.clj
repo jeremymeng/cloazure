@@ -17,16 +17,46 @@
 
 (deftest workers
   (testing "the default is one single-test worker per representative service"
-    (let [ws (gate/workers {:kaocha-args []})]
+    (let [ws (gate/workers {:kaocha-args []} {})]
       (is (= ["arm-resources" "keyvault-secrets" "contentsafety"] (map :label ws)))
       (is (every? #(= 1 (:tests %)) ws))
       (is (= ["--focus" "cloazure.arm-resources.pilot-test/arm-resources-lifecycle"]
              (:kaocha-args (first ws))))))
-  (is (= [{:label "full" :kaocha-args []}] (gate/workers {:full true :kaocha-args []})))
+  (testing "--full runs every partition worker, expecting each namespace's live tests"
+    (let [ws (gate/workers {:full true :kaocha-args []}
+                           {'cloazure.appconfig.pilot-test 2 'cloazure.appconfig.guide-test 1})
+          appconfig (first (filter #(= "appconfig" (:label %)) ws))]
+      (is (= (map :label gate/full-partition) (map :label ws)))
+      (is (= {:label "appconfig"
+              :kaocha-args ["--focus" "cloazure.appconfig.pilot-test" "--focus" "cloazure.appconfig.guide-test"]
+              :tests 3}
+             appconfig))))
   (testing "kaocha arguments make one custom run, with or without --full"
     (is (= [{:label "custom" :kaocha-args ["--focus" "x"]}]
-           (gate/workers {:kaocha-args ["--focus" "x"]})
-           (gate/workers {:full true :kaocha-args ["--focus" "x"]})))))
+           (gate/workers {:kaocha-args ["--focus" "x"]} {})
+           (gate/workers {:full true :kaocha-args ["--focus" "x"]} {})))))
+
+(deftest parallel-option
+  (is (= 2 (:parallel (gate/parse-args ["--parallel" "2" "--full"]))))
+  (is (thrown-with-msg? clojure.lang.ExceptionInfo #"--parallel needs a positive number"
+                        (gate/parse-args ["--parallel" "0"])))
+  (is (thrown-with-msg? clojure.lang.ExceptionInfo #"--parallel needs a positive number"
+                        (gate/parse-args ["--parallel" "--full"]))))
+
+(deftest source-live-tests
+  (is (= ['a.b-test 3]
+         (gate/source-live-tests
+          "(ns a.b-test)\n(deftest ^:live x)\n(deftest ^{:live true :kaocha/pending (f)} y)\n(deftest ^:live z)\n(deftest ^:recorded r)\n(deftest u)")))
+  (is (= ['a.c-test 2] (gate/source-live-tests "(ns ^:live a.c-test)\n(deftest x)\n(deftest y)")))
+  (is (nil? (gate/source-live-tests "(ns a.d-test)\n(deftest ^:recorded r)\n{:live true}"))))
+
+(deftest full-partition-covers-every-live-test-once
+  (let [live (gate/live-tests)]
+    (is (< 10 (count live)) "the scan finds the live namespaces")
+    (is (empty? (gate/partition-problems gate/full-partition live))))
+  (testing "unassigned, duplicated and stale namespaces are reported"
+    (is (= ["a is in no --full worker" "b is in 2 --full workers" "c has no ^:live tests"]
+           (gate/partition-problems [{:namespaces '[b c]} {:namespaces '[b]}] {'a 1 'b 2})))))
 
 (deftest representative-tests-are-live
   (doseq [{:keys [service test]} gate/representative]

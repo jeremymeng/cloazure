@@ -15,7 +15,7 @@ clojure -M:lint fix                      # apply cljfmt formatting
 clojure -T:build jar :module core        # target/core/cloazure-core-<version>.jar
 clojure -T:build jar-all                 # every module
 clojure -M:live-gate                     # pre-release live gate, representative (see Releasing)
-clojure -M:live-gate --full              # every live suite, with the gate's cleanup check
+clojure -M:live-gate --full              # every live test, one worker per service, with the cleanup check
 clojure -M:dev                           # REPL with every module
 
 cd emitter && npm ci && npm run lint && npm test
@@ -178,10 +178,13 @@ immutable, so a release needs the maintainer's go-ahead.
    accounts may be left. It ends with a per-service summary and `PASSED` or
    `FAILED`; release only after `PASSED`.
    `clojure -M:live-gate` without `--jars` runs the same tests against the
-   sources. `--full` runs every `^:live` suite in one JVM instead (the five
-   pilots, the guide and README tests and the module live tests; about 50
-   minutes), and kaocha arguments such as `--focus <ns>` run a focused live
-   run; neither is needed for a release.
+   sources. `--full` runs every `^:live` test instead (the five pilots, the
+   guide and README tests and the module live tests), also in parallel: one
+   worker per service, plus `client` and `modules` workers for the module
+   live tests. `--parallel N` caps how many workers run at once
+   (`--parallel 1` runs them serially), and kaocha arguments such as
+   `--focus <ns>` run a focused live run; neither `--full` nor a focused run
+   is needed for a release.
 3. **Dry run (optional).** `clojure -T:build release-check :version
    '"0.1.0-alpha.1"'`, `clojure -T:build jar-all :version '"0.1.0-alpha.1"'`
    and `clojure -T:build verify-poms :version '"0.1.0-alpha.1"'` do what the
