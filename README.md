@@ -55,12 +55,14 @@ you need them (see [Modules](#modules)).
 
 Coming soon, once [#46](https://github.com/jeremymeng/cloazure/issues/46)
 ships: Maven coordinates on Clojars, where one module pulls in its own
-dependencies.
+dependencies. Every module shares one version
+([ADR 0038](docs/adr/0038-release-versioning.md)), so use the same version
+for all of them; see [CHANGELOG.md](CHANGELOG.md).
 
 ```edn
 ;; Not published yet.
-{:deps {io.github.jeremymeng/cloazure-client   {:mvn/version "0.1.0-alpha1"}
-        io.github.jeremymeng/cloazure-identity {:mvn/version "0.1.0-alpha1"}}}
+{:deps {io.github.jeremymeng/cloazure-client   {:mvn/version "0.1.0-alpha.1"}
+        io.github.jeremymeng/cloazure-identity {:mvn/version "0.1.0-alpha.1"}}}
 ```
 
 ## Quickstart

@@ -67,12 +67,24 @@
                   :extra-deps {io.github.jeremymeng/cloazure-descriptor {:local/root "modules/descriptor"}}
                   :main-opts ["-m" "cloazure.dev.emitter-drift"]}
 
-  ;; tools.build (build.clj):
+  ;; tools.build (build.clj; release tasks in docs/adr/0038-release-versioning.md):
   ;;   clojure -T:build jar :module core
-  ;;   clojure -T:build jar-all | install :module core | deploy :module core
+  ;;   clojure -T:build jar-all | install :module core | install-all
+  ;;   clojure -T:build release-check :version '"0.1.0-alpha.1"'
+  ;;   clojure -T:build deploy-all :version '"0.1.0-alpha.1"'
   :build {:deps {io.github.clojure/tools.build {:mvn/version "0.10.5"}
                  slipset/deps-deploy {:mvn/version "0.2.2"}}
+          :paths ["." "tools/src"]
           :ns-default build}
+
+  ;; Pre-release live gate (cloazure.dev.live-gate): every ^:live suite against
+  ;; Azure plus a leftover-resource check.
+  ;;   clojure -M:live-gate                          against the sources
+  ;;   clojure -M:live-gate --jars 0.1.0-alpha.1     against installed jars
+  :live-gate {:replace-deps {io.github.clojure/tools.build {:mvn/version "0.10.5"}
+                             slipset/deps-deploy {:mvn/version "0.2.2"}}
+              :replace-paths ["." "tools/src"]
+              :main-opts ["-m" "cloazure.dev.live-gate"]}
 
   ;; clj-kondo + reflection warnings + cljfmt: clojure -M:lint
   ;; Rewrite formatting:                       clojure -M:lint fix

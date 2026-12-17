@@ -118,8 +118,9 @@
         store (str "cloazureac" (subs id 0 14))
         endpoint (str "https://" store ".azconfig.io")
         credential (identity/azure-cli-credential
-                    (cond-> {:subscription subscription :process-timeout-ms 30000}
-                      tenant (assoc :tenant-id tenant)))
+                    (if tenant
+                      {:tenant-id tenant :process-timeout-ms 30000}
+                      {:subscription subscription :process-timeout-ms 30000}))
         principal (principal-id credential)
         deployed? (volatile! false)
         failed (volatile! nil)]

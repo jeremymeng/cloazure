@@ -1,0 +1,165 @@
+name: Release
+
+# Releases every cloazure module to Clojars at one version
+# (docs/adr/0038-release-versioning.md, CONTRIBUTING.md#releasing).
+#
+# - Push a tag named exactly the version (e.g. 0.1.0-alpha.1) on a commit of
+#   main whose CHANGELOG.md section is dated: builds and verifies every jar
+#   and pom, then publishes them and creates the GitHub release, but only
+#   when the CLOJARS_USERNAME and CLOJARS_PASSWORD secrets are configured.
+# - Pull requests touching the release tooling and manual dispatches are dry
+#   runs: they build and verify the artifacts and never publish.
+#
+# The live suites are not run here: until the nightly live workflow (W5.5)
+# exists, the pre-release live gate (clojure -M:live-gate) runs locally on
+# the commit to be tagged.
+on:
+  push:
+    tags: ["[0-9]+.[0-9]+.[0-9]+*"]
+  pull_request:
+    paths:
+      - .github/workflows/release.yml
+      - build.clj
+      - deps.edn
+      - CHANGELOG.md
+      - docs/cljdoc.edn
+      - modules/*/deps.edn
+      - tools/src/cloazure/dev/release.clj
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version to dry-run (nothing is published)
+        required: true
+        default: 0.1.0-alpha.1
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  CLOJURE_CLI_VERSION: "1.12.0.1479"
+
+jobs:
+  build:
+    name: Build and verify artifacts
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      publish: ${{ steps.version.outputs.publish }}
+      prerelease: ${{ steps.version.outputs.prerelease }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - name: Resolve the version
+        id: version
+        env:
+          EVENT: ${{ github.event_name }}
+          REF_NAME: ${{ github.ref_name }}
+          INPUT_VERSION: ${{ inputs.version }}
+        run: |
+          case "$EVENT" in
+            push)
+              version="$REF_NAME"; publish=true
+              git fetch --no-tags origin main
+              git merge-base --is-ancestor "$GITHUB_SHA" origin/main \
+                || { echo "::error::Tag $version is not on main"; exit 1; } ;;
+            workflow_dispatch) version="$INPUT_VERSION"; publish=false ;;
+            *) version=$(sed -n 's/^## \([^ ]*\) (.*$/\1/p' CHANGELOG.md | head -n 1); publish=false ;;
+          esac
+          case "$version" in *-alpha.*|*-beta.*) prerelease=true ;; *) prerelease=false ;; esac
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "publish=$publish" >> "$GITHUB_OUTPUT"
+          echo "prerelease=$prerelease" >> "$GITHUB_OUTPUT"
+          echo "Version $version (publish: $publish)"
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: DeLaGuardo/setup-clojure@6d46099eae24853c33c0482f2bb54edf4f1a4c74 # 13.7.0
+        with:
+          cli: ${{ env.CLOJURE_CLI_VERSION }}
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.m2/repository
+            ~/.gitlibs
+          key: clj-release-${{ hashFiles('deps.edn', 'modules/*/deps.edn') }}
+          restore-keys: clj-release-
+      - name: Check the version and CHANGELOG.md
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          PUBLISH: ${{ steps.version.outputs.publish }}
+        run: |
+          if [ "$PUBLISH" = true ]; then
+            clojure -T:build release-check :version "\"$VERSION\""
+          else
+            clojure -T:build release-check :version "\"$VERSION\"" :allow-unreleased true
+          fi
+      - name: Build every module jar and pom
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: clojure -T:build jar-all :version "\"$VERSION\""
+      - name: Verify the poms
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: clojure -T:build verify-poms :version "\"$VERSION\""
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-${{ steps.version.outputs.version }}
+          path: target/
+          if-no-files-found: error
+
+  publish:
+    name: Publish to Clojars
+    needs: build
+    if: needs.build.outputs.publish == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      CLOJARS_USERNAME: ${{ secrets.CLOJARS_USERNAME }}
+      CLOJARS_PASSWORD: ${{ secrets.CLOJARS_PASSWORD }}
+      VERSION: ${{ needs.build.outputs.version }}
+    steps:
+      - name: Check Clojars credentials
+        id: credentials
+        run: |
+          if [ -n "$CLOJARS_USERNAME" ] && [ -n "$CLOJARS_PASSWORD" ]; then
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::CLOJARS_USERNAME or CLOJARS_PASSWORD is not configured; $VERSION was built but not published."
+          fi
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: steps.credentials.outputs.configured == 'true'
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: steps.credentials.outputs.configured == 'true'
+        with:
+          name: release-${{ needs.build.outputs.version }}
+          path: target/
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        if: steps.credentials.outputs.configured == 'true'
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: DeLaGuardo/setup-clojure@6d46099eae24853c33c0482f2bb54edf4f1a4c74 # 13.7.0
+        if: steps.credentials.outputs.configured == 'true'
+        with:
+          cli: ${{ env.CLOJURE_CLI_VERSION }}
+      - name: Deploy every module (clojure -T:build deploy-all)
+        if: steps.credentials.outputs.configured == 'true'
+        run: clojure -T:build deploy-all :version "\"$VERSION\"" :prebuilt true
+      - name: Create the GitHub release
+        if: steps.credentials.outputs.configured == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PRERELEASE: ${{ needs.build.outputs.prerelease }}
+        run: |
+          flags=(--verify-tag --title "$VERSION" --notes-file target/release-notes.md)
+          [ "$PRERELEASE" = true ] && flags+=(--prerelease)
+          gh release view "$VERSION" > /dev/null 2>&1 \
+            || gh release create "$VERSION" "${flags[@]}"
