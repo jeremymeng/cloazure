@@ -1,0 +1,48 @@
+;; cljdoc configuration (https://cljdoc.org). Every cloazure module points at
+;; this repository through its pom <scm><tag>, so all of them read this file:
+;; the top-level tree applies to every module, and modules with their own
+;; README get it first. See docs/adr/0038-release-versioning.md.
+{:cljdoc/languages ["clj"]
+ :cljdoc.doc/tree
+ [["Readme" {:file "README.md"}]
+  ["Changelog" {:file "CHANGELOG.md"}]
+  ["Key Vault Secrets" {:file "docs/services/keyvault-secrets.md"}]
+  ["App Configuration" {:file "docs/services/appconfig.md"}]
+  ["Resource Manager: Resources" {:file "docs/services/arm-resources.md"}]
+  ["Load Testing" {:file "docs/services/loadtesting.md"}]
+  ["Architecture" {:file "docs/architecture.md"}]
+  ["Descriptor specification" {:file "docs/descriptor-spec.md"}]
+  ["Contributing" {:file "CONTRIBUTING.md"}]]
+
+ io.github.jeremymeng/cloazure-client
+ {:cljdoc.doc/tree [["Readme" {:file "README.md"}]
+                    ["Changelog" {:file "CHANGELOG.md"}]
+                    ["cloazure-client" {:file "modules/client/README.md"}]
+                    ["Key Vault Secrets" {:file "docs/services/keyvault-secrets.md"}]
+                    ["App Configuration" {:file "docs/services/appconfig.md"}]
+                    ["Resource Manager: Resources" {:file "docs/services/arm-resources.md"}]
+                    ["Load Testing" {:file "docs/services/loadtesting.md"}]]}
+ io.github.jeremymeng/cloazure-identity
+ {:cljdoc.doc/tree [["Readme" {:file "README.md"}]
+                    ["Changelog" {:file "CHANGELOG.md"}]
+                    ["cloazure-identity" {:file "modules/identity/README.md"}]]}
+ io.github.jeremymeng/cloazure-identity-java
+ {:cljdoc.doc/tree [["Readme" {:file "README.md"}]
+                    ["Changelog" {:file "CHANGELOG.md"}]
+                    ["cloazure-identity-java" {:file "modules/identity-java/README.md"}]]}
+ io.github.jeremymeng/cloazure-http-jdk
+ {:cljdoc.doc/tree [["Readme" {:file "README.md"}]
+                    ["Changelog" {:file "CHANGELOG.md"}]
+                    ["cloazure-http-jdk" {:file "modules/http-jdk/README.md"}]]}
+ io.github.jeremymeng/cloazure-async
+ {:cljdoc.doc/tree [["Readme" {:file "README.md"}]
+                    ["Changelog" {:file "CHANGELOG.md"}]
+                    ["cloazure-async" {:file "modules/async/README.md"}]]}
+ io.github.jeremymeng/cloazure-malli
+ {:cljdoc.doc/tree [["Readme" {:file "README.md"}]
+                    ["Changelog" {:file "CHANGELOG.md"}]
+                    ["cloazure-malli" {:file "modules/malli/README.md"}]]}
+ io.github.jeremymeng/cloazure-test
+ {:cljdoc.doc/tree [["Readme" {:file "README.md"}]
+                    ["Changelog" {:file "CHANGELOG.md"}]
+                    ["cloazure-test" {:file "modules/test/README.md"}]]}}

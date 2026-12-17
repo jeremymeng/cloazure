@@ -1,5 +1,6 @@
 (ns build
-  "tools.build tasks for the cloazure modules (docs/architecture.md §3).
+  "tools.build tasks for the cloazure modules (docs/architecture.md §3,
+  docs/adr/0038-release-versioning.md).
 
   Every module is built and published separately as
   io.github.jeremymeng/cloazure-<module>, and all modules share one version.
@@ -7,13 +8,20 @@
     clojure -T:build jar :module core
     clojure -T:build jar-all
     clojure -T:build install :module core
+    clojure -T:build install-all
+    clojure -T:build verify-poms
+    clojure -T:build release-check :version '\"0.1.0-alpha.1\"'
     clojure -T:build deploy :module core
+    clojure -T:build deploy-all :version '\"0.1.0-alpha.1\"'
     clojure -T:build clean
 
   Pass :version '\"0.1.0-alpha.1\"' to override the default version. deploy
-  needs CLOJARS_USERNAME and CLOJARS_PASSWORD in the environment."
+  and deploy-all need CLOJARS_USERNAME and CLOJARS_PASSWORD in the
+  environment."
   (:require [clojure.java.io :as io]
-            [clojure.tools.build.api :as b]))
+            [clojure.string :as str]
+            [clojure.tools.build.api :as b]
+            [cloazure.dev.release :as release]))
 
 (set! *warn-on-reflection* true)
 
@@ -88,6 +96,15 @@
   (filterv #(.isDirectory (io/file %))
            [(str (module-dir m) "/src") (str (module-dir m) "/resources")]))
 
+(defn- git-sha []
+  (let [sha (b/git-process {:git-args "rev-parse HEAD"})]
+    (when-not (and sha (re-matches #"[0-9a-f]{40}|[0-9a-f]{64}" sha))
+      (throw (ex-info "Cannot read the git commit for the pom <scm><tag>" {:sha sha})))
+    sha))
+
+(defn- pom-file [m]
+  (b/pom-path {:lib (lib m) :class-dir (class-dir m)}))
+
 (defn- build-jar
   [m version]
   (let [cd (class-dir m)
@@ -100,7 +117,8 @@
                   :src-dirs [(str (module-dir m) "/src")]
                   :scm {:url "https://github.com/jeremymeng/cloazure"
                         :connection "scm:git:https://github.com/jeremymeng/cloazure.git"
-                        :developerConnection "scm:git:ssh://git@github.com/jeremymeng/cloazure.git"}
+                        :developerConnection "scm:git:ssh://git@github.com/jeremymeng/cloazure.git"
+                        :tag (git-sha)}
                   :pom-data [[:description (descriptions m)]
                              [:url "https://github.com/jeremymeng/cloazure"]
                              [:licenses
@@ -142,14 +160,90 @@
                 :class-dir class-dir})
     (println "Installed" lib version)))
 
+(defn install-all
+  "Builds and installs every module into the local Maven repository, for
+  example to run the live gate against the jars (cloazure.dev.live-gate).
+  Options: :version."
+  [{:keys [version] :or {version default-version}}]
+  (run! #(install {:module % :version version}) module-order))
+
+(defn verify-poms
+  "Checks the poms under target/ that jar-all wrote for version: each module
+  is at version, its cloazure dependencies are pinned to exactly version and
+  <scm><tag> names the commit. Options: :version."
+  [{:keys [version] :or {version default-version}}]
+  (let [version (str version)
+        problems (into []
+                       (mapcat (fn [m]
+                                 (let [f (io/file (pom-file m))]
+                                   (if (.isFile f)
+                                     (map #(str "cloazure-" m ": " %)
+                                          (release/pom-problems (slurp f) group version))
+                                     [(str "cloazure-" m ": no pom at " f "; run jar-all first")]))))
+                       module-order)]
+    (when (seq problems)
+      (throw (ex-info (str "Module poms are not releasable:\n  " (str/join "\n  " problems))
+                      {:problems problems})))
+    (println "Verified" (count module-order) "module poms at" version)))
+
+(defn release-check
+  "Checks that version can be released: it is X.Y.Z[-alpha.N|-beta.N] and
+  CHANGELOG.md has a dated, non-empty section for it. Writes that section to
+  target/release-notes.md. Options: :version (required), :allow-unreleased
+  (accept an Unreleased section, for dry runs)."
+  [{:keys [version allow-unreleased]}]
+  (let [version (release/check-version! (some-> version str))
+        {:keys [body date]} (release/release-notes (slurp "CHANGELOG.md") version
+                                                   {:allow-unreleased? allow-unreleased})
+        out (io/file "target" "release-notes.md")]
+    (io/make-parents out)
+    (spit out (str body "\n"))
+    (println "CHANGELOG.md has" version (if date (str "(" date ")") "(Unreleased, dry run)")
+             "->" (str out))))
+
+(defn- clean-worktree! []
+  (let [status (b/git-process {:git-args "status --porcelain"})]
+    (when-not (str/blank? status)
+      (throw (ex-info (str "Refusing to release from a dirty worktree:\n" status) {})))))
+
+(defn- deploy-module!
+  [m version]
+  (let [deploy! (requiring-resolve 'deps-deploy.deps-deploy/deploy)]
+    (deploy! {:installer :remote
+              :artifact (b/resolve-path (jar-file m version))
+              :pom-file (b/resolve-path (pom-file m))})))
+
+(defn- require-credentials! []
+  (when-not (and (System/getenv "CLOJARS_USERNAME") (System/getenv "CLOJARS_PASSWORD"))
+    (throw (ex-info "deploy needs CLOJARS_USERNAME and CLOJARS_PASSWORD" {}))))
+
 (defn deploy
   "Builds a module and deploys it to Clojars. Options: :module (required),
   :version. Requires CLOJARS_USERNAME and CLOJARS_PASSWORD."
   [opts]
-  (when-not (and (System/getenv "CLOJARS_USERNAME") (System/getenv "CLOJARS_PASSWORD"))
-    (throw (ex-info "deploy needs CLOJARS_USERNAME and CLOJARS_PASSWORD" {})))
-  (let [{:keys [jar-file class-dir lib]} (jar opts)
-        deploy! (requiring-resolve 'deps-deploy.deps-deploy/deploy)]
-    (deploy! {:installer :remote
-              :artifact (b/resolve-path jar-file)
-              :pom-file (b/pom-path {:lib lib :class-dir class-dir})})))
+  (require-credentials!)
+  (let [{:keys [module version]} (jar opts)]
+    (deploy-module! module version)))
+
+(defn deploy-all
+  "Releases every module to Clojars at one version, dependencies first.
+  Checks the version and CHANGELOG.md (release-check), builds every jar from
+  a clean worktree unless :prebuilt is true, verifies the poms, then deploys
+  each module that is not already on Clojars, so a failed release can be
+  re-run. Options: :version (required), :prebuilt. Requires CLOJARS_USERNAME
+  and CLOJARS_PASSWORD."
+  [{:keys [version prebuilt]}]
+  (require-credentials!)
+  (let [version (release/check-version! (some-> version str))]
+    (release-check {:version version})
+    (when-not prebuilt
+      (clean-worktree!)
+      (jar-all {:version version}))
+    (verify-poms {:version version})
+    (doseq [m module-order
+            :let [artifact (str "cloazure-" m)]]
+      (if (release/published? group artifact version)
+        (println "Skipping" (str group "/" artifact) version "(already on Clojars)")
+        (do (println "Deploying" (str group "/" artifact) version)
+            (deploy-module! m version))))
+    (println "Released" (count module-order) "modules at" version)))

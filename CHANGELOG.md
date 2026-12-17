@@ -1,0 +1,41 @@
+# Release History
+
+All cloazure modules share one version and are released together
+([ADR 0038](docs/adr/0038-release-versioning.md)). Sections use the Azure SDK
+changelog format: `## <version> (<Unreleased|YYYY-MM-DD>)`. Before tagging a
+release, set its date here; the release workflow publishes only a dated
+section, and uses it as the GitHub release notes. See
+[Releasing](CONTRIBUTING.md#releasing).
+
+## 0.1.0-alpha.1 (Unreleased)
+
+First alpha. The API may still change between alphas.
+
+### Features Added
+
+- `cloazure-core`: the request pipeline and policies (request id, user agent,
+  retry, redirect, logging, bearer token and API-key auth), `ex-info` errors
+  with Cognitect anomaly categories, the `TokenCredential` protocol,
+  `CompletableFuture` helpers and cancellation, paging and long-running
+  operation engines, and the JSON, form and scalar wire serde.
+- `cloazure-http-jdk`: the default `java.net.http` transport.
+- `cloazure-identity`: Microsoft Entra ID credentials in Clojure: the default
+  chain, a chained credential, Azure CLI, Azure Developer CLI and managed
+  identity.
+- `cloazure-identity-java`: a bridge to any credential from the Java
+  `azure-identity` library.
+- `cloazure-descriptor`: loading service descriptors from
+  [cloazure-descriptors](https://github.com/jeremymeng/cloazure-descriptors)
+  releases (default `2026.12.4`), from local files, or compiled from local
+  TypeSpec, with a model codec between kebab-case Clojure maps and the wire,
+  including JSON merge patch bodies.
+- `cloazure-client`: the generic data-driven client: `invoke`, `items`,
+  `begin`, `doc`, sync and `CompletableFuture` variants, and "did you mean"
+  hints for unknown names.
+- `cloazure-malli`: request and response validation, Malli schemas in
+  `az/doc`, and `az/example`.
+- `cloazure-otel`: OpenTelemetry spans for operations and HTTP attempts.
+- `cloazure-async`: core.async channels for results and list items.
+- `cloazure-test`: recording and playback with the Azure SDK test proxy.
+- Tested live against Key Vault Secrets, App Configuration, Resource Manager
+  (resource groups and resources), Load Testing and Azure AI Content Safety.

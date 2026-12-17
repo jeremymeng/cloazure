@@ -14,6 +14,7 @@ clojure -M:lint                          # clj-kondo, reflection warnings, cljfm
 clojure -M:lint fix                      # apply cljfmt formatting
 clojure -T:build jar :module core        # target/core/cloazure-core-<version>.jar
 clojure -T:build jar-all                 # every module
+clojure -M:live-gate                     # pre-release live gate (see Releasing)
 clojure -M:dev                           # REPL with every module
 
 cd emitter && npm ci && npm run lint && npm test
@@ -112,7 +113,9 @@ PR CI (`.github/workflows/ci.yml`) runs lint on JDK 21, unit + recorded tests
 and jar builds on JDK 17 and 21, the descriptor contract checks (Ajv on
 Node 24 and networknt on each JDK), and the emitter's lint, build and tests.
 It runs no live tests and uses no secrets; the nightly live workflow is work
-item W5.5.
+item W5.5. Until it exists, the [live gate](#releasing) runs the live suites
+locally before each release. `.github/workflows/release.yml` builds, verifies
+and publishes releases; see [Releasing](#releasing).
 
 The separate `.github/workflows/emitter-drift.yml` compares the checked-out
 `emitter/` packed inputs (`src/`, `package.json`, `package-lock.json`,
@@ -135,6 +138,54 @@ Run the drift check locally with authenticated `gh` using
 `clojure -M:emitter-drift`. Emitter changes can merge before the descriptors
 release exists; a red main run is expected until the default catches up.
 See [ADR 0022's amendment](docs/adr/0022-local-typespec-loading.md#amendment-default-toolchain-drift-2026-12-12).
+
+## Releasing
+
+Every module is released to Clojars together, at one version such as
+`0.1.0-alpha.1`, from a tag named exactly that version
+([ADR 0038](docs/adr/0038-release-versioning.md)). Clojars versions are
+immutable, so a release needs the maintainer's go-ahead.
+
+1. **Changelog.** On a PR to `main`, set the release date on the version's
+   section in [`CHANGELOG.md`](CHANGELOG.md)
+   (`## 0.1.0-alpha.1 (2026-12-20)`) and add an empty
+   `## <next version> (Unreleased)` section above it. Merge it.
+2. **Live gate.** Nightly live CI (W5.5) doesn't exist yet, so run every live
+   suite locally on the exact `main` commit to be tagged, against the jars at
+   the release version:
+
+   ```sh
+   git switch --detach <commit>
+   clojure -M:live-gate --jars 0.1.0-alpha.1
+   ```
+
+   The gate needs a clean worktree and an `az login` to the test
+   subscription; if the sign-in has expired (for example `AADSTS70043`), it
+   says so and stops. It installs every module jar into `~/.m2`, runs
+   `--focus-meta :live` in live mode against those jars (the Key Vault, App
+   Configuration, ARM, Load Testing and Content Safety pilots, the guide and
+   README tests, and the module live tests), then verifies cleanup: no
+   `cloazure*` resource groups, subscription deployments or soft-deleted Key
+   Vaults, App Configuration stores or Cognitive Services accounts may be
+   left. It ends with `PASSED` or `FAILED`; release only after `PASSED`.
+   `clojure -M:live-gate` without `--jars` runs the same suites against the
+   sources.
+3. **Dry run (optional).** `clojure -T:build release-check :version
+   '"0.1.0-alpha.1"'`, `clojure -T:build jar-all :version '"0.1.0-alpha.1"'`
+   and `clojure -T:build verify-poms :version '"0.1.0-alpha.1"'` do what the
+   workflow checks; the Release workflow can also be dispatched manually as a
+   dry run.
+4. **Tag.** `git tag 0.1.0-alpha.1 <commit> && git push origin 0.1.0-alpha.1`.
+   `.github/workflows/release.yml` checks the commit is on `main`, builds and
+   verifies every jar and pom, deploys them to Clojars with the
+   `CLOJARS_USERNAME` and `CLOJARS_PASSWORD` secrets (it warns and publishes
+   nothing when they aren't set), and creates the GitHub release from the
+   changelog section. If it fails halfway, re-run it: modules already on
+   Clojars are skipped.
+5. **After.** Check the modules on
+   [Clojars](https://clojars.org/groups/io.github.jeremymeng) and their
+   [cljdoc](https://cljdoc.org/d/io.github.jeremymeng/cloazure-client) build
+   (configured in [`docs/cljdoc.edn`](docs/cljdoc.edn)).
 
 ## Process
 

@@ -424,7 +424,7 @@ Shared API-surface fixes (names, access, client layout) are TCGC decorators in t
 - Recordings are regenerated only from live runs. Hand-editing recordings is not allowed except via sanitizers.
 - When a live test and a unit test disagree about service behavior, the live test wins. Fix the code and the unit test.
 - Malli `:validate :both` is on in live suites, so drift between spec, descriptor and the real service surfaces as failures.
-- A red nightly live run blocks releases.
+- A red nightly live run blocks releases. Until the nightly workflow (W5.5) exists, the local pre-release live gate (`clojure -M:live-gate --jars <version>` on the commit to be tagged, which also verifies cleanup) must pass before a release ([ADR 0038](adr/0038-release-versioning.md)).
 
 **Details**
 - **Recorded**: `cloazure.test` integrates the Azure SDK **test-proxy**. It handles start/stop and sets the `x-recording-id` / `x-recording-mode` headers via a policy. Sanitizers scrub vault names, tokens, subscription ids and secrets. Recordings are committed to this repo (no assets repo in v0).
@@ -432,7 +432,7 @@ Shared API-surface fixes (names, access, client layout) are TCGC decorators in t
   - Agents run live tests with `azure-cli` credentials (`az` CLI or Azure PowerShell login on the machine).
   - If no valid login exists, or a resource needs interactive consent, the agent **stops and asks the user** to run `az login`. Agents never handle secrets or create service principals.
   - Resources are deployed from `services/<svc>/test-resources.bicep` into a resource group named `cloazure-test-<svc>-<short-id>` and deleted afterward (`az group delete --no-wait`).
-- **Live in CI:** a nightly GitHub Actions workflow with OIDC federated credentials (H3, W5.5), required for v0.
+- **Live in CI:** a nightly GitHub Actions workflow with OIDC federated credentials (H3, W5.5), required for v0. It follows the first alpha; until then the local live gate runs before each release (ADR 0038).
 
 ## 11. Risks and open questions
 1. **Descriptor fidelity vs TCGC churn.** Owning an emitter means keeping up with TCGC. Mitigation: version the descriptor format; TCGC as a peer-dependency range; CI in `cloazure-descriptors` regenerates everything on emitter release so breakage shows up as a reviewed diff.

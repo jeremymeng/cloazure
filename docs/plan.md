@@ -279,6 +279,7 @@ Design: `cloazure-architecture.md` (cited as **A§n**). Descriptor contract: `cl
 | W7.1 | Release tooling + first alpha | Agent+U | H4, Phase 5 | `build.clj` deploy targets, `CHANGELOG.md`, `.github/workflows/release.yml` |
 
 - Versioning: `0.1.0-alpha.N`, one version for all modules. cljdoc config. Release on tag.
+- **2026-12-16:** W5.5 follows the first alpha (user decision). Until it exists, the local live gate (`clojure -M:live-gate --jars <version>`) on the commit to be tagged is the release gate. Details in [ADR 0038](adr/0038-release-versioning.md) and [CONTRIBUTING.md](../CONTRIBUTING.md#releasing).
 
 ## Post-v0 backlog
 - **Credentials:** `client-secret`/`env` (reuse the `entra` namespace from W2.4), client-certificate, interactive/device-code (MSAL4J or pure).
