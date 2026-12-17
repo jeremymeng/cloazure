@@ -8,10 +8,11 @@
   (is (= {:kaocha-args []} (gate/parse-args [])))
   (is (= {:jars "0.1.0-alpha.1" :allow-dirty true :kaocha-args ["--focus" "x"]}
          (gate/parse-args ["--jars" "0.1.0-alpha.1" "--allow-dirty" "--" "--focus" "x"])))
+  (testing "kaocha arguments need no -- separator"
+    (is (= {:allow-existing true :kaocha-args ["--focus" "x" "--allow-dirty"]}
+           (gate/parse-args ["--allow-existing" "--focus" "x" "--allow-dirty"]))))
   (is (thrown-with-msg? clojure.lang.ExceptionInfo #"--jars needs a version"
-                        (gate/parse-args ["--jars" "--allow-dirty"])))
-  (is (thrown-with-msg? clojure.lang.ExceptionInfo #"Unknown argument --nope"
-                        (gate/parse-args ["--nope"]))))
+                        (gate/parse-args ["--jars" "--allow-dirty"]))))
 
 (deftest login-problem
   (testing "an expired refresh token asks for az login"

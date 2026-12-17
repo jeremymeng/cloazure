@@ -6,7 +6,8 @@
     clojure -M:live-gate                         against the module sources
     clojure -M:live-gate --jars 0.1.0-alpha.1    against the module jars,
                                                  built and installed first
-    clojure -M:live-gate -- --focus <ns>         extra kaocha arguments
+    clojure -M:live-gate --focus <ns>            extra kaocha arguments, after
+                                                 the gate's options
 
   Options: --allow-dirty (run with uncommitted changes), --allow-existing
   (cloazure resources that already exist are reported but don't fail the
@@ -35,9 +36,11 @@
    :deleted-cognitive-services-accounts ["cognitiveservices" "account" "list-deleted"]})
 
 (defn parse-args
-  "Parses command-line arguments; everything after -- goes to kaocha."
+  "Parses command-line arguments. The first argument that isn't a gate
+  option, and everything after it, goes to kaocha; a leading -- is dropped
+  (PowerShell strips it from function arguments anyway)."
   [args]
-  (loop [[arg & more] args
+  (loop [[arg & more :as remaining] args
          opts {:kaocha-args []}]
     (case arg
       nil opts
@@ -47,7 +50,7 @@
                  (throw (ex-info "--jars needs a version" {})))
       "--allow-dirty" (recur more (assoc opts :allow-dirty true))
       "--allow-existing" (recur more (assoc opts :allow-existing true))
-      (throw (ex-info (str "Unknown argument " arg) {:arg arg})))))
+      (assoc opts :kaocha-args (vec remaining)))))
 
 (defn login-problem
   "Returns advice when az output shows a missing or expired sign-in, else nil."
