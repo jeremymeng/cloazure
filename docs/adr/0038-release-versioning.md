@@ -1,6 +1,6 @@
 # ADR 0038: Release versioning, publishing and the pre-release live gate
 
-**Status:** Proposed (W7.1, [#46](https://github.com/jeremymeng/cloazure/issues/46)).
+**Status:** Accepted 2026-12-16 (W7.1, [#46](https://github.com/jeremymeng/cloazure/issues/46)).
 Implements the Phase 7 line of [`docs/plan.md`](../plan.md) ("`0.1.0-alpha.N`,
 one version for all modules. cljdoc config. Release on tag").
 
