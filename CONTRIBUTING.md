@@ -149,13 +149,16 @@ immutable, so a release needs the maintainer's go-ahead.
 1. **Changelog.** On a PR to `main`, set the release date on the version's
    section in [`CHANGELOG.md`](CHANGELOG.md)
    (`## 0.1.0-alpha.1 (2026-12-20)`) and add an empty
-   `## <next version> (Unreleased)` section above it. Merge it.
-2. **Live gate.** Nightly live CI (W5.5) doesn't exist yet, so run every live
-   suite locally on the exact `main` commit to be tagged, against the jars at
-   the release version:
+   `## <next version> (Unreleased)` section above it. Merge it. Don't run the
+   live gate on this PR's branch.
+2. **Live gate.** Nightly live CI (W5.5) doesn't exist yet, so after the
+   changelog PR merges, run every live suite locally once, on the resulting
+   `main` commit, against the jars at the release version. That same commit
+   is the one you tag:
 
    ```sh
-   git switch --detach <commit>
+   git fetch origin
+   git switch --detach origin/main
    clojure -M:live-gate --jars 0.1.0-alpha.1
    ```
 
@@ -175,7 +178,10 @@ immutable, so a release needs the maintainer's go-ahead.
    and `clojure -T:build verify-poms :version '"0.1.0-alpha.1"'` do what the
    workflow checks; the Release workflow can also be dispatched manually as a
    dry run.
-4. **Tag.** `git tag 0.1.0-alpha.1 <commit> && git push origin 0.1.0-alpha.1`.
+4. **Tag.** Tag the `main` commit the gate passed on. `main` may have moved
+   since, so use the commit printed in the gate's `Live gate: commit <sha>`
+   line, not `origin/main`:
+   `git tag 0.1.0-alpha.1 <commit> && git push origin 0.1.0-alpha.1`.
    `.github/workflows/release.yml` checks the commit is on `main`, builds and
    verifies every jar and pom, deploys them to Clojars with the
    `CLOJARS_USERNAME` and `CLOJARS_PASSWORD` secrets (it warns and publishes

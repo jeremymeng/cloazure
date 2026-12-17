@@ -124,7 +124,9 @@ Pinned references:
    is finished by re-running the workflow instead of needing a new version.
 10. **Pre-release live gate, local until W5.5.** Before a release tag is
     pushed, the maintainer runs `clojure -M:live-gate --jars <version>` on the
-    exact commit to be tagged. It refuses a dirty worktree, checks the `az`
+    exact commit to be tagged (once, on `main`; see the [2026-12-17
+    amendment](#amendment-gate-once-on-the-main-commit-to-be-tagged-2026-12-17)).
+    It refuses a dirty worktree, checks the `az`
     sign-in with a real token request (reporting an expired sign-in such as
     AADSTS70043), installs every module jar at that version, and runs kaocha's
     whole `^:live` tier in live mode against those jars, with no module
@@ -150,3 +152,25 @@ Pinned references:
   undated changelog or a SNAPSHOT version; a partial publish is recoverable.
 - The first `-beta.N` or stable release, and any move to per-module versions,
   needs a new ADR.
+
+## Amendment: gate once, on the `main` commit to be tagged (2026-12-17)
+
+Accepted by the user on 2026-12-17 ("run the live tests on `main` after
+merging, then tag `main`"; "Once before pushing tag is enough"). It clarifies
+decision 10.
+
+- The live gate runs once per release: after the release-prep PR (the one that
+  dates the changelog section) merges, on the resulting `main` commit. That
+  same `main` commit is the one tagged.
+- No live gate run on the release-prep PR branch is required; PR CI covers the
+  branch.
+- Precedent: `0.1.0-alpha.1` was the one exception. The gate passed on the
+  release-prep PR head
+  [`73cfca4`](https://github.com/jeremymeng/cloazure/commit/73cfca488378567c753f993fed029fe00980d0ce),
+  and that commit was tagged. It is on `main` as the second parent of the
+  merge commit
+  [`4da5914`](https://github.com/jeremymeng/cloazure/commit/4da5914b5468fce185b1ca478c47a66d72c47400),
+  which has the same tree, so the workflow's on-`main` check passed. Later
+  releases tag the gated `main` commit.
+- The tooling is unchanged: the gate tests whatever commit is checked out, and
+  `release.yml` still requires the tagged commit to be on `main`.

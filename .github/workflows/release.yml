@@ -11,8 +11,8 @@ name: Release
 #   runs: they build and verify the artifacts and never publish.
 #
 # The live suites are not run here: until the nightly live workflow (W5.5)
-# exists, the pre-release live gate (clojure -M:live-gate) runs locally on
-# the commit to be tagged.
+# exists, the pre-release live gate (clojure -M:live-gate) runs locally,
+# once, on the main commit to be tagged.
 on:
   push:
     tags: ["[0-9]+.[0-9]+.[0-9]+*"]
