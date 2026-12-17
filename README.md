@@ -14,11 +14,9 @@ Requests and results are plain Clojure maps with kebab-case keys. Errors are
 categories. Every call has a `CompletableFuture` variant, with optional
 core.async adapters.
 
-> **Status: pre-alpha.** The core, identity, the generic client, paging,
-> long-running operations, validation, tracing and core.async are in place and
-> tested live against Azure, but the API may still change. Nothing is on
-> Clojars yet: [W7.1 (#46)](https://github.com/jeremymeng/cloazure/issues/46)
-> publishes the first alpha. Until then, use a git dependency.
+> **Status: alpha.** cloazure is published on
+> [Clojars](https://clojars.org/groups/io.github.jeremymeng). The API may
+> still change between alpha releases.
 
 - [Install](#install)
 - [Quickstart](#quickstart)
@@ -32,38 +30,17 @@ core.async adapters.
 
 You need JDK 17+ and the [Clojure CLI](https://clojure.org/guides/install_clojure).
 
-Until the first release, depend on a commit of this repository. Each module
-lives in a subdirectory, and the modules refer to each other by relative path,
-so list every module you use together with the modules it depends on, at the
-same `:git/sha`:
+Add these dependencies to your `deps.edn` to run the [quickstart](#quickstart):
 
 ```edn
-{:deps {io.github.jeremymeng/cloazure-core       {:git/url "https://github.com/jeremymeng/cloazure.git"
-                                                  :git/sha "<commit-sha>" :deps/root "modules/core"}
-        io.github.jeremymeng/cloazure-http-jdk   {:git/url "https://github.com/jeremymeng/cloazure.git"
-                                                  :git/sha "<commit-sha>" :deps/root "modules/http-jdk"}
-        io.github.jeremymeng/cloazure-descriptor {:git/url "https://github.com/jeremymeng/cloazure.git"
-                                                  :git/sha "<commit-sha>" :deps/root "modules/descriptor"}
-        io.github.jeremymeng/cloazure-client     {:git/url "https://github.com/jeremymeng/cloazure.git"
-                                                  :git/sha "<commit-sha>" :deps/root "modules/client"}
-        io.github.jeremymeng/cloazure-identity   {:git/url "https://github.com/jeremymeng/cloazure.git"
-                                                  :git/sha "<commit-sha>" :deps/root "modules/identity"}}}
-```
-
-Add `cloazure-async`, `cloazure-malli` or `cloazure-otel` the same way when
-you need them (see [Modules](#modules)).
-
-Coming soon, once [#46](https://github.com/jeremymeng/cloazure/issues/46)
-ships: Maven coordinates on Clojars, where one module pulls in its own
-dependencies. Every module shares one version
-([ADR 0038](docs/adr/0038-release-versioning.md)), so use the same version
-for all of them; see [CHANGELOG.md](CHANGELOG.md).
-
-```edn
-;; Not published yet.
 {:deps {io.github.jeremymeng/cloazure-client   {:mvn/version "0.1.0-alpha.1"}
         io.github.jeremymeng/cloazure-identity {:mvn/version "0.1.0-alpha.1"}}}
 ```
+
+`cloazure-client` brings in core, descriptor and the JDK HTTP transport.
+Add other [modules](#modules) only when you need them. All modules are
+released together, so use the same version for each. See the
+[changelog](CHANGELOG.md) for what changed in each release.
 
 ## Quickstart
 
@@ -331,6 +308,7 @@ the metadata key, and a `(fn [this request] ...)` returning a future as its valu
 
 ## Documentation
 
+- [Published client API docs on cljdoc](https://cljdoc.org/d/io.github.jeremymeng/cloazure-client/0.1.0-alpha.1/api/cloazure.client).
 - Service guides: [Key Vault Secrets](docs/services/keyvault-secrets.md),
   [App Configuration](docs/services/appconfig.md),
   [ARM Resources](docs/services/arm-resources.md),
