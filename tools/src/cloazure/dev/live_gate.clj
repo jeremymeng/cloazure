@@ -85,7 +85,9 @@
 (defn source-live-tests
   "Counts the ^:live deftests (including pending ones, which kaocha counts as
   tests) in the source of one namespace; returns [ns-symbol count], or nil
-  when it has none. A ^:live namespace counts all its deftests."
+  when it has none. A ^:live namespace counts all its deftests. Kaocha
+  doesn't count skipped tests, so conditional live tests must use
+  :kaocha/pending rather than :kaocha/skip."
   [source]
   (when-let [[_ ns-meta ns-name] (re-find #"\(ns\s+(\^:live\s+)?([^\s()]+)" source)]
     (let [n (count (re-seq (if ns-meta

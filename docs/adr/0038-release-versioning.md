@@ -220,7 +220,8 @@ It changes what decision 10 runs, not when: the gate still runs once, on the
   for the client module's live tests and `modules` for the other modules'
   (async, core, http-jdk, identity, identity-java, otel). Each worker must run
   exactly the number of `^:live` deftests its namespaces declare, pending ones
-  included. A unit test, and the gate itself before it starts, fail when a
+  included (so conditional live tests use `:kaocha/pending`, which kaocha
+  counts, not `:kaocha/skip`). A unit test, and the gate itself before it starts, fail when a
   `^:live` namespace is in no worker or in more than one. Both App
   Configuration tests stay in one worker, so at most one store exists at a
   time. The async test that reads one listed resource group skips the
