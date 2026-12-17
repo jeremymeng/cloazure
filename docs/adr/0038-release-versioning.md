@@ -128,9 +128,12 @@ Pinned references:
     amendment](#amendment-gate-once-on-the-main-commit-to-be-tagged-2026-12-17)).
     It refuses a dirty worktree, checks the `az`
     sign-in with a real token request (reporting an expired sign-in such as
-    AADSTS70043), installs every module jar at that version, and runs kaocha's
-    whole `^:live` tier in live mode against those jars, with no module
-    sources on the classpath: the Key Vault, App Configuration, ARM, Load
+    AADSTS70043), installs every module jar at that version, and runs `^:live`
+    tests in live mode against those jars, with no module sources on the
+    classpath. By default that is a representative selection run in parallel
+    (see the [representative-gate
+    amendment](#amendment-representative-parallel-gate-2026-12-17)); `--full`
+    runs the whole `^:live` tier: the Key Vault, App Configuration, ARM, Load
     Testing and Content Safety pilots, the guide and README tests, and the
     module live tests. It then checks that no `cloazure*` resource groups,
     subscription deployments or soft-deleted Key Vaults, App Configuration
@@ -147,7 +150,7 @@ Pinned references:
 - Users depend on one version across modules; a patch to one module
   re-releases all ten.
 - Releasing needs a maintainer's Azure sign-in until W5.5, and the gate takes
-  as long as the live suites (provisioning included).
+  as long as its slowest selected live test (provisioning included).
 - The tag workflow can't publish from an unreviewed branch, a dirty tree, an
   undated changelog or a SNAPSHOT version; a partial publish is recoverable.
 - The first `-beta.N` or stable release, and any move to per-module versions,
@@ -174,3 +177,42 @@ decision 10.
   releases tag the gated `main` commit.
 - The tooling is unchanged: the gate tests whatever commit is checked out, and
   `release.yml` still requires the tagged commit to be on `main`.
+
+## Amendment: representative, parallel gate (2026-12-17)
+
+Accepted by the user on 2026-12-17 ("we only want the live test gate to run
+for representative services, not all services that we support"), who then
+asked for the gate to be representative by default and to run those checks
+in parallel.
+It changes what decision 10 runs, not when: the gate still runs once, on the
+`main` commit to be tagged.
+
+- By default the gate runs one focused, existing `^:live` scenario per
+  representative service, each in its own JVM and all at once:
+
+  | Service | Test | Covers |
+  |---|---|---|
+  | ARM Resources | `cloazure.arm-resources.pilot-test/arm-resources-lifecycle` | management plane, paging, LRO |
+  | Key Vault Secrets | `cloazure.keyvault-secrets.pilot-test/key-vault-secret-lifecycle` | Entra ID data plane |
+  | Content Safety | `cloazure.contentsafety.pilot-test/analyze-text-with-a-rotated-api-key` | API-key auth and key rotation |
+
+  The list is `representative` in `cloazure.dev.live-gate`; changing it
+  needs the user's decision.
+- The jars are built and installed once, before the workers start. Each
+  fixture provisions its own randomly named resource group (and vault or
+  account), and live mode uses no test proxy, so workers share only the `az`
+  sign-in and the subscription. The gate checks the Bicep CLI first so that
+  the workers don't race to install it.
+- A worker must run exactly its one test with at least one assertion and no
+  errors or failures; kaocha exits 0 when a misspelled or untagged focus
+  skips everything, so the gate reads kaocha's summary instead of trusting
+  the exit code. The gate waits for every worker, including its fixture
+  cleanup, even after another fails, then prints each worker's result and
+  duration and runs the same leftover-resource check.
+- The gate no longer prints the subscription or tenant ID and redacts both
+  from worker output.
+- `clojure -M:live-gate --full [--jars <version>]` still runs the whole
+  `^:live` tier in one JVM, and kaocha arguments (`--focus <ns>`) still run a
+  focused live run; neither is required for a release. PR CI coverage and the
+  live tests themselves are unchanged; developers still run the live tests
+  for the services their change affects.

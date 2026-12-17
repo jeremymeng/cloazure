@@ -14,7 +14,8 @@ clojure -M:lint                          # clj-kondo, reflection warnings, cljfm
 clojure -M:lint fix                      # apply cljfmt formatting
 clojure -T:build jar :module core        # target/core/cloazure-core-<version>.jar
 clojure -T:build jar-all                 # every module
-clojure -M:live-gate                     # pre-release live gate (see Releasing)
+clojure -M:live-gate                     # pre-release live gate, representative (see Releasing)
+clojure -M:live-gate --full              # every live suite, with the gate's cleanup check
 clojure -M:dev                           # REPL with every module
 
 cd emitter && npm ci && npm run lint && npm test
@@ -113,8 +114,8 @@ PR CI (`.github/workflows/ci.yml`) runs lint on JDK 21, unit + recorded tests
 and jar builds on JDK 17 and 21, the descriptor contract checks (Ajv on
 Node 24 and networknt on each JDK), and the emitter's lint, build and tests.
 It runs no live tests and uses no secrets; the nightly live workflow is work
-item W5.5. Until it exists, the [live gate](#releasing) runs the live suites
-locally before each release. `.github/workflows/release.yml` builds, verifies
+item W5.5. Until it exists, the [live gate](#releasing) runs representative
+live tests locally before each release. `.github/workflows/release.yml` builds, verifies
 and publishes releases; see [Releasing](#releasing).
 
 The separate `.github/workflows/emitter-drift.yml` compares the checked-out
@@ -152,7 +153,7 @@ immutable, so a release needs the maintainer's go-ahead.
    `## <next version> (Unreleased)` section above it. Merge it. Don't run the
    live gate on this PR's branch.
 2. **Live gate.** Nightly live CI (W5.5) doesn't exist yet, so after the
-   changelog PR merges, run every live suite locally once, on the resulting
+   changelog PR merges, run the live gate locally once, on the resulting
    `main` commit, against the jars at the release version. That same commit
    is the one you tag:
 
@@ -164,15 +165,23 @@ immutable, so a release needs the maintainer's go-ahead.
 
    The gate needs a clean worktree and an `az login` to the test
    subscription; if the sign-in has expired (for example `AADSTS70043`), it
-   says so and stops. It installs every module jar into `~/.m2`, runs
-   `--focus-meta :live` in live mode against those jars (the Key Vault, App
-   Configuration, ARM, Load Testing and Content Safety pilots, the guide and
-   README tests, and the module live tests), then verifies cleanup: no
-   `cloazure*` resource groups, subscription deployments or soft-deleted Key
-   Vaults, App Configuration stores or Cognitive Services accounts may be
-   left. It ends with `PASSED` or `FAILED`; release only after `PASSED`.
-   `clojure -M:live-gate` without `--jars` runs the same suites against the
-   sources.
+   says so and stops. It installs every module jar into `~/.m2` once, then
+   runs a representative live test per service in parallel, each in its own
+   JVM against those jars: the ARM Resources lifecycle (management plane,
+   paging, LRO), the Key Vault secret lifecycle (Entra ID data plane) and the
+   Content Safety rotated API key (API-key auth)
+   ([ADR 0038 amendment](docs/adr/0038-release-versioning.md#amendment-representative-parallel-gate-2026-12-17)).
+   Each worker must run exactly its one test; output lines are prefixed with
+   the service, and subscription and tenant IDs are redacted. It then
+   verifies cleanup: no `cloazure*` resource groups, subscription deployments
+   or soft-deleted Key Vaults, App Configuration stores or Cognitive Services
+   accounts may be left. It ends with a per-service summary and `PASSED` or
+   `FAILED`; release only after `PASSED`.
+   `clojure -M:live-gate` without `--jars` runs the same tests against the
+   sources. `--full` runs every `^:live` suite in one JVM instead (the five
+   pilots, the guide and README tests and the module live tests; about 50
+   minutes), and kaocha arguments such as `--focus <ns>` run a focused live
+   run; neither is needed for a release.
 3. **Dry run (optional).** `clojure -T:build release-check :version
    '"0.1.0-alpha.1"'`, `clojure -T:build jar-all :version '"0.1.0-alpha.1"'`
    and `clojure -T:build verify-poms :version '"0.1.0-alpha.1"'` do what the

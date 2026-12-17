@@ -77,10 +77,11 @@
           :paths ["." "tools/src"]
           :ns-default build}
 
-  ;; Pre-release live gate (cloazure.dev.live-gate): every ^:live suite against
-  ;; Azure plus a leftover-resource check.
+  ;; Pre-release live gate (cloazure.dev.live-gate): representative ^:live tests
+  ;; against Azure, in parallel, plus a leftover-resource check.
   ;;   clojure -M:live-gate                          against the sources
   ;;   clojure -M:live-gate --jars 0.1.0-alpha.1     against installed jars
+  ;;   clojure -M:live-gate --full                   every ^:live suite
   :live-gate {:replace-deps {io.github.clojure/tools.build {:mvn/version "0.10.5"}
                              slipset/deps-deploy {:mvn/version "0.2.2"}}
               :replace-paths ["." "tools/src"]
