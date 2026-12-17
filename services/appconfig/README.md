@@ -38,8 +38,9 @@ removal. It does not modify the existing lifecycle recording; the snapshot
 PATCH does not expose a deletable member for a positive live removal test.
 
 The fixture uses `AZURE_SUBSCRIPTION_ID` or the Azure CLI's current test
-subscription, `AZURE_TENANT_ID` when set, and `CLOAZURE_TEST_LOCATION`
-(default `westus2`). It always
+subscription, and `CLOAZURE_TEST_LOCATION` (default `westus2`). Its Azure CLI
+credential requests tokens for `AZURE_TENANT_ID` when set, otherwise for the
+subscription (the credential accepts one or the other). It always
 deploys a new group and store from `test-resources.bicep`; it never uses an
 existing store. The store disables access keys, and the test principal gets
 App Configuration Data Owner on it, so the principal must be able to deploy,
