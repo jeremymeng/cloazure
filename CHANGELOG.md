@@ -7,7 +7,17 @@ release, set its date here; the release workflow publishes only a dated
 section, and uses it as the GitHub release notes. See
 [Releasing](CONTRIBUTING.md#releasing).
 
-## 0.1.0-alpha.1 (Unreleased)
+## 0.1.0-alpha.2 (Unreleased)
+
+### Features Added
+
+### Breaking Changes
+
+### Bugs Fixed
+
+### Other Changes
+
+## 0.1.0-alpha.1 (2026-12-16)
 
 First alpha. The API may still change between alphas.
 
