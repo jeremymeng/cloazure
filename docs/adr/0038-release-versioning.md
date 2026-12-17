@@ -218,17 +218,21 @@ It changes what decision 10 runs, not when: the gate still runs once, on the
   `^:live` namespace to one worker per service (Key Vault Secrets, App
   Configuration, ARM Resources, Load Testing, Content Safety), plus `client`
   for the client module's live tests and `modules` for the other modules'
-  (async, core, http-jdk, identity, identity-java, otel). Each worker must run
+  (core, http-jdk, identity, identity-java, otel). Each worker must run
   exactly the number of `^:live` deftests its namespaces declare, pending ones
   included (so conditional live tests use `:kaocha/pending`, which kaocha
   counts, not `:kaocha/skip`). A unit test, and the gate itself before it starts, fail when a
   `^:live` namespace is in no worker or in more than one. Both App
   Configuration tests stay in one worker, so at most one store exists at a
-  time. The async test that reads one listed resource group skips the
-  `cloazure*` groups other workers create and delete.
+  time.
+- The async module's ARM live test is removed: it needed at least two
+  pre-existing resource groups and read groups that other workers create and
+  delete. Its live acceptance, `items-chan` over `az/page-fn` crossing a real
+  page boundary and `invoke-chan` over `az/invoke-fn`, moved into the Key
+  Vault Secrets pilot, which runs live and in recorded playback ([ADR 0017
+  acceptance](0017-core-async-adapters.md#acceptance)).
 - `--parallel N` caps how many workers run at once in either mode (default:
   all of them); `--parallel 1` runs them one after another. Kaocha arguments
   (`--focus <ns>`) still run one focused live run. Neither `--full` nor a
-  focused run is required for a release. PR CI coverage and the live tests
-  themselves are unchanged; developers still run the live tests for the
-  services their change affects.
+  focused run is required for a release. PR CI coverage is unchanged;
+  developers still run the live tests for the services their change affects.

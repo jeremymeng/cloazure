@@ -69,8 +69,7 @@
                                        cloazure.loadtesting.guide-test]}
    {:label "contentsafety" :namespaces '[cloazure.contentsafety.pilot-test]}
    {:label "client" :namespaces '[cloazure.client-live-test]}
-   {:label "modules" :namespaces '[cloazure.async-live-test
-                                   cloazure.core.policies.bearer-token-live-test
+   {:label "modules" :namespaces '[cloazure.core.policies.bearer-token-live-test
                                    cloazure.http.jdk-test
                                    cloazure.identity.cli-live-test
                                    cloazure.identity.default-live-test

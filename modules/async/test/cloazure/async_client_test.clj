@@ -60,6 +60,47 @@
                           [:cognitect.anomalies/category :status :error-code :request-id])))
       (is (nil? (take-result out))))))
 
+(deftest descriptor-item-stream
+  (let [paging (load/from-file (io/file "spec" "descriptor" "fixtures" "paging-next-link.json"))
+        page-client #(az/client {:descriptor paging :pipeline {:transport % :retry false}})
+        json-page (fn [body] {:status 200 :headers {"content-type" "application/json"} :body body})]
+    (testing "items cross a nextLink page boundary, carry the context token, then the channel closes"
+      (let [token (cancel/token)
+            transport (tt/test-transport
+                       [(json-page "{\"nextLink\":\"https://example.test/items?skip=1\",\"value\":[\"a\"]}")
+                        (json-page "{\"value\":[\"b\"]}")])
+            out (adapter/items-chan (az/page-fn (page-client transport) {:op :list-items})
+                                    {:cloazure/ctx {:cancel token}})]
+        (is (= ["a" "b" nil] [(take-result out) (take-result out) (take-result out)]))
+        (is (= 2 (count @transport)))
+        (is (every? #(cancel/token? (get-in % [:cloazure/ctx :cancel])) @transport))))
+    (testing "a failed page is an ex-info value after earlier items, then the channel closes"
+      (let [transport (tt/test-transport
+                       [(json-page "{\"nextLink\":\"https://example.test/items?skip=1\",\"value\":[\"a\"]}")
+                        {:status 403 :headers {"content-type" "application/json"}
+                         :body "{\"error\":{\"code\":\"Forbidden\",\"message\":\"no\"}}"}])
+            out (adapter/items-chan (az/page-fn (page-client transport) {:op :list-items}) {})]
+        (is (= "a" (take-result out)))
+        (is (= anomaly/forbidden (:cognitect.anomalies/category (ex-data (take-result out)))))
+        (is (nil? (take-result out)))))
+    (testing "cancelling the token interrupts a pending page and aborts its transport call"
+      (let [token (cancel/token)
+            pending (CompletableFuture.)
+            started (CompletableFuture.)
+            transport (tt/test-transport
+                       [(json-page "{\"nextLink\":\"https://example.test/items?skip=1\",\"value\":[\"a\"]}")
+                        (fn [request] (.complete started request) pending)])
+            out (adapter/items-chan (az/page-fn (page-client transport) {:op :list-items})
+                                    {:cloazure/ctx {:cancel token}})]
+        (try
+          (is (= "a" (take-result out)))
+          (.get started 5 TimeUnit/SECONDS)
+          (cancel/cancel! token)
+          (is (= anomaly/interrupted (:cognitect.anomalies/category (ex-data (take-result out)))))
+          (is (nil? (take-result out)))
+          (is (.isCancelled pending) "Cancellation must abort the underlying page request")
+          (finally (cancel/cancel! token)))))))
+
 (deftest invocation-token-bridge
   (testing "context token overrides opts and reaches the pending transport"
     (let [token (cancel/token)

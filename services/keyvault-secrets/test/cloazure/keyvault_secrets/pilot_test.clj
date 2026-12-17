@@ -1,15 +1,19 @@
 (ns cloazure.keyvault-secrets.pilot-test
-  (:require [clojure.java.io :as io]
+  (:require [clojure.core.async :as async]
+            [clojure.java.io :as io]
             [clojure.string :as str]
             [clojure.test :as t :refer [deftest is testing]]
+            [cloazure.async :as async-adapter]
             [cloazure.client :as az]
+            [cloazure.core.cancel :as cancel]
             [cloazure.core.credential :as credential]
             [cloazure.core.future :as future]
             [cloazure.descriptor.load :as load]
             [cloazure.keyvault-secrets.fixture :as fixture]
             [cloazure.keyvault-secrets.sanitizers :as sanitizers]
             [cloazure.test :as ct])
-  (:import (java.time Instant)))
+  (:import (java.time Instant)
+           (java.util.concurrent CompletableFuture)))
 
 (set! *warn-on-reflection* true)
 
@@ -79,6 +83,14 @@
     (is (nil? (:continuation (peek pages))))
     (into [] (mapcat :items) pages)))
 
+(defn- take-within
+  "Takes one value from a core.async channel, rethrowing an exception value."
+  [channel]
+  (let [[value port] (async/alts!! [channel (async/timeout 120000)] :priority true)]
+    (when-not (= channel port)
+      (throw (ex-info "core.async channel timed out" {})))
+    (if (instance? Throwable value) (throw value) value)))
+
 (defn- wait-for-poller [poller]
   (let [result (az/wait poller {:interval-ms (if *playback?* 0 2000) :timeout-ms 120000})]
     (is (= :succeeded (az/status poller)))
@@ -134,6 +146,28 @@
         (is (= (get-in parameters [:secret-attributes :not-before])
                (get-in current [:attributes :not-before])))))
     (az/invoke client {:op :set-secret :request (assoc secondary :parameters parameters)})
+    (testing "core.async: items-chan over page-fn crosses a page boundary; invoke-chan over invoke-fn"
+      (let [token (cancel/token)
+            pages (atom 0)
+            supply (az/page-fn client {:op :get-secrets :request {:maxresults 1}})
+            items (async-adapter/items-chan
+                   (fn [request]
+                     (.thenApply ^CompletableFuture (supply request)
+                                 (fn [page] (swap! pages inc) page)))
+                   {:cloazure/ctx {:cancel token}})]
+        (try
+          (let [names (loop [names #{}]
+                        (if-some [item (take-within items)]
+                          (recur (conj names (secret-name-from-id (:id item))))
+                          names))]
+            (is (= #{"pilot-primary" "pilot-secondary"} names))
+            (is (<= 2 @pages) "maxresults=1 must stream at least two real pages"))
+          (let [out (async-adapter/invoke-chan (az/invoke-fn client)
+                                               {:op :get-secret :request primary
+                                                :cloazure/ctx {:cancel token}})]
+            (is (= expected-value (:value (take-within out))))
+            (is (nil? (take-within out)) "the result channel closes after one value"))
+          (finally (cancel/cancel! token)))))
     (testing "list all secrets and all versions across page boundaries"
       (is (= #{"pilot-primary" "pilot-secondary"}
              (into #{} (map (comp secret-name-from-id :id))
