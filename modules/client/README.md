@@ -82,3 +82,75 @@ clj-kondo --lint "$(clojure -Spath)" --dependencies --copy-configs --skip-lint
 
 The hook only declares the namespace; it doesn't know a descriptor's
 operations, so misspelled operation names are not reported.
+
+## Static operation facades
+
+`cloazure.descriptor.facade` is an opt-in tool you run in your own project.
+It writes ordinary Clojure wrapper functions for the services and API
+versions you pin, so editors get completion, docstrings, go-to-definition and
+clj-kondo arity checks. You commit the generated source to your repository
+and regenerate it when you change the pin. cloazure does not publish or
+maintain generated facades for any service.
+
+### Running the tool
+
+Add a tool alias to your `deps.edn`, using the `cloazure-descriptor` version
+that provides `cloazure.descriptor.facade`:
+
+```edn
+:facade {:deps {io.github.jeremymeng/cloazure-descriptor {:mvn/version "<version>"}}
+         :ns-default cloazure.descriptor.facade}
+```
+
+Then generate one namespace per service/version:
+
+```sh
+clojure -T:facade generate :service '"keyvault.secrets"' :api-version '"7.6"' \
+  :ref '"2026.12.4"' :namespace myapp.keyvault.secrets.v7-6 :source-root '"src"'
+```
+
+| Input | Meaning |
+| --- | --- |
+| `:service`, `:api-version` | The descriptor to generate from, as in `prefetch`. |
+| `:ref` | Required pinned descriptors release tag or commit. |
+| `:namespace` | Base namespace for the output. Use a distinct one per service/version. |
+| `:source-root` | A source directory already on your classpath, such as `src`. |
+| `:descriptors-repo`, `:mirror-url`, `:cache-dir` | Optional; the same resolver options as `prefetch`. |
+
+The tool resolves `:ref` to a commit, then checks the descriptor against that
+release's `index.json` SHA-256 and the expected service and API version, like
+`prefetch`. Any mismatch fails before anything is written. It writes
+`<namespace>.clj`, plus `.items` and `.pages` siblings when the descriptor
+declares paging. Unchanged files are left untouched, and regenerating from the
+same pin gives byte-identical output.
+
+### Using the generated namespaces
+
+```edn
+(require '[myapp.keyvault.secrets.v7-6 :as secrets]
+         '[myapp.keyvault.secrets.v7-6.items :as secret-items])
+
+(secrets/get-secret kv {:secret-name "my-secret"})
+(secret-items/get-secrets kv)
+```
+
+`kv` is any compatible client with the operation in scope, including clients
+from `with-defaults` or `sub-client`. Each wrapper takes `[client]`,
+`[client request]` or `[client request opts]` and forwards the request map and
+options unchanged. Docstrings list the top-level request keys for the default
+`:kebab` key style; the client still encodes and validates the request.
+Requiring the namespace does not resolve a descriptor, make a network request
+or construct a client. For async and polling, use the client API directly.
+
+### Output format
+
+Each file starts with a do-not-edit line, then an EDN provenance map:
+`:service`, `:api-version`, `:descriptors-repo`, `:commit`, `:sha256` and
+`:format-version`. The format version is a compatibility promise: within one
+`:format-version`, generated wrappers keep the client-first arities above,
+carry `:cloazure.client/op` and `:cloazure.client/wrapper` metadata (plus
+`:deprecated` where the descriptor marks it), and call only the public
+`invoke`, `items` and `pages` APIs. Source generated under a format version
+keeps working with later cloazure releases that support that version. A
+change to any of these bumps the format version. See
+[ADR 0038](../../docs/adr/0038-static-operation-facades.md).

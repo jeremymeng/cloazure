@@ -15,6 +15,8 @@
             [cloazure.core.test-transport :as tt]
             [cloazure.descriptor.codec :as codec]
             [cloazure.descriptor.load :as load]
+            [cloazure.facade-fixture.keyvault.secrets.v7-6 :as kv]
+            [cloazure.facade-fixture.keyvault.secrets.v7-6.items :as kv-items]
             [cloazure.malli :as cm]
             [malli.core :as m])
   (:import (clojure.lang ExceptionInfo)
@@ -120,6 +122,36 @@
           (is (= (comparable result) (comparable decoded)))
           (when result-meta
             (is (= result-meta (select-keys (meta decoded) [:cloazure/headers :cloazure/response])))))))))
+
+(deftest static-key-vault-facade-delegates-to-the-client
+  (doseq [[wrapper invocation call]
+          [[kv/get-secret {:op :get-secret :request {:secret-name "s1"} :opts {:keys :wire}}
+            (fn [f c {:keys [request opts]}] (f c request opts))]
+           [kv/set-secret {:op :set-secret :request {:secret-name "s1" :parameters {:value "hello"}}}
+            (fn [f c {:keys [request]}] (f c request))]
+           [kv-items/get-secrets {:op :get-secrets :request {}} (fn [f c _] (vec (f c)))]]]
+    (let [{:keys [op]} invocation
+          paged? (= op :get-secrets)
+          run (fn [invoke]
+                (let [payload (if paged?
+                                "{\"value\":[{\"id\":\"https://myvault.vault.azure.net/secrets/s1\"}]}"
+                                "{\"value\":\"hello\",\"contentType\":\"text/plain\"}")
+                      transport (tt/test-transport [(respond {:status 200 :headers {"content-type" "application/json"}
+                                                              :body payload})])
+                      client (-> (kv-client transport {:descriptor @kv-golden})
+                                 (az/with-defaults {:api-version "7.6"}))]
+                  [(invoke client) (mapv (comp comparable sent) @transport)]))
+          [result requests :as expected] (run #(if paged? (vec (az/items % invocation)) (az/invoke % invocation)))]
+      (testing (name op)
+        (is (= 1 (count requests)))
+        (is (= (cond paged? [{:id "https://myvault.vault.azure.net/secrets/s1"}]
+                     (= op :get-secret) {:value "hello" :contentType "text/plain"}
+                     :else {:value "hello" :content-type "text/plain"})
+               result))
+        (is (= expected (run #(call wrapper % invocation)))))))
+  (is (= {:cloazure.client/op :set-secret :cloazure.client/wrapper :invoke}
+         (select-keys (meta #'kv/set-secret) [:cloazure.client/op :cloazure.client/wrapper])))
+  (is (str/includes? (:doc (meta #'kv/set-secret)) "Required request keys: [:parameters :secret-name]")))
 
 (deftest golden-key-vault-round-trip
   (let [created (Instant/ofEpochSecond 1767225600)
