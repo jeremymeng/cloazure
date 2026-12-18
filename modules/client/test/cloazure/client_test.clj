@@ -15,8 +15,8 @@
             [cloazure.core.test-transport :as tt]
             [cloazure.descriptor.codec :as codec]
             [cloazure.descriptor.load :as load]
-            [cloazure.examples.keyvault.secrets.v7-6 :as kv]
-            [cloazure.examples.keyvault.secrets.v7-6.items :as kv-items]
+            [cloazure.facade-fixture.keyvault.secrets.v7-6 :as kv]
+            [cloazure.facade-fixture.keyvault.secrets.v7-6.items :as kv-items]
             [cloazure.malli :as cm]
             [malli.core :as m])
   (:import (clojure.lang ExceptionInfo)

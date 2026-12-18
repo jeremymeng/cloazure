@@ -12,7 +12,11 @@
 
 (set! *warn-on-reflection* true)
 
-(def ^:private generator-version 1)
+(def format-version
+  "Output format version recorded in each generated header. It changes only
+   when regenerating could change the wrappers' calling convention or the
+   public client APIs they call (ADR 0038)."
+  1)
 
 (defn- request-keys
   [descriptor {:keys [name client]}]
@@ -75,7 +79,7 @@
 
 (defn- sources
   [descriptor namespace resolution]
-  (let [provenance (into (sorted-map :generator-version generator-version)
+  (let [provenance (into (sorted-map :format-version format-version)
                          (select-keys resolution [:service :api-version :descriptors-repo :commit :sha256]))
         operations (sort-by key (:operations descriptor))
         paged (filter (fn [[_ {:keys [kind]}]] (#{:paging :lro-paging} kind)) operations)]
@@ -97,11 +101,11 @@
                                :cloazure.descriptor/ref ref})))
 
 (defn generate
-  "Emits static :invoke wrappers, plus .items and .pages for declared paging.
-   Requires :service, :api-version, a pinned :ref (release tag or commit),
-   :namespace (e.g. myapp.keyvault.v7-6) and :source-root. Accepts the
-   resolver's :descriptors-repo, :mirror-url and :cache-dir options.
-   Returns the resolved identity and the generated files."
+  "Writes static :invoke wrappers, plus .items and .pages for declared paging,
+   into a project's own source tree. Requires :service, :api-version, a pinned
+   :ref (release tag or commit), :namespace (e.g. myapp.keyvault.v7-6) and
+   :source-root. Accepts the resolver's :descriptors-repo, :mirror-url and
+   :cache-dir options. Returns the resolved identity and the generated files."
   [{:keys [namespace source-root] :as args}]
   (validate! args)
   (let [{:keys [file service api-version] :as resolution} (resolve/fetch-file args)

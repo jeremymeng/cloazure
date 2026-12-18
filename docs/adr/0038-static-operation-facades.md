@@ -24,23 +24,36 @@ runtime `explore` and request functions.
 
 ## Decision
 
-Generate source-level declarations only. An opt-in `-T` tool reads a
-pinned descriptor with the same index and SHA-256 verification as
-`prefetch`. It writes ordinary client-first `defn`s with operation metadata,
-docstrings, and required and optional top-level request keys. The source
-records its service, API version, descriptor repository and commit, SHA-256,
-and generator version. The generated code calls only the public `invoke`,
-`items`, and `pages` APIs, with the last two emitted only for declared
-paging. There are no new generated async or LRO APIs. Request construction,
-codecs, policies, paging, and polling remain entirely runtime responsibilities.
+Generate source-level declarations only, with an opt-in `-T` tool that
+customers run in their own projects for the services and API versions they
+pin. They commit the generated source to their repositories and regenerate it
+when the pin changes. cloazure does not publish, ship in any jar, or maintain
+generated facades for any service.
 
-The pilot checks in Key Vault Secrets 7.6 from descriptors release
-`2026.12.4` under a dedicated example source root, not in the client jar.
-Loading the wrappers does not load a descriptor or instantiate a client.
-They do not attach `:malli/schema`: doing so via `operation-schemas` would
-need a descriptor at namespace load, and embedding schema forms would
-duplicate the runtime contract. Runtime Malli support remains available
-through the client.
+The tool reads a pinned descriptor with the same index and SHA-256
+verification as `prefetch`, and also checks the descriptor's service and API
+version. It writes ordinary client-first `defn`s with operation metadata,
+docstrings, and required and optional top-level request keys. Output is
+deterministic, so regenerating from the same pin is byte-identical.
+
+Each file records its service, API version, descriptor repository and commit,
+SHA-256, and an output `:format-version`. The format version is the
+compatibility promise for generated source: within one version, wrappers keep
+the `[client]`, `[client request]` and `[client request opts]` arities and
+their metadata, and call only the public `invoke`, `items`, and `pages` APIs,
+with the last two emitted only for declared paging. Any change to that
+contract bumps the version. There are no new generated async or LRO APIs.
+Request construction, codecs, policies, paging, and polling remain entirely
+runtime responsibilities.
+
+The repository tests the tool against a golden fixture generated from the
+local Key Vault Secrets 7.6 test descriptor. The fixture covers byte-stable
+regeneration, clj-kondo arity checking, and parity with `invoke` over a mock
+transport; it is test data, not a published example. Loading the wrappers
+does not load a descriptor or instantiate a client. They do not attach
+`:malli/schema`: doing so via `operation-schemas` would need a descriptor at
+namespace load, and embedding schema forms would duplicate the runtime
+contract. Runtime Malli support remains available through the client.
 
 ## Alternatives and trade-offs
 

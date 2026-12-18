@@ -21,8 +21,7 @@
                      io.github.jeremymeng/cloazure-otel {:local/root "modules/otel"}
                      io.github.jeremymeng/cloazure-async {:local/root "modules/async"}
                      io.github.jeremymeng/cloazure-test {:local/root "modules/test"}}
-        :extra-paths ["examples/keyvault-secrets/src"
-                      "modules/core/test"
+        :extra-paths ["modules/core/test"
                       "modules/http-jdk/test"
                       "modules/identity/test"
                       "modules/identity-java/test"
@@ -50,8 +49,7 @@
                       io.github.jeremymeng/cloazure-otel {:local/root "modules/otel"}
                       io.github.jeremymeng/cloazure-async {:local/root "modules/async"}
                       io.github.jeremymeng/cloazure-test {:local/root "modules/test"}}
-         :extra-paths ["examples/keyvault-secrets/src"
-                       "modules/core/test"
+         :extra-paths ["modules/core/test"
                        "modules/http-jdk/test"
                        "modules/identity/test"
                        "modules/identity-java/test"
@@ -68,9 +66,6 @@
   :emitter-drift {:extra-paths ["tools/src"]
                   :extra-deps {io.github.jeremymeng/cloazure-descriptor {:local/root "modules/descriptor"}}
                   :main-opts ["-m" "cloazure.dev.emitter-drift"]}
-
-  :facade {:deps {io.github.jeremymeng/cloazure-descriptor {:local/root "modules/descriptor"}}
-           :ns-default cloazure.descriptor.facade}
 
   ;; tools.build (build.clj):
   ;;   clojure -T:build jar :module core

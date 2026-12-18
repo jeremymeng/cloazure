@@ -2,8 +2,10 @@
   "Repository lint gate (docs/architecture.md §12).
 
     clojure -M:lint       clj-kondo, reflection warnings in module src/,
-                          service tests, the facade example and docs/demo.clj,
-                          plus cljfmt (.cljfmt.edn)
+                          services/*/test and docs/demo.clj, cljfmt check
+                          (.cljfmt.edn) over modules, services/*/test, tools,
+                          build.clj and docs/demo.clj, plus an :invalid-arity
+                          check against the golden generated facade
     clojure -M:lint fix   rewrite misformatted files with cljfmt"
   (:require [cljfmt.config :as config]
             [cljfmt.core :as cljfmt]
@@ -35,7 +37,6 @@
        (sort)))
 
 (def ^:private demo-file "docs/demo.clj")
-(def ^:private facade-root "examples/keyvault-secrets/src")
 
 (defn- lint-paths
   "Paths checked by clj-kondo and cljfmt."
@@ -43,7 +44,7 @@
   (existing (concat (map #(str "modules/" % "/src") modules)
                     (map #(str "modules/" % "/test") modules)
                     (service-test-dirs)
-                    [facade-root "tools/src" "tools/test" "build.clj" demo-file])))
+                    ["tools/src" "tools/test" "build.clj" demo-file])))
 
 (def ^:private cljfmt-options
   "Project cljfmt options from .cljfmt.edn, so CI matches editor formatting."
@@ -66,15 +67,19 @@
     (kondo/print! results)
     (zero? (+ (or error 0) (or warning 0)))))
 
+(def ^:private facade-fixture "modules/client/test/cloazure/facade_fixture")
+
 (defn- facade-arity-check
+  "Lints a consumer of the golden generated facade: kondo must accept the
+   three client-first arities and report a call without a client."
   []
-  (let [consumer (str "(ns facade-consumer (:require [cloazure.examples.keyvault.secrets.v7-6 :as kv]))\n"
+  (let [consumer (str "(ns facade-consumer (:require [cloazure.facade-fixture.keyvault.secrets.v7-6 :as kv]))\n"
                       "(kv/get-secret nil)\n"
                       "(kv/get-secret nil {})\n"
                       "(kv/get-secret nil {} {})\n"
                       "(kv/get-secret)\n")
         result (with-in-str consumer
-                 (kondo/run! {:lint [facade-root "-"] :filename "facade_consumer.clj"}))
+                 (kondo/run! {:lint [facade-fixture "-"] :filename "facade_consumer.clj"}))
         findings (filter #(#{:error :warning} (:level %)) (:findings result))]
     (if (= [{:type :invalid-arity :row 5}] (mapv #(select-keys % [:type :row]) findings))
       true
@@ -91,7 +96,7 @@
       (symbol)))
 
 (defn- reflection-loader
-  "A class loader that adds source roots that aren't on the :lint
+  "A class loader that adds the service test roots, which aren't on the :lint
    classpath, so their namespaces (and the fixtures they require) can load."
   ^DynamicClassLoader [roots]
   (let [loader (DynamicClassLoader. (.getContextClassLoader (Thread/currentThread)))]
@@ -100,17 +105,17 @@
     loader))
 
 (defn- reflection-warnings
-  "Loads module, service test and example namespaces, then docs/demo.clj,
+  "Loads every module source and service test namespace, then docs/demo.clj,
    and returns their reflection warnings. Loading only compiles definitions:
    tests aren't run, and fixtures and the demo defer Azure, credential and
    process work to function calls."
   []
   (let [out (StringWriter.)
         err (PrintWriter. out true)
-        extra-roots (conj (vec (service-test-dirs)) facade-root)]
-    (with-bindings {Compiler/LOADER (reflection-loader extra-roots)
+        test-roots (service-test-dirs)]
+    (with-bindings {Compiler/LOADER (reflection-loader test-roots)
                     #'*err* err}
-      (doseq [dir (concat (src-dirs) extra-roots)
+      (doseq [dir (concat (src-dirs) test-roots)
               ^File f (clojure-files dir)
               :when (not (str/ends-with? (.getName f) ".cljs"))]
         (require (file->ns (io/file dir) f)))
