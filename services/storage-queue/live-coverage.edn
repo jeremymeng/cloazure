@@ -1,0 +1,11 @@
+#{:service-get-queues
+  :queue-create
+  :queue-delete
+  :queue-get-properties
+  :queue-set-metadata
+  :queue-send-message
+  :queue-peek-messages
+  :queue-receive-messages
+  :queue-update-message
+  :queue-delete-message
+  :queue-clear}

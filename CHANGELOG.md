@@ -11,6 +11,10 @@ section, and uses it as the GitHub release notes. See
 
 ### Features Added
 
+- Azure Queue Storage (`storage.queue`, API `2026-04-06`) through the
+  generic client with Microsoft Entra ID, including marker paging, queue
+  metadata, and the message lifecycle.
+
 ### Breaking Changes
 
 ### Bugs Fixed
