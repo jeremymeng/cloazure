@@ -56,6 +56,8 @@
                      :decode (fn [page _] (typed-page page (client-lro/final-data (get-in page [:response :body]) nil)))}
                     {:success? (fn [status continuation]
                                  (invoke/declared-status? (get-in descriptor [:operations (page-op continuation)]) status))
+                     :read-body (fn [response continuation]
+                                  (client-paging/read-xml-page descriptor (page-op continuation) response))
                      :decode (fn [page continuation]
                                (let [op (page-op continuation)
                                      result (client-paging/decode-page descriptor op (:item-path paging) page key-style)]

@@ -1,0 +1,284 @@
+{
+  "auth": [
+    {
+      "scopes": [
+        "https://storage.azure.com/.default"
+      ],
+      "type": "oauth2"
+    }
+  ],
+  "clients": {
+    "fixture-client": {
+      "endpoint": {
+        "params": [],
+        "template": "https://example.test/items"
+      },
+      "name": "fixture-client",
+      "operations": [
+        "list-items"
+      ],
+      "params": [
+        {
+          "client-param": true,
+          "default": "2025-07-05",
+          "in": "header",
+          "name": "api-version",
+          "required": true,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "x-ms-version"
+        }
+      ],
+      "parent": null
+    }
+  },
+  "descriptor-version": 1,
+  "operations": {
+    "list-items": {
+      "body": {
+        "content-types": [
+          "application/xml"
+        ],
+        "mode": "param",
+        "param": {
+          "name": "page",
+          "required": false,
+          "type": {
+            "kind": "ref",
+            "name": "ItemPage"
+          }
+        }
+      },
+      "client": "fixture-client",
+      "deprecated": false,
+      "error": null,
+      "http": {
+        "method": "post",
+        "path": ""
+      },
+      "kind": "paging",
+      "lro": null,
+      "name": "list-items",
+      "paging": {
+        "continuation": {
+          "request-param": "marker",
+          "response": {
+            "in": "body",
+            "path": [
+              "nextMarker"
+            ]
+          }
+        },
+        "item-path": [
+          "pageItems"
+        ],
+        "next-link-op": null,
+        "next-link-path": null,
+        "next-link-reinject": []
+      },
+      "params": [
+        {
+          "client-param": true,
+          "name": "api-version"
+        },
+        {
+          "client-param": false,
+          "constant": "list",
+          "in": "query",
+          "name": "comp",
+          "required": true,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "comp"
+        },
+        {
+          "client-param": false,
+          "in": "query",
+          "name": "marker",
+          "required": false,
+          "style": null,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "marker"
+        },
+        {
+          "client-param": false,
+          "header-prefix": "x-ms-meta-",
+          "in": "header",
+          "name": "metadata",
+          "required": false,
+          "style": null,
+          "type": {
+            "kind": "dict",
+            "values": {
+              "kind": "string"
+            }
+          },
+          "wire": "x-ms-meta"
+        },
+        {
+          "client-param": false,
+          "in": "header",
+          "name": "at",
+          "required": false,
+          "style": null,
+          "type": {
+            "encoding": "rfc3339-fixed-width",
+            "kind": "datetime"
+          },
+          "wire": "x-ms-at"
+        }
+      ],
+      "responses": [
+        {
+          "content-types": [
+            "application/xml"
+          ],
+          "headers": [
+            {
+              "header-prefix": "x-ms-meta-",
+              "name": "metadata",
+              "type": {
+                "kind": "dict",
+                "values": {
+                  "kind": "string"
+                }
+              },
+              "wire": "x-ms-meta"
+            }
+          ],
+          "status": [
+            200
+          ],
+          "type": {
+            "kind": "ref",
+            "name": "ItemPage"
+          }
+        }
+      ],
+      "wire": "listItems"
+    }
+  },
+  "provenance": {
+    "emitter": "handwritten-v1",
+    "spec-commit": "0000000000000000000000000000000000000000",
+    "spec-directory": "fixtures/storage-xml",
+    "spec-repo": "cloazure/handwritten",
+    "tcgc": "not-generated",
+    "typespec-compiler": "not-generated"
+  },
+  "service": {
+    "api-version": "2025-07-05",
+    "api-versions": [
+      "2025-07-05"
+    ],
+    "id": "fixture.storage-xml",
+    "title": "Storage-style XML"
+  },
+  "types": {
+    "ItemPage": {
+      "additional-properties": null,
+      "base": null,
+      "discriminator": null,
+      "discriminator-value": null,
+      "kind": "model",
+      "name": "ItemPage",
+      "properties": [
+        {
+          "name": "endpoint",
+          "read-only": false,
+          "required": false,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "endpoint",
+          "xml": {
+            "attribute": true,
+            "name": "ServiceEndpoint"
+          }
+        },
+        {
+          "name": "page-items",
+          "read-only": false,
+          "required": false,
+          "type": {
+            "items": {
+              "kind": "int32"
+            },
+            "kind": "array"
+          },
+          "wire": "pageItems",
+          "xml": {
+            "item-name": "Item",
+            "name": "Items"
+          }
+        },
+        {
+          "name": "tags",
+          "read-only": false,
+          "required": false,
+          "type": {
+            "items": {
+              "kind": "string"
+            },
+            "kind": "array"
+          },
+          "wire": "tags",
+          "xml": {
+            "name": "Tag",
+            "unwrapped": true
+          }
+        },
+        {
+          "name": "metadata",
+          "read-only": false,
+          "required": false,
+          "type": {
+            "kind": "dict",
+            "values": {
+              "kind": "string"
+            }
+          },
+          "wire": "metadata",
+          "xml": {
+            "name": "Metadata"
+          }
+        },
+        {
+          "name": "expires",
+          "read-only": false,
+          "required": false,
+          "type": {
+            "encoding": "rfc3339-fixed-width",
+            "kind": "datetime"
+          },
+          "wire": "expires",
+          "xml": {
+            "name": "Expiry"
+          }
+        },
+        {
+          "name": "next-marker",
+          "read-only": false,
+          "required": false,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "nextMarker",
+          "xml": {
+            "name": "NextMarker"
+          }
+        }
+      ],
+      "subtypes": {},
+      "xml": {
+        "name": "EnumerationResults"
+      }
+    }
+  }
+}

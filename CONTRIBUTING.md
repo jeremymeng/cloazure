@@ -139,6 +139,10 @@ Run the drift check locally with authenticated `gh` using
 `clojure -M:emitter-drift`. Emitter changes can merge before the descriptors
 release exists; a red main run is expected until the default catches up.
 See [ADR 0022's amendment](docs/adr/0022-local-typespec-loading.md#amendment-default-toolchain-drift-2026-12-12).
+cloazure-descriptors pins only emitter commits reachable from `main`, so land
+emitter changes on `main` before a descriptors release needs them, even when
+service work stays on a feature branch
+([ADR 0022 amendment](docs/adr/0022-local-typespec-loading.md#amendment-emitter-pins-come-from-main-2026-12-19)).
 
 ## Releasing
 

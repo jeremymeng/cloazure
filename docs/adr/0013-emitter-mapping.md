@@ -1,5 +1,8 @@
 # ADR 0013: Emitter mapping of clients, operations, parameters and types
 
+**Amendment:** [ADR 0039](0039-storage-xml.md) adds XML mappings, route
+query literals, and Storage header bindings.
+
 - Status: accepted; paging, LRO, `api-version: all`, the output path and
   provenance are extended by [ADR 0015](0015-emitter-paging-lro-versions.md)
 - Date: 2026-12-11

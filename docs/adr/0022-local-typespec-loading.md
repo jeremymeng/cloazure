@@ -292,3 +292,21 @@ the release the root README names; other tests and docs refer to
 `default-ref`. Run the
 local-loading integration tests against the release. The check becomes green
 when the packed inputs match again.
+
+## Amendment: emitter pins come from `main` (2026-12-19)
+
+**Decision.** A cloazure-descriptors release pins only emitter commits that are
+reachable from cloazure `main`. That repository's CI fails when
+`toolchain/emitter.edn` names any other commit. Feature branches in cloazure
+(such as `feature/storage`) may carry service onboarding, but emitter, schema
+and runtime changes that a descriptors release needs land on `main` first.
+
+**Why.** Local loading compiles with the emitter that the selected release
+pins, so each cloazure version must be able to decode what that emitter
+writes. If a release pinned a feature-branch emitter and the branch never
+merged, cloazure `main` could not adopt that release or any later one, and the
+pin would vanish if the branch were deleted. Moving the emitter into
+cloazure-descriptors was rejected: it would remove this drift check, but every
+descriptor feature changes the emitter together with the schema and the
+runtime codec, and that would then need linked PRs and feature branches in
+both repositories.

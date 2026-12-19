@@ -1,5 +1,8 @@
 # ADR 0007: Service errors and Azure error body parsing
 
+**Amendment:** [ADR 0039](0039-storage-xml.md) adds Storage XML `<Error>`
+parsing. The `x-ms-error-code` header remains authoritative.
+
 - Status: accepted (reviewed by the user on 2026-12-11)
 - Date: 2026-12-11
 - Sources: [W1.5](https://github.com/jeremymeng/cloazure/issues/18),
