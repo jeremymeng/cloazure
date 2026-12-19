@@ -17,6 +17,9 @@ section, and uses it as the GitHub release notes. See
 
 ### Other Changes
 
+- The default cloazure-descriptors release is now `2026.12.5`, whose emitter
+  supports XML payloads and the other Storage protocol shapes (ADR 0039).
+
 ## 0.1.0-alpha.1 (2026-12-16)
 
 First alpha. The API may still change between alphas.
