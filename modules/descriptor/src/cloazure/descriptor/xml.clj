@@ -26,6 +26,21 @@
   [types item-type {:keys [item-name unwrapped]} tag]
   (or item-name (when unwrapped tag) (model-tag types item-type) "item"))
 
+(defn- text-wire
+  [properties]
+  (let [[p extra] (filter (fn [{:keys [type xml]}]
+                            (and (:unwrapped xml) (not (:attribute xml))
+                                 (not= :array (:kind (unwrap type)))))
+                          properties)]
+    (when extra
+      (throw (XMLStreamException. "An XML model can declare only one text property")))
+    (:wire p)))
+
+(defn- check-text-children
+  [text-wire children]
+  (when (and text-wire (seq children))
+    (throw (XMLStreamException. "Expected XML text, not child elements"))))
+
 (defn- text-value
   [v]
   (cond
@@ -39,6 +54,7 @@
 (defn- model-element
   [types tag definition value]
   (let [properties (:properties definition)
+        text-wire (text-wire properties)
         bindings (reduce
                   (fn [out {:keys [wire type xml] :as property}]
                     (if-let [entry (find value wire)]
@@ -46,6 +62,7 @@
                             v (val entry)]
                         (cond
                           (:attribute xml) (assoc-in out [:attrs tag] (text-value v))
+                          (= wire text-wire) (assoc out :text (text-value v))
                           (:unwrapped xml) (let [items (:items (unwrap type))]
                                              (update out :children into
                                                      (map #(element types items (item-tag types items xml tag) nil %) v)))
@@ -53,10 +70,12 @@
                       out))
                   {:tag tag :children []}
                   properties)
-        additional (apply dissoc value (map :wire properties))]
-    (update bindings :children into
-            (map (fn [[k v]] (element types (:additional-properties definition) k nil v)))
-            (sort-by key additional))))
+        additional (apply dissoc value (map :wire properties))
+        result (update bindings :children into
+                       (map (fn [[k v]] (element types (:additional-properties definition) k nil v)))
+                       (sort-by key additional))]
+    (check-text-children text-wire (:children result))
+    result))
 
 (defn- element
   [types type tag xml value]
@@ -96,8 +115,10 @@
         nodes))
 
 (defn- model-value
-  [types definition {:keys [attrs children]}]
+  [types definition {:keys [attrs children text]}]
   (let [properties (:properties definition)
+        text-wire (text-wire properties)
+        _ (check-text-children text-wire children)
         groups (group-by :tag children)
         known-tags (into #{} (keep (fn [{:keys [type xml] :as p}]
                                      (when-not (:attribute xml)
@@ -123,6 +144,7 @@
                     items (:items (unwrap type))]
                 (cond
                   (:attribute xml) (if-let [v (get attrs tag)] (assoc out wire v) out)
+                  (= wire text-wire) (assoc out wire text)
                   (:unwrapped xml) (let [item-tag (item-tag types items xml tag)]
                                      (assoc out wire (array-value types items item-tag (get groups item-tag))))
                   :else (if-let [node (one (get groups tag))]
