@@ -19,11 +19,17 @@ model Item {
   @Xml.name("Timestamp") @encode("rfc3339-fixed-width") expires: utcDateTime;
 }
 
+model StringEncoded {
+  @Xml.attribute @Xml.name("Encoded") encoded?: boolean;
+  @Xml.unwrapped content?: string;
+}
+
 @Xml.name("EnumerationResults")
 model Page {
   @pageItems @Xml.name("Entries") @encodedName("application/json", "items") entries: Item[];
   @Xml.unwrapped @Xml.name("Label") labels?: string[];
   @Xml.name("Notes") notes?: string[];
+  @Xml.name("Prefix") prefix?: StringEncoded;
   @continuationToken @Xml.name("NextMarker") @encodedName("application/json", "next") marker?: string;
 }
 
@@ -44,13 +50,15 @@ op download(): {
 `, { "api-version": "1" }, XmlTester);
     const page = descriptor.types.Page;
     const item = descriptor.types.Item;
+    const encoded = descriptor.types.StringEncoded;
     expect(page).toMatchObject({ kind: "model", xml: { name: "EnumerationResults" } });
     expect(item).toMatchObject({ kind: "model", xml: { name: "Entry" } });
-    if (page.kind !== "model" || item.kind !== "model") throw new Error("Expected models");
+    if (page.kind !== "model" || item.kind !== "model" || encoded.kind !== "model") throw new Error("Expected models");
     expect(page.properties).toMatchObject([
       { wire: "items", xml: { name: "Entries", "item-name": "Entry" }, type: { kind: "array" } },
       { wire: "labels", xml: { name: "Label", unwrapped: true }, type: { kind: "array" } },
       { wire: "notes", xml: { name: "Notes", "item-name": "string" }, type: { kind: "array" } },
+      { wire: "prefix", xml: { name: "Prefix" }, type: { kind: "ref", name: "StringEncoded" } },
       { wire: "next", xml: { name: "NextMarker" } },
     ]);
     expect(page.properties[1].xml).not.toHaveProperty("item-name");
@@ -58,6 +66,10 @@ op download(): {
       { wire: "id", xml: { name: "Id", attribute: true } },
       { wire: "metadata", xml: { name: "Metadata" }, type: { kind: "dict", values: { kind: "string" } } },
       { wire: "expires", type: { kind: "datetime", encoding: "rfc3339-fixed-width" } },
+    ]);
+    expect(encoded.properties).toMatchObject([
+      { wire: "encoded", xml: { name: "Encoded", attribute: true }, type: { kind: "boolean" } },
+      { wire: "content", xml: { unwrapped: true }, type: { kind: "string" } },
     ]);
     const list = descriptor.operations.list;
     expect(list.responses[0]["content-types"]).toEqual(["application/xml"]);

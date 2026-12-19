@@ -17,10 +17,13 @@ an on-client header with a version-specific default.
 ## Decision
 
 - Extend descriptor v1 additively. Model and property XML names, scalar
-  attributes, wrapped and unwrapped arrays, and record-like dictionaries with
-  dynamic child elements are described separately from JSON. The model codec
+  attributes, unwrapped scalar text, wrapped and unwrapped arrays, and
+  record-like dictionaries with dynamic child elements are described
+  separately from JSON. The model codec
   maps XML to the same logical wire keys, types and Malli schemas. XML
   namespaces, mixed text/element content, and `xsi:nil` are not modeled.
+  Unwrapped scalar text can coexist with attributes on the same element,
+  preserving File Share's `StringEncoded` value and flag as separate fields.
 - Use the JDK's StAX implementation without a new runtime dependency. Disable
   DTD and external entity processing and reject documents that declare a
   DTD. Bound XML nesting. Malformed typed bodies are codec faults; malformed
