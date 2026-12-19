@@ -203,6 +203,19 @@
           }
         },
         {
+          "name": "prefix",
+          "read-only": false,
+          "required": false,
+          "type": {
+            "kind": "ref",
+            "name": "StringEncoded"
+          },
+          "wire": "prefix",
+          "xml": {
+            "name": "Prefix"
+          }
+        },
+        {
           "name": "page-items",
           "read-only": false,
           "required": false,
@@ -278,6 +291,46 @@
       "subtypes": {},
       "xml": {
         "name": "EnumerationResults"
+      }
+    },
+    "StringEncoded": {
+      "additional-properties": null,
+      "base": null,
+      "discriminator": null,
+      "discriminator-value": null,
+      "kind": "model",
+      "name": "StringEncoded",
+      "properties": [
+        {
+          "name": "encoded",
+          "read-only": false,
+          "required": false,
+          "type": {
+            "kind": "boolean"
+          },
+          "wire": "encoded",
+          "xml": {
+            "attribute": true,
+            "name": "Encoded"
+          }
+        },
+        {
+          "name": "content",
+          "read-only": false,
+          "required": false,
+          "type": {
+            "kind": "string"
+          },
+          "wire": "content",
+          "xml": {
+            "name": "content",
+            "unwrapped": true
+          }
+        }
+      ],
+      "subtypes": {},
+      "xml": {
+        "name": "StringEncoded"
       }
     }
   }

@@ -101,6 +101,25 @@
         {:keys [body]} (codec/encode-request d :list-items {} {:page value})]
     (is (= value (codec/decode-response d :list-items {:status 200 :body body})))))
 
+(deftest xml-unwrapped-scalar-with-attribute
+  (let [d (fixture "storage-xml.json")
+        decode (fn [prefix]
+                 (codec/decode-response d :list-items
+                                        {:status 200 :body (str "<EnumerationResults>" prefix "</EnumerationResults>")}))
+        encode (fn [prefix] (:body (codec/encode-request d :list-items {} {:page {:prefix prefix}})))]
+    (is (= {:encoded true :content "%20a&b"}
+           (:prefix (decode "<Prefix Encoded=\"true\">%20a&amp;b</Prefix>"))))
+    (is (= {:encoded false :content " \t "}
+           (:prefix (decode "<Prefix Encoded=\"false\"> \t </Prefix>"))))
+    (is (= {:content ""} (:prefix (decode "<Prefix/>"))))
+    (is (not (contains? (decode "") :prefix)))
+    (is (= "<EnumerationResults><Prefix Encoded=\"false\">a&amp;b&#xD;</Prefix></EnumerationResults>"
+           (encode {:encoded false :content "a&b\r"})))
+    (is (= :invalid-xml
+           (reason #(decode "<Prefix Encoded=\"true\">value<Unexpected/></Prefix>"))))
+    (is (= :invalid-xml
+           (reason #(encode {:content "value" "Unexpected" "child"}))))))
+
 (deftest integer-boundaries
   (let [d (fixture "codec-edge-cases.json")
         t (fn [k] {:kind k})
