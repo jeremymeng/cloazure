@@ -19,6 +19,7 @@ on:
   pull_request:
     paths:
       - .github/workflows/release.yml
+      - .github/scripts/with-backoff.sh
       - build.clj
       - deps.edn
       - CHANGELOG.md
@@ -88,7 +89,21 @@ jobs:
             ~/.m2/repository
             ~/.gitlibs
           key: clj-release-${{ hashFiles('deps.edn', 'modules/*/deps.edn') }}
-          restore-keys: clj-release-
+          # ci.yml's test job warms clj-test-<hash> on main (same hash inputs
+          # and order) and runs -T:build jar-all, so prefer its matching cache
+          # over an older release cache.
+          restore-keys: |
+            clj-test-${{ hashFiles('deps.edn', 'modules/*/deps.edn', 'spec/descriptor/deps.edn') }}
+            clj-release-
+            clj-test-
+      # Only dependency resolution is retried; the checks and builds below run
+      # once, offline from the resolved ~/.m2, so their failures stay visible.
+      - name: Resolve build dependencies (retried with backoff)
+        run: |
+          .github/scripts/with-backoff.sh clojure -P -T:build
+          for module in modules/*/; do
+            (cd "$module" && "$GITHUB_WORKSPACE/.github/scripts/with-backoff.sh" clojure -P)
+          done
       - name: Check the version and CHANGELOG.md
         env:
           VERSION: ${{ steps.version.outputs.version }}
@@ -150,6 +165,9 @@ jobs:
         if: steps.credentials.outputs.configured == 'true'
         with:
           cli: ${{ env.CLOJURE_CLI_VERSION }}
+      - name: Resolve build dependencies (retried with backoff)
+        if: steps.credentials.outputs.configured == 'true'
+        run: .github/scripts/with-backoff.sh clojure -P -T:build
       - name: Deploy every module (clojure -T:build deploy-all)
         if: steps.credentials.outputs.configured == 'true'
         run: clojure -T:build deploy-all :version "\"$VERSION\"" :prebuilt true
