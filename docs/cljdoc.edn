@@ -9,6 +9,7 @@
   ["Key Vault Secrets" {:file "docs/services/keyvault-secrets.md"}]
   ["App Configuration" {:file "docs/services/appconfig.md"}]
   ["Queue Storage" {:file "docs/services/storage-queue.md"}]
+  ["File Share Storage" {:file "docs/services/storage-fileshare.md"}]
   ["Resource Manager: Resources" {:file "docs/services/arm-resources.md"}]
   ["Load Testing" {:file "docs/services/loadtesting.md"}]
   ["Architecture" {:file "docs/architecture.md"}]
@@ -22,6 +23,7 @@
                     ["Key Vault Secrets" {:file "docs/services/keyvault-secrets.md"}]
                     ["App Configuration" {:file "docs/services/appconfig.md"}]
                     ["Queue Storage" {:file "docs/services/storage-queue.md"}]
+                    ["File Share Storage" {:file "docs/services/storage-fileshare.md"}]
                     ["Resource Manager: Resources" {:file "docs/services/arm-resources.md"}]
                     ["Load Testing" {:file "docs/services/loadtesting.md"}]]}
  io.github.jeremymeng/cloazure-identity

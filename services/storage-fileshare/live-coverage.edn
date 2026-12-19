@@ -1,0 +1,13 @@
+#{:share-create
+  :share-get-properties
+  :directory-create
+  :directory-get-properties
+  :directory-set-metadata
+  :directory-list-files-and-directories-segment
+  :directory-delete
+  :file-create
+  :file-get-properties
+  :file-set-metadata
+  :file-upload-range
+  :file-download
+  :file-delete}
