@@ -4,6 +4,7 @@
    decodes wire pages with the model codec. Use it through
    cloazure.client/pages, items, page-async and page-fn."
   (:require [cloazure.core.anomaly :as anomaly :refer [fail!]]
+            [cloazure.core.serde.xml :as xml]
             [cloazure.descriptor.codec :as codec]))
 
 (set! *warn-on-reflection* true)
@@ -101,15 +102,24 @@
   (with-meta {:items items :continuation continuation :body body}
     {:cloazure/response (select-keys response [:status :headers])}))
 
+(defn ^:no-doc read-xml-page
+  "Supplies logical wire data to core paging when the response uses XML."
+  [descriptor op {:keys [status headers body]}]
+  (let [declared (codec/declared-response descriptor op status)]
+    (when (xml/media? (codec/response-content-type declared headers))
+      [(codec/xml-wire-body descriptor (:type declared) body)])))
+
 (defn decode-page
   "Decodes a core page that operation op returned into
    {:items [decoded items] :continuation string-or-nil :body decoded-page},
    with :cloazure/response {:status :headers} metadata. item-path is the
    paged operation's wire item path."
-  [descriptor op item-path {:keys [response continuation]} key-style]
-  (let [body (codec/decode-response descriptor op response {:keys key-style})
-        declared (some #(when (some #{(:status response)} (:status %)) %)
-                       (get-in descriptor [:operations op :responses]))
+  [descriptor op item-path {:keys [response continuation body]} key-style]
+  (let [declared (codec/declared-response descriptor op (:status response))
+        opts (cond-> {:keys key-style}
+               (xml/media? (codec/response-content-type declared (:headers response)))
+               (assoc ::codec/xml-wire body))
+        body (codec/decode-response descriptor op response opts)
         items (when (map? body)
                 (get-in body (item-keys descriptor (:type declared) item-path key-style)))]
     (client-page (if (sequential? items) (vec items) []) continuation body response)))

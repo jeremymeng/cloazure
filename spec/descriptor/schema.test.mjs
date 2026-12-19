@@ -120,7 +120,7 @@ function* walk(node) {
 test("fixtures cover every TypeRef, encoding, format and strategy", () => {
   assert.deepEqual(files, [
     "arm-resource-group-mini.json", "codec-edge-cases.json", "kv-secrets-mini.json",
-    "lro-operation-location.json", "paging-continuation.json", "paging-next-link.json", "polymorphic.json",
+    "lro-operation-location.json", "paging-continuation.json", "paging-next-link.json", "polymorphic.json", "storage-xml.json",
   ]);
   const nodes = [...fixtures.values()].flatMap((descriptor) => [...walk(descriptor)]);
   const covers = (key, values) => {
@@ -130,7 +130,7 @@ test("fixtures cover every TypeRef, encoding, format and strategy", () => {
   covers("kind", ["string", "boolean", "int32", "int64", "uint64", "integer", "safeint", "float32", "float64", "decimal",
     "bytes", "datetime", "date", "time", "duration", "array", "dict", "ref", "union", "constant",
     "nullable", "unknown", "model", "enum", "basic", "paging", "lro", "lro-paging"]);
-  covers("encoding", ["base64", "base64url", "binary", "rfc3339", "rfc7231", "unix-timestamp",
+  covers("encoding", ["base64", "base64url", "binary", "rfc3339", "rfc3339-fixed-width", "rfc7231", "unix-timestamp",
     "iso8601", "seconds", "milliseconds"]);
   covers("wire-type", ["integer", "float"]);
   covers("format", ["uri", "uuid", "url", "eTag", "armId"]);

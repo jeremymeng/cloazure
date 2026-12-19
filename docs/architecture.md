@@ -126,8 +126,8 @@ Helpers: `cloazure.core.future/{then, catch, all, delay}` keep policy code reada
   `{:cognitect.anomalies/category :cognitect.anomalies/not-found, :cognitect.anomalies/message "...", :status 404, :error-code "SecretNotFound", :headers {...}, :body {...}, :request-id "...", :cloazure/response <raw response>}`.
   Keywords only; no dependency on the anomalies library.
 - Category mapping: 400/422 → `incorrect`, 401/403 → `forbidden`, 404 → `not-found`, 409/412 → `conflict`, 429/503 → `busy`, other 5xx → `fault`, 501 → `unsupported`, connect/DNS/timeout → `unavailable`, cancellation → `interrupted`.
-- The Azure error body (`{"error":{"code","message","details"}}`, including OData/ARM variants) is parsed into `:error-code`, `:cognitect.anomalies/message` and kebab-cased `:error`.
-- `cloazure.core.errors/response->ex-info` builds it (ADR 0007). `:error-code` prefers the `x-ms-error-code` header over the body. `:body` is the decoded body (JSON with wire-name string keys, or text). A 401's `www-authenticate` is parsed into `:www-authenticate`. `:cloazure/retry-skipped` from the response (ADR 0005) is kept. The `ex-message` is `"HTTP <status> <error-code>: <message>"`.
+- Azure JSON error bodies (including OData/ARM variants) and Storage XML `<Error>` documents are parsed into `:error-code`, `:cognitect.anomalies/message` and kebab-cased `:error`.
+- `cloazure.core.errors/response->ex-info` builds it (ADR 0007). `:error-code` prefers the `x-ms-error-code` header over the body. `:body` is the decoded body (JSON or Storage XML with wire-name string keys, or text). A 401's `www-authenticate` is parsed into `:www-authenticate`. `:cloazure/retry-skipped` from the response (ADR 0005) is kept. The `ex-message` is `"HTTP <status> <error-code>: <message>"`.
 - Async: the `CompletableFuture` completes exceptionally with the same `ex-info`; `deref` unwraps `ExecutionException` to the original. The core.async adapter puts the exception object on the channel, following the common `<?` convention.
 - Opt-out: `{:throw? false}` per call returns error responses as data instead of throwing. It is not needed for declared outcomes. `az/exists?` returns `true` for 204 and `false` for 404 on compatible descriptor HEAD operations, and always throws for undeclared statuses ([ADR 0036](adr/0036-declared-non-2xx-responses.md)).
 - Unknown names (operations, request parameters, model properties in either `:keys` mode, client, endpoint and client parameters, sub-clients and option keys) still fail as `incorrect` with their usual reason and path. When some valid names are close, the message ends with `; did you mean :get-secret?` and `ex-data` has them under `:cloazure/suggestions`. A name is close when its case-insensitive optimal-string-alignment distance is at most max(1, ⌊n/3⌋) for an unknown name of length n; only the closest names are kept (ties, at most three, sorted). Nothing is auto-corrected ([ADR 0037](adr/0037-did-you-mean-hints.md)).
@@ -159,7 +159,7 @@ JSON via `jsonista` (fast, Jackson-based). **Keys follow Clojure convention: unq
 - **Escape hatch:** `:keys :wire` (client option or per-call `:opts`) returns and accepts raw wire-name keywords. `:return :raw` returns the undecoded response (see 7).
 - **Unqualified, not namespaced** keys (`:display-name`, not `:keyvault.secret/display-name`), matching aws-api/most data APIs and keeping destructuring simple. Pipeline/meta keys we own use the `:cloazure/` namespace.
 
-Also supported: XML (needed for Blob later; not v0), binary/stream, and form encoding.
+Also supported: descriptor-driven XML via JDK StAX (DTD and external entities disabled), binary/stream, and form encoding. XML mapping is separate from JSON and translates to the same logical wire keys; Storage header versions, metadata prefixes and fixed-width datetimes also use the descriptor ([ADR 0039](adr/0039-storage-xml.md)).
 
 ### 4.7 Paging and LRO engines
 The engines live in core and **do not know about clients or descriptors' Clojure form**. Each takes:
@@ -167,7 +167,7 @@ The engines live in core and **do not know about clients or descriptors' Clojure
 - the plain `paging` / `lro` metadata map from the descriptor (wire paths; `cloazure-descriptor-spec.md` §6–7);
 - the initial wire request.
 
-Model decoding happens in the client after the engine returns raw pages or the final response.
+Model decoding happens in the client after the engine returns raw pages or the final response. For descriptor XML pages, the client supplies a reader that projects XML to the logical wire keys used by the engine, so item and continuation paths stay format-independent.
 - **Paging** ([ADR 0023](adr/0023-paging-engine.md)): `cloazure.core.paging/pages` returns a lazy, unchunked seq of wire pages, and `page-async` returns a `CompletableFuture` of one page at a string continuation (the next link or token). The client wraps them as `az/pages`, `az/items`, `az/page-async` and `az/page-fn` (a `cloazure.async/items-chan` page supplier), decoding each page with the codec.
   - `az/pages-reducible` and `az/items-reducible` also support `into`, `transduce` and `reduce` with an initial value. They make fresh requests on each traversal and stop before the next page when the reducing function returns `reduced`.
 - **LRO** ([ADR 0024](adr/0024-lro-engine.md)): `cloazure.core.lro` keeps the polling state as plain data and a `Poller` record offers `poll-async`, `wait-async`, `status`, `done?`, `result` and `resume-token`.

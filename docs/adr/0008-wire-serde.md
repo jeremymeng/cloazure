@@ -1,5 +1,8 @@
 # ADR 0008: Wire serde (JSON, form and scalar codecs)
 
+**Amendment:** [ADR 0039](0039-storage-xml.md) adds secure StAX XML and the
+`rfc3339-fixed-width` scalar encoding.
+
 - Status: accepted (reviewed by the user on 2026-12-11, after a cross-SDK
   review; see "Review outcome")
 - Date: 2026-12-11

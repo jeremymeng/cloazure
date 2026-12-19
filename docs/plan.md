@@ -286,7 +286,8 @@ Design: `cloazure-architecture.md` (cited as **A§n**). Descriptor contract: `cl
 ## Post-v0 backlog
 - **Credentials:** `client-secret`/`env` (reuse the `entra` namespace from W2.4), client-certificate, interactive/device-code (MSAL4J or pure).
 - **Auth:** App Configuration HMAC/connection strings; SAS/key credentials.
-- **Formats and services:** XML serde + Storage Blob; Event Grid/CloudEvents.
+- **Storage, Entra ID only:** shared XML/protocol infrastructure ([WStorage.2](https://github.com/jeremymeng/cloazure/issues/148), [ADR 0039](adr/0039-storage-xml.md)), then Queue, File Share, Blob, and Data Lake service onboarding. SAS, Shared Key, multipart, quick query, and large-upload helpers remain out of scope.
+- **Other services and formats:** Event Grid/CloudEvents.
 - **Other:** ETag/conditional-request helpers; sovereign-cloud audiences; Clojars descriptor jars; AOT static `defservice` namespaces.
 
 ## Decisions log

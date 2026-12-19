@@ -22,13 +22,16 @@
             [cloazure.core.serde.form :as form]
             [cloazure.core.serde.json :as json]
             [cloazure.core.serde.scalar :as scalar]
+            [cloazure.core.serde.xml :as xml]
             [cloazure.core.suggest :as suggest]
-            [cloazure.core.util :as util])
+            [cloazure.core.util :as util]
+            [cloazure.descriptor.xml :as descriptor-xml])
   (:import (clojure.lang BigInt ExceptionInfo IObj Ratio)
            (java.io InputStream)
            (java.math BigDecimal BigInteger)
            (java.nio.charset StandardCharsets)
-           (java.util HexFormat)))
+           (java.util HexFormat)
+           (javax.xml.stream XMLStreamException)))
 
 (set! *warn-on-reflection* true)
 
@@ -511,15 +514,18 @@
 (def ^:private delimiters
   {:csv "," :ssv " " :tsv "\t" :pipes "|" :multi ","})
 
+(defn- wire-string
+  [wire path]
+  (cond
+    (string? wire) wire
+    (boolean? wire) (str wire)
+    (number? wire) (scalar/wire-string wire)
+    :else (incorrect! :not-scalar path "Parameter values must encode to a string, number or boolean")))
+
 (defn- param-string
   "An encoded scalar as a header, query or path string."
   [ctx type-ref value path]
-  (let [wire (encode ctx type-ref value path)]
-    (cond
-      (string? wire) wire
-      (boolean? wire) (str wire)
-      (number? wire) (scalar/wire-string wire)
-      :else (incorrect! :not-scalar path "Parameter values must encode to a string, number or boolean"))))
+  (wire-string (encode ctx type-ref value path) path))
 
 (defn- param-strings
   "A parameter value as a vector of strings (array items) or a single string."
@@ -600,6 +606,25 @@
   (let [strings (param-strings ctx type value path)]
     (if (vector? strings) (str/join "," strings) strings)))
 
+(defn- add-header
+  [headers name value path]
+  (when (contains? headers name)
+    (incorrect! :ambiguous-key path "More than one value for a case-insensitive HTTP header"))
+  (assoc headers name value))
+
+(defn- encode-headers
+  [ctx headers {:keys [wire type header-prefix] :as param} value path]
+  (if header-prefix
+    (reduce-kv
+     (fn [headers suffix v]
+       (let [header (util/lower-case (str header-prefix suffix))
+             path (conj path suffix)]
+         (when-not (re-matches #"[!#$%&'*+.^_`|~0-9A-Za-z-]+" suffix)
+           (incorrect! :invalid-header-name path "Header collection keys must be non-empty HTTP tokens"))
+         (add-header headers header (wire-string v path) path)))
+     headers (encode ctx type value path))
+    (add-header headers (util/lower-case wire) (header-value ctx param value path) path)))
+
 (defn- expand
   [template values]
   (str/replace template #"\{([^{}]+)\}" (fn [[_ wire]] (get values wire ""))))
@@ -636,6 +661,13 @@
   [value]
   (or (bytes? value) (string? value) (instance? InputStream value) (fn? value)))
 
+(defn- encode-xml-body
+  [ctx type-ref wire path]
+  (try
+    (descriptor-xml/encode-wire (:types ctx) type-ref wire)
+    (catch XMLStreamException _
+      (incorrect! :invalid-xml path "Could not write the XML request body"))))
+
 (defn- encode-body
   "Serializes an encoded request body for its media type."
   [ctx type-ref value content-type path]
@@ -647,6 +679,9 @@
         (mismatch! ctx path "Binary bodies must be a byte array, String, InputStream or (fn [] InputStream)"))
 
       (json-media? media) (json/encode-string (encode ctx type-ref value path))
+
+      (and (xml/media? media) (descriptor-xml/model-tag (:types ctx) type-ref))
+      (encode-xml-body ctx type-ref (encode ctx type-ref value path) path)
 
       (= "application/x-www-form-urlencoded" media)
       (let [wire (encode ctx type-ref value path)]
@@ -660,11 +695,32 @@
       :else (fail! anomaly/unsupported :unsupported-media-type path
                    (str "Unsupported request content type " content-type)))))
 
+(defn ^:no-doc declared-response
+  "Finds the response descriptor for an operation and HTTP status."
+  [descriptor op status]
+  (some #(when (some #{status} (:status %)) %)
+        (get-in descriptor [:operations op :responses])))
+
+(defn ^:no-doc response-content-type
+  "Selects the response media type, using a sole declared XML type if omitted."
+  [declared headers]
+  (or (get headers "content-type")
+      (let [types (:content-types declared)]
+        (when (and (= 1 (count types)) (xml/media? (first types))) (first types)))))
+
+(defn ^:no-doc xml-wire-body
+  "Reads XML into the logical wire map also used by paging."
+  [descriptor type-ref wire-body]
+  (try
+    (descriptor-xml/decode-wire (:types descriptor) type-ref (body/->bytes wire-body))
+    (catch XMLStreamException _
+      (fault! :invalid-xml [] "Could not read the XML response body"))))
+
 (defn decode-body
   "Decodes a wire response body (any ADR 0002 body) per a descriptor TypeRef.
    A nil type returns nil and closes a stream body. Binary bytes return an
    InputStream (the caller closes it); text/* bodies of string type return the
-   text; others are read as JSON with exact decimals. content-type is the
+   text; XML media types use XML metadata, and JSON is read with exact decimals. content-type is the
    response's content-type header, or nil."
   ([descriptor type-ref wire-body content-type]
    (decode-body descriptor type-ref wire-body content-type nil))
@@ -675,6 +731,8 @@
        (nil? type-ref) (do (body/close! wire-body)
                            nil)
        (binary-type? type-ref) (body/input-stream wire-body)
+       (and (xml/media? media) (descriptor-xml/model-tag (:types ctx) type-ref))
+       (decode (assoc ctx :text? true) type-ref (xml-wire-body descriptor type-ref wire-body) [])
        (and media (not (json-media? media)) (text-type? type-ref))
        (when-let [bs (body/->bytes wire-body)]
          (String. ^bytes bs StandardCharsets/UTF_8))
@@ -776,7 +834,7 @@
            :path (assoc-in parts [:path wire] (path-string ctx param value path))
            :endpoint (assoc-in parts [:endpoint wire] (param-string ctx type value path))
            :query (assoc-in parts [:query wire] (query-value ctx param value path))
-           :header (assoc-in parts [:headers (util/lower-case wire)] (header-value ctx param value path))
+           :header (update parts :headers #(encode-headers ctx % param value path))
            :body-property (assoc-in parts [:body-properties wire] (encode-member ctx type value path))
            (incorrect! :unsupported-location path (str "Unsupported parameter location " (pr-str in)))))))
    {:path {} :endpoint {} :query {} :headers {} :body-properties {}}
@@ -856,9 +914,10 @@
            properties (:body-properties (encode-params body-ctx (spread-params body-ctx body (filter body-property? params))
                                                        request client-params))
            wire-body (cond
-                       spread? (encode-body body-ctx {:kind :unknown}
-                                            (spread-body body-ctx (:type body) properties request)
-                                            content-type [])
+                       spread? (let [wire (spread-body body-ctx (:type body) properties request)]
+                                 (if (xml/media? content-type)
+                                   (encode-xml-body ctx (:type body) wire [])
+                                   (encode-body body-ctx {:kind :unknown} wire content-type [])))
                        body-value (encode-body body-ctx (:type body-param) (first body-value) content-type
                                                [(:name body-param)])
                        :else ::none)]
@@ -874,18 +933,27 @@
 
 ;; Responses --------------------------------------------------------------------
 
-(defn- decode-headers
-  [ctx declared headers]
-  (reduce (fn [out {:keys [wire type] :as header}]
-            (let [k (field-key ctx header)]
-              (if-let [s (get headers (util/lower-case wire))]
-                (assoc out k (let [type-ref (unwrap-nullable type)]
-                               (if (= :array (:kind type-ref))
-                                 (mapv #(decode ctx (:items type-ref) (str/trim %) [k])
-                                       (str/split s #","))
-                                 (decode ctx type-ref s [k]))))
-                out)))
-          {} declared))
+(defn ^:no-doc decode-headers
+  "Decodes declared header values from a normalized wire header map."
+  [descriptor declared headers opts]
+  (let [ctx (assoc (context descriptor opts :decode) :text? true)]
+    (reduce (fn [out {:keys [wire type header-prefix] :as header}]
+              (let [k (field-key ctx header)]
+                (if header-prefix
+                  (let [prefix (util/lower-case header-prefix)
+                        entries (into {} (keep (fn [[name value]]
+                                                 (when (and (str/starts-with? name prefix) (> (count name) (count prefix)))
+                                                   [(subs name (count prefix)) value])))
+                                      headers)]
+                    (if (seq entries) (assoc out k (decode ctx type entries [k])) out))
+                  (if-let [s (get headers (util/lower-case wire))]
+                    (assoc out k (let [type-ref (unwrap-nullable type)]
+                                   (if (= :array (:kind type-ref))
+                                     (mapv #(decode ctx (:items type-ref) (str/trim %) [k])
+                                           (str/split s #","))
+                                     (decode ctx type-ref s [k]))))
+                    out))))
+            {} declared)))
 
 (defn decode-response
   "Decodes a wire response {:status :headers :body} for an operation into its
@@ -903,12 +971,14 @@
   ([descriptor op {:keys [status headers] :as response} opts]
    (let [ctx (context descriptor opts :decode)
          operation (operation! descriptor op)
-         declared (or (some #(when (some #{status} (:status %)) %) (:responses operation))
+         declared (or (declared-response descriptor (:name operation) status)
                       (incorrect! :undeclared-status [:status] "Status is not a declared response"))
-         result (decode-body descriptor (:type declared) (:body response)
-                             (get headers "content-type") opts)]
+         result (if-let [preparsed (find opts ::xml-wire)]
+                  (decode (assoc ctx :text? true) (:type declared) (val preparsed) [])
+                  (decode-body descriptor (:type declared) (:body response)
+                               (response-content-type declared headers) opts))]
      (if (instance? IObj result)
        (vary-meta result assoc
-                  :cloazure/headers (decode-headers (assoc ctx :text? true) (:headers declared) headers)
+                  :cloazure/headers (decode-headers descriptor (:headers declared) headers opts)
                   :cloazure/response (select-keys response [:status :headers]))
        result))))
