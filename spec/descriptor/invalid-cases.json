@@ -62,5 +62,8 @@
   {"name":"require union variants","fixture":"codec-edge-cases.json","path":["types","EdgeTypes","properties",25,"type","variants"],"value":[]},
   {"name":"reject mismatched enum wire family","fixture":"codec-edge-cases.json","path":["types","Priority","values",0,"value"],"value":"one"},
   {"name":"reject non-kebab property name","fixture":"polymorphic.json","path":["types","Pet","properties",0,"name"],"value":"petKind"},
-  {"name":"reject unknown model field","fixture":"polymorphic.json","path":["types","Pet","flatten"],"value":true}
+  {"name":"reject unknown model field","fixture":"polymorphic.json","path":["types","Pet","flatten"],"value":true},
+  {"name":"reject header prefix on a non-header parameter","fixture":"storage-xml.json","path":["operations","list-items","params",3,"in"],"value":"query"},
+  {"name":"reject header prefix on a scalar response header","fixture":"storage-xml.json","path":["operations","list-items","responses",0,"headers",0,"type"],"value":{"kind":"string"}},
+  {"name":"reject unknown XML property field","fixture":"storage-xml.json","path":["types","ItemPage","properties",0,"xml","namespace"],"value":"example"}
 ]

@@ -1,0 +1,21 @@
+{:descriptor "storage-xml.json"
+ :examples
+ [{:name "XML body with arrays, an attribute, metadata and fixed-width datetime"
+   :operation "list-items"
+   :client-params {}
+   :request {:at #cloazure/instant "2025-01-01T00:00:00.123456789Z"
+             :metadata {"Owner" "test"}
+             :page {:endpoint "https://example.test/?a=1&b=2"
+                    :page-items [1 2] :tags ["a<b" ""] :metadata {"Owner" "A&B"}
+                    :expires #cloazure/instant "2025-01-01T00:00:00Z" :next-marker "next"}}
+   :wire-request {:method :post :url "https://example.test/items" :query {"comp" "list"}
+                  :headers {"content-type" "application/xml" "x-ms-version" "2025-07-05"
+                            "x-ms-at" "2025-01-01T00:00:00.1234567Z" "x-ms-meta-owner" "test"}
+                  :body "<EnumerationResults ServiceEndpoint=\"https://example.test/?a=1&amp;b=2\"><Items><Item>1</Item><Item>2</Item></Items><Tag>a&lt;b</Tag><Tag></Tag><Metadata><Owner>A&amp;B</Owner></Metadata><Expiry>2025-01-01T00:00:00.0000000Z</Expiry><NextMarker>next</NextMarker></EnumerationResults>"}
+   :wire-response {:status 200 :headers {"content-type" "application/xml" "x-ms-meta-owner" "test"}
+                   :body "<EnumerationResults ServiceEndpoint=\"https://example.test/?a=1&amp;b=2\"><Items><Item>1</Item><Item>2</Item></Items><Tag>a&lt;b</Tag><Tag/><Metadata><Owner>A&amp;B</Owner></Metadata><Expiry>2025-01-01T00:00:00.0000000Z</Expiry><NextMarker>next</NextMarker></EnumerationResults>"}
+   :result {:endpoint "https://example.test/?a=1&b=2"
+            :page-items [1 2] :tags ["a<b" ""] :metadata {"Owner" "A&B"}
+            :expires #cloazure/instant "2025-01-01T00:00:00Z" :next-marker "next"}
+   :result-meta {:cloazure/headers {:metadata {"owner" "test"}}
+                 :cloazure/response {:status 200 :headers {"content-type" "application/xml" "x-ms-meta-owner" "test"}}}}]}

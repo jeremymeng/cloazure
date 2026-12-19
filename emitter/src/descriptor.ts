@@ -20,7 +20,7 @@ export type TypeRef =
     }
   | { kind: "string"; format?: "uri" | "uuid" | "url" | "eTag" | "armId" }
   | { kind: "bytes"; encoding: "base64" | "base64url" | "binary" }
-  | { kind: "datetime"; encoding: "rfc3339" | "rfc7231" }
+  | { kind: "datetime"; encoding: "rfc3339" | "rfc3339-fixed-width" | "rfc7231" }
   | { kind: "datetime"; encoding: "unix-timestamp"; "wire-type": "integer" }
   | { kind: "duration"; encoding: "iso8601" }
   | { kind: "duration"; encoding: "seconds" | "milliseconds"; "wire-type": "integer" | "float" }
@@ -43,6 +43,7 @@ export interface Param {
   required: boolean;
   type: TypeRef;
   docs?: string;
+  "header-prefix"?: string;
   default?: JsonValue;
   constant?: JsonValue;
   "client-param": boolean;
@@ -75,6 +76,7 @@ export interface ResponseHeader {
   name: string;
   wire: string;
   type: TypeRef;
+  "header-prefix"?: string;
 }
 
 export interface Response {
@@ -126,12 +128,14 @@ export interface ModelProperty {
   required: boolean;
   "read-only": boolean;
   docs?: string;
+  xml?: { name?: string; attribute?: boolean; unwrapped?: boolean; "item-name"?: string };
 }
 
 export interface ModelType {
   kind: "model";
   name: string;
   docs?: string;
+  xml?: { name: string };
   properties: ModelProperty[];
   "additional-properties": TypeRef | null;
   base: string | null;

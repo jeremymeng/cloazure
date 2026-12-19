@@ -21,6 +21,26 @@
 
 (def ^:private json-headers {"content-type" "application/json; charset=utf-8"})
 
+(deftest storage-xml-error
+  (let [closed (atom false)
+        wire "<Error><Code>BodyCode</Code><Message>Invalid &amp; missing</Message><AuthenticationErrorDetail>missing</AuthenticationErrorDetail><Detail><Value>one</Value><Value>two</Value></Detail></Error>"
+        response {:status 403 :headers {"content-type" "application/xml; charset=utf-8"}
+                  :body (tracked-stream (.getBytes wire StandardCharsets/UTF_8) closed)}
+        data (ex-data (errors/response->ex-info (assoc-in response [:headers "x-ms-error-code"] "HeaderCode")))]
+    (is @closed)
+    (is (= "HeaderCode" (:error-code data)))
+    (is (= "Invalid & missing" (:cognitect.anomalies/message data)))
+    (is (= {:code "BodyCode" :message "Invalid & missing"
+            :authentication-error-detail "missing" :detail {:value ["one" "two"]}}
+           (:error data)))
+    (is (= "BodyCode" (:error-code (ex-data (errors/response->ex-info (assoc response :body wire)))))))
+  (let [^Throwable ex (errors/response->ex-info
+                       {:status 400 :headers {"content-type" "application/xml" "x-ms-error-code" "InvalidXml"}
+                        :body "<!DOCTYPE Error [<!ENTITY custom 'bad'>]><Error><Message>&custom;</Message></Error>"})]
+    (is (= "InvalidXml" (:error-code (ex-data ex))))
+    (is (nil? (:error (ex-data ex))))
+    (is (= 1 (count (.getSuppressed ex))))))
+
 ;; Sources (see ADR 0007):
 ;;   kv-secret-not-found: Azure/azure-sdk-for-rust@2583f05
 ;;     sdk/keyvault/azure_security_keyvault_secrets/README.md

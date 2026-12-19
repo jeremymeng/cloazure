@@ -3,6 +3,7 @@ import {
   getDoc,
   getService,
   type DiagnosticTarget,
+  type ModelProperty as TspModelProperty,
   type Namespace,
   type Operation as TspOperation,
   type Program,
@@ -68,6 +69,7 @@ const GIT_BLOB = /^[0-9a-f]{40}$/;
 const RESOURCE_PROVIDER_NAMESPACE = /^[A-Za-z][A-Za-z0-9]*(?:\.[A-Za-z][A-Za-z0-9]*)+$/;
 /** Name of the clojure-scoped `@clientOption` that declares a data-plane namespace in TypeSpec. */
 export const RESOURCE_PROVIDER_NAMESPACE_OPTION = "resource-provider-namespace";
+const HEADER_PREFIX_OPTION = "collectionHeaderPrefix";
 // Relative, "/"-separated, no empty, "." or ".." segments; same rule as the schema.
 const OVERLAY_PATH = /^(?!\.\.?(?:\/|$))[^/\\]+(?:\/(?!\.\.?(?:\/|$))[^/\\]+)*$/;
 /**
@@ -104,6 +106,10 @@ function isJsonContentType(contentType: string): boolean {
   return /[/+]json(\s*;.*)?$/i.test(contentType);
 }
 
+function isXmlContentType(contentType: string): boolean {
+  return /^(?:application|text)\/(?:[^/\s;]+\+)?xml(?:\s*;.*)?$/i.test(contentType.trim());
+}
+
 /** True when a bytes payload with these content types is raw binary rather than base64 in JSON. */
 function isBinaryPayload(contentTypes: string[] | undefined): boolean {
   return (contentTypes ?? []).length > 0 && !(contentTypes ?? []).some(isJsonContentType);
@@ -111,6 +117,13 @@ function isBinaryPayload(contentTypes: string[] | undefined): boolean {
 
 function unwrapNullable(type: SdkType): SdkType {
   return type.kind === "nullable" ? unwrapNullable(type.type) : type;
+}
+
+function clientParamName(hp: HttpParam, name: string): string {
+  // The public :api-version option binds this descriptor name, not the header wire name.
+  return hp.isApiVersionParam && hp.kind === "header" && hp.serializedName.toLowerCase() === "x-ms-version"
+    ? "api-version"
+    : name;
 }
 
 /**
@@ -458,7 +471,7 @@ class Builder {
       // A client parameter no operation sends has no location; skip it.
       if (http.length === 0) continue;
       const param = this.httpParam(http[0], `client ${client.name}`);
-      param.name = this.name(p.name, "Client parameter", p.__raw);
+      param.name = this.name(clientParamName(http[0], p.name), "Client parameter", p.__raw);
       // TCGC marks a client parameter optional when it has a default (api-version);
       // `required` describes the wire, so keep the HTTP parameter's optionality.
       param.docs = docsOf(p) ?? param.docs;
@@ -518,7 +531,7 @@ class Builder {
         continue;
       }
       if (hp.onClient) {
-        const ref = this.name(hp.correspondingMethodParams[0]?.name ?? hp.name, "Client parameter", hp.__raw);
+        const ref = this.name(clientParamName(hp, hp.correspondingMethodParams[0]?.name ?? hp.name), "Client parameter", hp.__raw);
         if (this.resolveClientParam(client, ref) === undefined) {
           this.unsupported(`Client parameter "${ref}" that no client declares`, where, hp.__raw);
         }
@@ -528,6 +541,7 @@ class Builder {
       }
     }
 
+    const path = this.addLiteralQuery(http, params, where, target);
     const body = this.body(http.bodyParam, where, params);
     const labels = params.map((p) => ({ name: p.name, label: "wire" in p ? p.wire : p.name }));
     if (body?.mode === "param") labels.push({ name: body.param.name, label: http.bodyParam?.name ?? body.param.name });
@@ -542,7 +556,7 @@ class Builder {
       kind: method.kind === "lropaging" ? "lro-paging" : method.kind,
       docs: docsOf(method),
       deprecated: method.__raw !== undefined && getDeprecationDetails(this.program, method.__raw) !== undefined,
-      http: { method: http.verb.toLowerCase(), path: http.path },
+      http: { method: http.verb.toLowerCase(), path },
       params,
       body,
       responses: this.responses(method, where),
@@ -552,6 +566,41 @@ class Builder {
     };
     this.operations[name] = op;
     return op;
+  }
+
+  /** TCGC leaves fixed query pairs from @route in the path, not in the HTTP parameters. */
+  private addLiteralQuery(
+    http: SdkHttpOperation,
+    params: (Param | ClientParamRef)[],
+    where: string,
+    target: DiagnosticTarget | undefined,
+  ): string {
+    const i = http.path.indexOf("?");
+    if (i < 0) return http.path;
+    const query = http.path.slice(i + 1);
+    if (/[{}#]/.test(query)) {
+      this.unsupported("A route query with a template expression or fragment", where, target);
+      return http.path;
+    }
+    const wires = new Set(http.parameters.filter((p) => p.kind === "query").map((p) => p.serializedName));
+    for (const [wire, value] of new URLSearchParams(query)) {
+      if (wires.has(wire)) {
+        this.unsupported(`A literal query parameter "${wire}" that conflicts with another query parameter`, where, target);
+        continue;
+      }
+      wires.add(wire);
+      params.push({
+        name: this.name(wire, "Literal query parameter", target),
+        wire,
+        in: "query",
+        required: true,
+        type: { kind: "string" },
+        constant: value,
+        "client-param": false,
+        style: null,
+      });
+    }
+    return http.path.slice(0, i);
   }
 
   // --- paging and LRO (descriptor spec sections 6-7) -----------------------
@@ -636,7 +685,7 @@ class Builder {
     return null;
   }
 
-  /** Wire names of response-body property segments; a response header segment is unsupported here. */
+  /** Canonical wire names, including for XML bodies decoded into the same logical wire map. */
   private bodyPath(
     segments: (SdkModelPropertyType | SdkServiceResponseHeader)[],
     label: string,
@@ -669,7 +718,9 @@ class Builder {
     const http = method.operation.parameters.find((hp) => hp.kind !== "cookie" && hp.correspondingMethodParams.some(matches));
     let name: string | undefined;
     if (http !== undefined && http.kind !== "cookie") {
-      name = http.onClient ? kebabName(http.correspondingMethodParams[0]?.name ?? http.name) : kebabName(http.name);
+      name = http.onClient
+        ? kebabName(clientParamName(http, http.correspondingMethodParams[0]?.name ?? http.name))
+        : kebabName(http.name);
     } else if (leaf.kind === "property") {
       name = kebabName(leaf.name);
     }
@@ -787,12 +838,14 @@ class Builder {
     }
     const corresponding = hp.correspondingMethodParams[0];
     const fallback = hp.clientDefaultValue ?? corresponding?.clientDefaultValue;
+    const prefix = hp.kind === "header" ? this.headerPrefix(hp.__raw, type, where) : undefined;
     const param: Param = {
       name: this.name(hp.name, "Parameter", hp.__raw),
       wire: hp.serializedName,
       in: location ?? hp.kind,
       required: !hp.optional,
-      type,
+      type: prefix?.type ?? type,
+      ...(prefix !== undefined && { "header-prefix": prefix.value }),
       docs: docsOf(hp),
       "client-param": false,
       style: location === undefined ? this.style(hp) : null,
@@ -800,6 +853,28 @@ class Builder {
     if (constant !== undefined) param.constant = constant;
     else if (fallback !== undefined) param.default = fallback as JsonValue;
     return param;
+  }
+
+  private headerPrefix(
+    raw: TspModelProperty | undefined,
+    type: TypeRef,
+    where: string,
+  ): { value: string; type: TypeRef } | undefined {
+    // An overlay usually decorates the shared source property before it is spread into an envelope.
+    for (let p = raw; p !== undefined; p = p?.sourceProperty) {
+      // The TCGC getter is typed for operations, but also reads options on a ModelProperty target.
+      const value = getClientOptionValue(this.sdk, p as unknown as TspOperation, HEADER_PREFIX_OPTION);
+      if (value === undefined) continue;
+      if (typeof value !== "string" || !/^[!#$%&'*+.^_`|~0-9A-Za-z-]+$/.test(value)) {
+        this.unsupported(`An invalid header prefix "${String(value)}"`, where, raw);
+        return undefined;
+      }
+      if (type.kind === "string") return { value, type: { kind: "dict", values: type } };
+      if (type.kind === "dict" && type.values.kind === "string") return { value, type };
+      this.unsupported("A prefixed header without a string or string dictionary type", where, raw);
+      return undefined;
+    }
+    return undefined;
   }
 
   private style(hp: HttpParam): ParamStyle | null {
@@ -821,11 +896,16 @@ class Builder {
         continue;
       }
       const contentTypes = [...(r.contentTypes ?? [])];
-      const headers: ResponseHeader[] = r.headers.map((h) => ({
-        name: this.name(h.name, "Response header", h.__raw),
-        wire: h.serializedName,
-        type: this.typeRef(h.type, where),
-      }));
+      const headers: ResponseHeader[] = r.headers.map((h) => {
+        const type = this.typeRef(h.type, where);
+        const prefix = this.headerPrefix(h.__raw, type, where);
+        return {
+          name: this.name(h.name, "Response header", h.__raw),
+          wire: h.serializedName,
+          type: prefix?.type ?? type,
+          ...(prefix !== undefined && { "header-prefix": prefix.value }),
+        };
+      });
       this.checkUnique(
         headers.map((h) => ({ name: h.name, label: h.wire })),
         "Response headers",
@@ -894,6 +974,7 @@ class Builder {
       case "offsetDateTime":
         switch (type.encode) {
           case "rfc3339":
+          case "rfc3339-fixed-width":
           case "rfc7231":
             return { kind: "datetime", encoding: type.encode };
           case "unixTimestamp":
@@ -1001,6 +1082,7 @@ class Builder {
       kind: "model",
       name: type.name,
       docs: docsOf(type),
+      ...(type.serializationOptions.xml?.name && { xml: { name: type.serializationOptions.xml.name } }),
       properties: [],
       "additional-properties": null,
       base: null,
@@ -1046,7 +1128,7 @@ class Builder {
 
   /**
    * Response headers and status codes declared on a model never appear in a
-   * JSON body. `@path`/`@query` properties stay: TypeSpec serializes them in
+   * body. `@path`/`@query` properties stay: TypeSpec serializes them in
    * response bodies and in nested or explicit `@body` models.
    */
   private isEnvelopeMetadata(p: SdkModelPropertyType): boolean {
@@ -1054,14 +1136,14 @@ class Builder {
   }
 
   /**
-   * Payloads are JSON, raw bytes or text. Structured payloads with only
-   * non-JSON media types (multipart, XML, form) would be JSON-serialized by
+   * Payloads are JSON, XML, raw bytes or text. Other structured payloads would be serialized by
    * the runtime under the wrong content type, so they are rejected.
    */
   private checkPayload(type: SdkType, contentTypes: string[], where: string, target: DiagnosticTarget | undefined): void {
     if (contentTypes.length === 0 || contentTypes.some(isJsonContentType)) return;
     const kind = unwrapNullable(type).kind;
     if (kind === "bytes" || kind === "string" || kind === "constant") return;
+    if (kind === "model" && contentTypes.some(isXmlContentType)) return;
     this.unsupported(`A ${kind} payload with content types ${contentTypes.join(", ")}`, where, target);
   }
 
@@ -1076,6 +1158,7 @@ class Builder {
 
   private property(p: SdkModelPropertyType, where: string): ModelProperty {
     const visibility = p.visibility;
+    const xml = p.serializationOptions.xml;
     return {
       name: this.name(p.name, "Property", p.__raw),
       wire: this.wireName(p),
@@ -1083,6 +1166,14 @@ class Builder {
       required: !p.optional,
       "read-only": visibility !== undefined && visibility.length > 0 && visibility.every((v) => v === Visibility.Read),
       docs: docsOf(p),
+      ...(xml !== undefined && {
+        xml: {
+          name: xml.name || undefined,
+          attribute: xml.attribute || undefined,
+          unwrapped: xml.unwrapped || undefined,
+          "item-name": xml.unwrapped ? undefined : xml.itemsName || undefined,
+        },
+      }),
     };
   }
 }

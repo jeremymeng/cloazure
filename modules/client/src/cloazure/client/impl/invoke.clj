@@ -230,6 +230,17 @@
                  (catch ExceptionInfo _ nil)))
           (when (:error data) {:error (:error data)})))))
 
+(defn- with-header-collections
+  [descriptor op response opts result]
+  (if (= :response (second (return-mode opts)))
+    (let [headers (:headers (codec/declared-response descriptor op (:status response)))]
+      (if (some :header-prefix headers)
+        (vary-meta result assoc :cloazure/headers
+                   (or (:cloazure/headers (meta (:body result)))
+                       (codec/decode-headers descriptor headers (:headers response) opts)))
+        result))
+    result))
+
 (defn- check-invocation!
   [invocation]
   (check-keys! invocation #{:op :request :opts} "invocation")
@@ -262,13 +273,14 @@
           wire (encode-wire client op request key-style)]
       (send-async client wire opts (operation-ctx client op)
                   (fn [response]
-                    (handle opts response #(declared-status? operation %)
-                            (fn [response]
-                              (let [result (codec/decode-response descriptor op response {:keys key-style})]
-                                (validate! opts :response descriptor op result)
-                                result))
-                            (typed-error descriptor operation
-                                         (get-in response [:headers "content-type"]) key-style)))))
+                    (->> (handle opts response #(declared-status? operation %)
+                                 (fn [response]
+                                   (let [result (codec/decode-response descriptor op response {:keys key-style})]
+                                     (validate! opts :response descriptor op result)
+                                     result))
+                                 (typed-error descriptor operation
+                                              (get-in response [:headers "content-type"]) key-style))
+                         (with-header-collections descriptor op response opts)))))
     (catch Exception error
       (future/failed error))))
 
