@@ -98,7 +98,7 @@
 
 (deftest every-fixture-example
   (let [files (filter (fn [^File f] (str/ends-with? (.getName f) ".examples.edn")) (.listFiles ^File fixtures))]
-    (is (= 7 (count files)))
+    (is (= 8 (count files)))
     (doseq [^File file files
             :let [{:keys [examples] :as companion} (edn/read-string {:readers readers} (slurp file :encoding "UTF-8"))
                   descriptor (load/from-file (io/file fixtures (:descriptor companion)))
@@ -120,6 +120,19 @@
           (is (= (comparable result) (comparable decoded)))
           (when result-meta
             (is (= result-meta (select-keys (meta decoded) [:cloazure/headers :cloazure/response])))))))))
+
+(deftest header-collections-without-a-body
+  (let [descriptor (-> (load/from-file (io/file fixtures "storage-xml.json"))
+                       (assoc-in [:operations :list-items :responses 0 :type] nil))
+        headers {"x-ms-meta-owner" "test" "x-ms-meta-project" "example"}
+        transport (tt/test-transport (repeat 2 {:status 200 :headers headers}))
+        client (az/client {:descriptor descriptor :credential (fake-credential)
+                           :pipeline {:transport transport}})
+        response (az/invoke client {:op :list-items :opts {:return :response}})]
+    (is (= {:status 200 :body nil :headers headers} response))
+    (is (= {:metadata {"owner" "test" "project" "example"}}
+           (:cloazure/headers (meta response))))
+    (is (nil? (az/invoke client {:op :list-items})))))
 
 (deftest golden-key-vault-round-trip
   (let [created (Instant/ofEpochSecond 1767225600)

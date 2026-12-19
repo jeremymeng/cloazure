@@ -163,15 +163,20 @@
 
 (defn read-page
   "Reads a wire response into a page (see the namespace doc): its body into
-   bytes, and the items and next continuation from its JSON. path, when
+   bytes, and the items and next continuation from logical wire data
+   (JSON by default). path, when
    given, is the wire path of the page within the body, as an LRO's
    result-path for lro-paging. Fails with a fault when the continuation
    repeats the one that fetched the page."
   ([paging continuation response] (read-page paging continuation response nil))
-  ([paging continuation response path]
+  ([paging continuation response path] (read-page paging continuation response path nil))
+  ([paging continuation response path read-body]
    (let [bytes (body/->bytes (:body response))
          response (assoc response :body bytes)
-         data (cond-> (json/decode bytes) (seq path) (get-in path))
+         data (cond-> (if-let [parsed (when read-body (read-body response continuation))]
+                        (first parsed)
+                        (json/decode bytes))
+                (seq path) (get-in path))
          next (next-continuation paging response data)]
      (when (and next (= next continuation))
        (anomaly/fault! "The service returned the same continuation again; paging stopped"
@@ -204,11 +209,13 @@
                 cloazure.core.errors/response->ex-info.
      :decode    (fn [page continuation]) -> the value to complete with, for
                 example a page with decoded items; by default the page.
+     :read-body (fn [response continuation]) -> [logical wire data] to
+                override JSON reading, or nil to use the default reader.
 
    Cancelling the returned future cancels the in-flight send-fn future."
   ([send-fn paging request continuation]
    (page-async send-fn paging request continuation nil))
-  ([send-fn paging request continuation {:keys [success? decode]}]
+  ([send-fn paging request continuation {:keys [success? decode read-body]}]
    (try
      (check-paging! paging)
      (when-not (or (nil? continuation) (string? continuation))
@@ -229,7 +236,7 @@
                           :else
                           (try
                             (if (success? (:status response) continuation)
-                              (.complete result (decode (read-page paging continuation response) continuation))
+                              (.complete result (decode (read-page paging continuation response nil read-body) continuation))
                               (throw (errors/response->ex-info response)))
                             (catch Throwable t
                               (body/discard! response)

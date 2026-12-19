@@ -256,8 +256,10 @@
      :return         :body (default) the decoded result; a map or vector carries
                      :cloazure/headers and :cloazure/response metadata
                      (descriptor spec section 10). :response gives
-                     {:status :headers :body <decoded>}. :raw gives the wire
-                     response with its unread InputStream body.
+                     {:status :headers :body <decoded>}. When the operation
+                     declares a header collection, this wrapper carries
+                     decoded :cloazure/headers even if the body is nil.
+                     :raw gives the wire response with its unread InputStream body.
      :throw?         true (default) fails on any status the operation doesn't
                      declare, with cloazure.core.errors/response->ex-info.
                      false returns {:status :headers :body :cloazure/error}

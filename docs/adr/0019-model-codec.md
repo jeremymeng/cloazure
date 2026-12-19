@@ -1,5 +1,8 @@
 # ADR 0019: Descriptor-driven model codec
 
+**Amendment:** [ADR 0039](0039-storage-xml.md) adds XML model bodies while
+retaining the existing logical wire keys.
+
 - Status: accepted (reviewed by the user on 2026-12-12; see "Review outcome";
   amended 2026-12-12, see "Amendment")
 - Date: 2026-12-12

@@ -48,7 +48,7 @@
 
 (deftest valid-fixtures
   (let [schema (load-schema)]
-    (is (= 7 (count (fixture-files))))
+    (is (= 8 (count (fixture-files))))
     (doseq [^File file (fixture-files)]
       (testing (.getName file)
         (let [errors (.validate schema (json-tree file))]
