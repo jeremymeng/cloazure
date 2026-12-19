@@ -50,7 +50,7 @@
 ;; have 64 hex digits. The root README.md names it too; a test checks they match.
 (def default-ref
   "cloazure-descriptors tag or commit whose toolchain compiles TypeSpec."
-  "2026.12.5")
+  "2026.12.6")
 
 (def default-spec-repo
   "Repository of :spec sources when :repo is omitted."
