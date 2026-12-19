@@ -14,7 +14,7 @@ Non-goals for v0: runtimes other than the JVM (ClojureScript, Babashka), conveni
 
 | Area | Decision |
 |---|---|
-| Runtime | JVM Clojure **1.12+**, **JDK 17+** (CI: 17/21; raised from 11, see ADR 0001); JVM only, so every namespace is `.clj` (see 12) |
+| Runtime | JVM Clojure **1.12+**, **JDK 17+** (CI: 17/21/25; raised from 11, see ADR 0001); JVM only, so every namespace is `.clj` (see 12) |
 | HTTP | `java.net.http` (JDK 17+) behind a pluggable `HttpClient` protocol |
 | Async | `CompletableFuture` at the core; sync = `.join`; optional `cloazure.async` core.async adapter |
 | Identity | Pure Clojure credentials in v0 (no MSAL4J). Client-secret, env, client-certificate and interactive/device-code are post-v0. The `identity-java` bridge wraps any Java `azure-identity` credential as the escape hatch. |
@@ -417,7 +417,7 @@ Shared API-surface fixes (names, access, client layout) are TCGC decorators in t
 |---|---|---|---|---|
 | **Live** | `^:live` | **Primary acceptance gate** for anything that talks to Azure | Azure resources + a credential | by agents before every PR touching Azure-facing code; nightly in CI (W5.5); on demand via a PR label |
 | Recorded | `^:recorded` | Fast CI replay of live tests. Never a substitute: each recorded test *is* a live test run in playback mode | test-proxy playback + recordings in `services/<svc>/recordings/` | every PR |
-| Unit | (none) | Supporting. Pure logic (naming, codecs, pipeline order) and conditions that can't be triggered live on demand (503/429 retries, timeouts, cancellation, CAE challenges, IMDS/App Service/Arc shapes) | stub transport `cloazure.core.test-transport`, fixtures, emitter goldens | every PR on JDK 17/21 |
+| Unit | (none) | Supporting. Pure logic (naming, codecs, pipeline order) and conditions that can't be triggered live on demand (503/429 retries, timeouts, cancellation, CAE challenges, IMDS/App Service/Arc shapes) | stub transport `cloazure.core.test-transport`, fixtures, emitter goldens | every PR on JDK 17/21/25 |
 
 **Rules**
 - An Azure-facing feature without a `^:live` test is not done. Each pilot has a `live-coverage.edn` that lists its in-scope ops, and CI fails if any op has no live test.
