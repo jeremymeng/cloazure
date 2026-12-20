@@ -84,6 +84,53 @@ op download(): {
     });
   });
 
+    describe("operation exclusion", () => {
+      const batch = `
+  @service @versioned(V) namespace S;
+  enum V { v1: "1", v2: "2" }
+  model Options { region: string; }
+  model Batch { part: HttpPart<string>; }
+
+  @get @route("/health")
+  op health(): void;
+
+  @route("/blobs")
+  interface Blobs {
+    @post @route("/batch")
+    op submitBatch(@query region: string, @header contentType: "multipart/mixed", @multipartBody body: Batch): void;
+  }
+
+  @@clientInitialization(Blobs, {parameters: Options});
+  @@scope(Blobs.submitBatch, "!rust,!cpp");
+  `;
+
+      it("omits an excluded multipart operation before validation and client parameter discovery", async () => {
+        const { descriptor, warnings } = await emitValid(batch + `
+  #suppress "@azure-tools/typespec-client-generator-core/client-option" "Cloazure operation exclusion"
+  @@clientOption(Blobs.submitBatch, "exclude", true, "clojure");
+  `, { "api-version": "1" });
+        expect(warnings.map((d) => d.code)).toEqual([]);
+        expect(Object.keys(descriptor.operations)).toEqual(["health"]);
+        expect(descriptor.clients.blobs.operations).toEqual([]);
+        expect(descriptor.clients.blobs.params).toEqual([]);
+        expect(descriptor.types).not.toHaveProperty("Batch");
+      });
+
+      it.each([
+        ["true", "java"],
+        ["false", "clojure"],
+        ['"true"', "clojure"],
+      ])("does not exclude an operation for exclude=%s scoped to %s", async (value, scope) => {
+        const { descriptor, diagnostics } = await emit(batch + `
+  #suppress "@azure-tools/typespec-client-generator-core/client-option" "Cloazure operation exclusion"
+  @@clientOption(Blobs.submitBatch, "exclude", ${value}, "${scope}");
+  `, { "api-version": "1" });
+        expect(descriptor).toBeUndefined();
+        expect(diagnostics.map((d) => `${d.code}: ${d.message}`))
+          .toEqual([expect.stringMatching(/^@cloazure\/typespec-emitter\/unsupported: .*multipart\/mixed/)]);
+      });
+    });
+
   it("lifts literal query pairs and binds a projected x-ms-version header through api-version", async () => {
     const { descriptor } = await emitValid(`
 @service @versioned(V) namespace S;

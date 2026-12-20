@@ -70,6 +70,7 @@ const RESOURCE_PROVIDER_NAMESPACE = /^[A-Za-z][A-Za-z0-9]*(?:\.[A-Za-z][A-Za-z0-
 /** Name of the clojure-scoped `@clientOption` that declares a data-plane namespace in TypeSpec. */
 export const RESOURCE_PROVIDER_NAMESPACE_OPTION = "resource-provider-namespace";
 const HEADER_PREFIX_OPTION = "collectionHeaderPrefix";
+const EXCLUDE_OPTION = "exclude";
 // Relative, "/"-separated, no empty, "." or ".." segments; same rule as the schema.
 const OVERLAY_PATH = /^(?!\.\.?(?:\/|$))[^/\\]+(?:\/(?!\.\.?(?:\/|$))[^/\\]+)*$/;
 /**
@@ -415,10 +416,15 @@ class Builder {
     this.clients[name] = descriptorClient;
 
     for (const method of client.methods) {
+      if (this.isExcluded(method)) continue;
       const op = this.operation(method, descriptorClient, parent !== undefined);
       if (op !== undefined) descriptorClient.operations.push(op.name);
     }
     for (const child of client.children ?? []) this.client(child, descriptorClient);
+  }
+
+  private isExcluded(method: Method): boolean {
+    return method.__raw !== undefined && getClientOptionValue(this.sdk, method.__raw, EXCLUDE_OPTION) === true;
   }
 
   private endpoint(client: SdkClient, parent: Client | undefined): Client["endpoint"] {
@@ -452,6 +458,7 @@ class Builder {
     const found: HttpParam[] = [];
     const visit = (c: SdkClient) => {
       for (const method of c.methods) {
+        if (this.isExcluded(method)) continue;
         for (const hp of method.operation.parameters) {
           if (hp.kind === "cookie" || !hp.onClient) continue;
           if (hp.correspondingMethodParams.some((m) => m === param || m.name === param.name)) found.push(hp);

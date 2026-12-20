@@ -43,6 +43,18 @@ the descriptor spec section 1 algorithm; fix awkward names with
 ([ADR 0014](../docs/adr/0014-client-customization-overlays.md)). Name collisions and
 unsupported constructs fail emission with a diagnostic.
 
+To omit an operation from the Clojure descriptor, add a scoped `@clientOption`
+in the service overlay:
+
+```typespec
+#suppress "@azure-tools/typespec-client-generator-core/client-option" "Cloazure operation exclusion"
+@@clientOption(Service.operation, "exclude", true, "clojure");
+```
+
+Only a boolean `true` resolved for the `clojure` scope excludes the operation.
+The emitter skips it before validating descriptor support or deriving client
+parameters from it. This does not suppress TypeSpec or TCGC diagnostics.
+
 TCGC, `@azure-tools/typespec-azure-resource-manager` (for `@armProviderNamespace`),
 `@typespec/compiler`, `@typespec/http` and `@typespec/versioning` are peer
 dependencies.
