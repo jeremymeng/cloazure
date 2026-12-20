@@ -11,6 +11,9 @@ section, and uses it as the GitHub release notes. See
 
 ### Features Added
 
+- TypeSpec overlays can exclude operations from Clojure descriptors with a
+  scoped `exclude` client option, including operations with unsupported payloads.
+
 ### Breaking Changes
 
 ### Bugs Fixed
