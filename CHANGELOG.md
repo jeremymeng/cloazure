@@ -14,6 +14,9 @@ section, and uses it as the GitHub release notes. See
 - Azure Queue Storage (`storage.queue`, API `2026-04-06`) through the
   generic client with Microsoft Entra ID, including marker paging, queue
   metadata, and the message lifecycle.
+- Azure Blob Storage (`storage.blob`) through the generic client with Microsoft
+  Entra ID, including flat and hierarchical listings, block upload, binary
+  downloads and ranges, and metadata.
 - TypeSpec overlays can exclude operations from Clojure descriptors with a
   scoped `exclude` client option, including operations with unsupported payloads.
 
