@@ -81,11 +81,6 @@ the decoded page body, even on pages that contain no blob items. The SDK
 follows the opaque markers. `:content` under `:name` is the returned name;
 if `:encoded` is true, that content is still percent-encoded.
 
-With [descriptor release `2026.12.7`](https://github.com/jeremymeng/cloazure-descriptors/blob/2026.12.7/descriptors/storage.blob/2026-06-06.json), use request-only validation
-(`:opts {:validate :request}`) if you enable Malli validation on the Blob
-list operations. The descriptor marks `Deleted` and `Snapshot` as required,
-but Azure omits them for ordinary blobs. This does not affect XML decoding.
-
 ```clojure
 (def nested-url (str container-url "/folder/child.bin"))
 (def nested-block (target :block-blob nested-url))

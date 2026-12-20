@@ -76,9 +76,7 @@
         (is (= {"stage" "blob"} (:metadata properties)))
         (is (= 6 (:content-length properties)))))
     (testing "page through flat blobs and a hierarchy with a prefix-only page"
-      ;; The released schema requires Deleted and Snapshot on ordinary blobs, but Azure omits both.
-      (let [pages (vec (az/pages alpha {:op :container-list-blobs :request {:maxresults 1}
-                                        :opts {:validate :request}}))
+      (let [pages (vec (az/pages alpha {:op :container-list-blobs :request {:maxresults 1}}))
             items (vec (mapcat :items pages))]
         (is (= [1 1] (mapv (comp count :items) pages)))
         (is (seq (:continuation (first pages))))
@@ -86,8 +84,7 @@
         (is (= ["a&b.bin" "folder/child.bin"] (names items)))
         (is (= [6 3] (mapv #(get-in % [:properties :content-length]) items))))
       (let [pages (vec (az/pages alpha {:op :container-list-blob-hierarchy-segment
-                                        :request {:delimiter "/" :maxresults 1}
-                                        :opts {:validate :request}}))]
+                                        :request {:delimiter "/" :maxresults 1}}))]
         (is (= [1 0] (mapv (comp count :items) pages)))
         (is (seq (:continuation (first pages))))
         (is (nil? (:continuation (peek pages))))
