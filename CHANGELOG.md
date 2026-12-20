@@ -20,12 +20,13 @@ section, and uses it as the GitHub release notes. See
 
 ### Other Changes
 
-- The default cloazure-descriptors release is now `2026.12.8`. It updates the
-  `appconfig`, `arm.resources` and `loadtesting` specs, including new
-  api-versions, and makes the Blob listing `deleted` and `snapshot` fields
-  optional. It includes the `storage.blob` and `storage.file-share`
-  descriptors and pins an emitter that supports the scoped `exclude` client
-  option, XML payloads and the other Storage protocol shapes (ADR 0039).
+- The default cloazure-descriptors release is now `2026.12.9`, which adds
+  `storage.datalake` descriptors (2026-06-06). It includes the `appconfig`,
+  `arm.resources` and `loadtesting` spec updates with new api-versions, the
+  `storage.blob` and `storage.file-share` descriptors with optional Blob
+  listing `deleted` and `snapshot` fields, and pins an emitter that supports
+  the scoped `exclude` client option, XML payloads and the other Storage
+  protocol shapes (ADR 0039).
 
 ## 0.1.0-alpha.1 (2026-12-16)
 
