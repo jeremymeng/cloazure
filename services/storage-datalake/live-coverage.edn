@@ -1,0 +1,12 @@
+#{:service-list-file-systems
+  :file-system-create
+  :file-system-delete
+  :file-system-list-paths
+  :file-system-list-blob-hierarchy-segment
+  :path-create
+  :path-append-data
+  :path-flush-data
+  :path-read
+  :path-get-properties
+  :path-set-access-control
+  :path-delete}

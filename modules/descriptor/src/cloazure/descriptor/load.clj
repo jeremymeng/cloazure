@@ -181,6 +181,18 @@
                                 %)
                              props)))))))
 
+(defn- data-lake-types [types]
+  ;; DFS can send these PathItem values as JSON strings, not just scalars.
+  (cond-> types
+    (:PathItem types)
+    (update-in [:PathItem :properties]
+               (fn [props]
+                 (mapv #(if (#{["isDirectory" :boolean] ["contentLength" :int64]}
+                             [(:wire %) (get-in % [:type :kind])])
+                          (assoc % :text-wire? true)
+                          %)
+                       props)))))
+
 (defn- normalize
   [node]
   (let [version (get node "descriptor-version")]
@@ -188,7 +200,9 @@
       (invalid! :unsupported-version "Expected descriptor-version 1"
                 {:cloazure.descriptor/path [:descriptor-version]
                  :cloazure.descriptor/value version})))
-  (let [file-share? (= "storage.file-share" (get-in node ["service" "id"]))]
+  (let [service-id (get-in node ["service" "id"])
+        file-share? (= "storage.file-share" service-id)
+        normalize-types (entries token type-definition)]
     (fields node :descriptor-version
             [:provenance #(fields % :spec-repo :spec-commit :spec-directory
                                   :typespec-compiler :tcgc :emitter
@@ -196,9 +210,10 @@
             [:service #(fields % :id :title :api-version :api-versions :resource-provider-namespace :docs)]
             [:auth (items auth)] [:clients (entries token client)]
             [:operations (entries token (if file-share? file-share-operation operation))]
-            [:types (if file-share?
-                      (comp file-share-types (entries token type-definition))
-                      (entries token type-definition))])))
+            [:types (case service-id
+                      "storage.file-share" (comp file-share-types normalize-types)
+                      "storage.datalake" (comp data-lake-types normalize-types)
+                      normalize-types)])))
 
 (defn- read-error
   [source category reason message cause]

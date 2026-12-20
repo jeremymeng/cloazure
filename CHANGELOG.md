@@ -17,6 +17,9 @@ section, and uses it as the GitHub release notes. See
 - Azure Blob Storage (`storage.blob`) through the generic client with Microsoft
   Entra ID, including flat and hierarchical listings, block upload, binary
   downloads and ranges, and metadata.
+- Azure Data Lake Storage (`storage.datalake`, API `2026-06-06`) through the
+  generic client with Microsoft Entra ID, including filesystem and path
+  lifecycles, binary append and read, POSIX ACLs, and continuation paging.
 - TypeSpec overlays can exclude operations from Clojure descriptors with a
   scoped `exclude` client option, including operations with unsupported payloads.
 

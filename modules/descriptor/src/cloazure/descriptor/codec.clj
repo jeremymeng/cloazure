@@ -343,7 +343,8 @@
                       ;; absent, mirroring encode (ADR 0019 amendment, #83).
                       (if (and (nil? v) (not (:required property)) (not (nullable? (:type property))))
                         out
-                        (assoc! out (field-key ctx property) (decode ctx (:type property) v path)))
+                        (let [ctx (cond-> ctx (:text-wire? property) (assoc :text? true))]
+                          (assoc! out (field-key ctx property) (decode ctx (:type property) v path))))
                       (assoc! out k (if additional (decode ctx additional v path) (decode-unknown v))))))
                 (transient {}) value))))
 

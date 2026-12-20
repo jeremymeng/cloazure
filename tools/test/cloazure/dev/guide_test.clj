@@ -56,6 +56,7 @@
    "docs/services/storage-queue.md" []
    "docs/services/storage-fileshare.md" []
    "docs/services/storage-blob.md" []
+   "docs/services/storage-datalake.md" []
    "docs/services/arm-resources.md" ["arm.resources/2025-04-01.json"]
    "docs/services/loadtesting.md" []})
 

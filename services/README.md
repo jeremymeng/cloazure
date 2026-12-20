@@ -10,8 +10,9 @@ One directory per service, for example `services/keyvault-secrets/`:
 - `recordings/`: test-proxy recordings, produced only from live runs.
 
 See the [Queue Storage pilot](storage-queue/README.md),
-[File Share Storage pilot](storage-fileshare/README.md), and
-[Blob Storage pilot](storage-blob/README.md) for Entra ID-only
+[File Share Storage pilot](storage-fileshare/README.md),
+[Blob Storage pilot](storage-blob/README.md), and
+[Data Lake Storage pilot](storage-datalake/README.md) for Entra ID-only
 Storage fixtures and recording workflows.
 
 Descriptors are not stored here; they live in `jeremymeng/cloazure-descriptors`.
