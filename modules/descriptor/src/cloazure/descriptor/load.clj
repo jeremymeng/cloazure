@@ -148,6 +148,39 @@
     "api-key" (fields node [:type token] [:in token] :name)
     (fields node [:type token])))
 
+(defn- file-share-operation [node]
+  (let [op (operation node)]
+    ;; Released File Share descriptors use "/" for some operations whose
+    ;; endpoint is already the full file URL. FileREST rejects that slash.
+    (if (and (= :file (:client op)) (= "/" (get-in op [:http :path])))
+      (assoc-in op [:http :path] "")
+      op)))
+
+(defn- optional-property [type property]
+  (update type :properties
+          (fn [props] (mapv #(if (= property (:name %)) (assoc % :required false) %) props))))
+
+(defn- file-share-types [types]
+  (let [directory-properties? #(and (= :properties (:name %))
+                                    (= {:kind :ref :name :FileProperty} (:type %)))]
+    (cond-> types
+      ;; FileREST only echoes Prefix when supplied in the list request.
+      (:ListFilesAndDirectoriesSegmentResponse types)
+      (update :ListFilesAndDirectoriesSegmentResponse optional-property :prefix)
+
+      ;; The released descriptor reuses FileProperty for directories,
+      ;; but only file entries report Content-Length.
+      (and (:FileProperty types) (some directory-properties? (get-in types [:DirectoryItem :properties])))
+      (-> (assoc :DirectoryProperty (-> (:FileProperty types)
+                                        (assoc :name :DirectoryProperty)
+                                        (optional-property :content-length)))
+          (update-in [:DirectoryItem :properties]
+                     (fn [props]
+                       (mapv #(if (directory-properties? %)
+                                (assoc-in % [:type :name] :DirectoryProperty)
+                                %)
+                             props)))))))
+
 (defn- normalize
   [node]
   (let [version (get node "descriptor-version")]
@@ -155,13 +188,17 @@
       (invalid! :unsupported-version "Expected descriptor-version 1"
                 {:cloazure.descriptor/path [:descriptor-version]
                  :cloazure.descriptor/value version})))
-  (fields node :descriptor-version
-          [:provenance #(fields % :spec-repo :spec-commit :spec-directory
-                                :typespec-compiler :tcgc :emitter
-                                [:overlay (fn [overlay] (fields overlay :path :git-blob))])]
-          [:service #(fields % :id :title :api-version :api-versions :resource-provider-namespace :docs)]
-          [:auth (items auth)] [:clients (entries token client)]
-          [:operations (entries token operation)] [:types (entries token type-definition)]))
+  (let [file-share? (= "storage.file-share" (get-in node ["service" "id"]))]
+    (fields node :descriptor-version
+            [:provenance #(fields % :spec-repo :spec-commit :spec-directory
+                                  :typespec-compiler :tcgc :emitter
+                                  [:overlay (fn [overlay] (fields overlay :path :git-blob))])]
+            [:service #(fields % :id :title :api-version :api-versions :resource-provider-namespace :docs)]
+            [:auth (items auth)] [:clients (entries token client)]
+            [:operations (entries token (if file-share? file-share-operation operation))]
+            [:types (if file-share?
+                      (comp file-share-types (entries token type-definition))
+                      (entries token type-definition))])))
 
 (defn- read-error
   [source category reason message cause]

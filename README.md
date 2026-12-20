@@ -135,6 +135,7 @@ releases and tested live against Azure:
 | Key Vault Secrets | `keyvault.secrets` | 7.5, 7.6, 2025-07-01, 2026-04-01 and previews | [docs/services/keyvault-secrets.md](docs/services/keyvault-secrets.md) |
 | App Configuration (Microsoft Entra ID auth) | `appconfig` | 2023-11-01, 2024-09-01, 2026-04-01 and 2026-05-01-preview | [docs/services/appconfig.md](docs/services/appconfig.md) |
 | Queue Storage (Microsoft Entra ID auth) | `storage.queue` | 2026-04-06 | [docs/services/storage-queue.md](docs/services/storage-queue.md) |
+| File Share Storage (Microsoft Entra ID auth) | `storage.file-share` | 2026-06-06, 2026-10-06, 2026-12-06, 2027-03-07 | [docs/services/storage-fileshare.md](docs/services/storage-fileshare.md) |
 | Resource Manager: Resources | `arm.resources` | 2025-04-01 | [docs/services/arm-resources.md](docs/services/arm-resources.md) |
 | Load Testing (data plane) | `loadtesting` | 2022-11-01, 2026-04-01 | [docs/services/loadtesting.md](docs/services/loadtesting.md) |
 
@@ -313,6 +314,7 @@ the metadata key, and a `(fn [this request] ...)` returning a future as its valu
 - Service guides: [Key Vault Secrets](docs/services/keyvault-secrets.md),
   [App Configuration](docs/services/appconfig.md),
   [Queue Storage](docs/services/storage-queue.md),
+  [File Share Storage](docs/services/storage-fileshare.md),
   [ARM Resources](docs/services/arm-resources.md),
   [Load Testing](docs/services/loadtesting.md).
 - [`docs/demo.clj`](docs/demo.clj): a REPL walkthrough of three services on
