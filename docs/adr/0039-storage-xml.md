@@ -66,3 +66,8 @@ using Azure.ClientGenerator.Core;
 @@clientOption(Storage.Queues.MetadataHeaders.metadata, "collectionHeaderPrefix", "x-ms-meta-", "clojure");
 @@TypeSpec.Xml.name(Storage.Queues.QueueServiceStats, "StorageServiceStats");
 ```
+
+For Blob, use the emitter's [scoped `exclude` client option](../../emitter/README.md)
+on both `submitBatch` operations and `BlockBlob.query`. This omits the operations
+before descriptor validation without overriding existing upstream `@@scope`
+decorators, whose negated scope lists do not compose in the pinned TCGC.

@@ -14,6 +14,8 @@ section, and uses it as the GitHub release notes. See
 - Azure Queue Storage (`storage.queue`, API `2026-04-06`) through the
   generic client with Microsoft Entra ID, including marker paging, queue
   metadata, and the message lifecycle.
+- TypeSpec overlays can exclude operations from Clojure descriptors with a
+  scoped `exclude` client option, including operations with unsupported payloads.
 
 ### Breaking Changes
 
@@ -21,9 +23,11 @@ section, and uses it as the GitHub release notes. See
 
 ### Other Changes
 
-- The default cloazure-descriptors release is now `2026.12.6`, which adds
-  `storage.file-share` descriptors and retains the emitter with XML payload
-  and other Storage protocol support (ADR 0039).
+- The default cloazure-descriptors release is now `2026.12.7`, which adds
+  `storage.blob` descriptors and pins an emitter that supports the scoped
+  `exclude` client option. It also includes the `storage.file-share`
+  descriptors and the emitter's XML payload and other Storage protocol
+  support (ADR 0039).
 
 ## 0.1.0-alpha.1 (2026-12-16)
 
