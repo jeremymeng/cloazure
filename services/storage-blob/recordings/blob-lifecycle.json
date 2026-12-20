@@ -1,0 +1,714 @@
+{
+  "Entries": [
+    {
+      "RequestUri": "https://sanitizedblobs.blob.core.windows.net/pilot-alpha?restype=container",
+      "RequestMethod": "PUT",
+      "RequestHeaders": {
+        "Authorization": "Sanitized",
+        "Connection": "Upgrade",
+        "Content-Length": "0",
+        "HTTP2-Settings": "AAEAAEAAAAIAAAAAAAMAAAAAAAQBAAAAAAUAAEAAAAYABgAA",
+        "Upgrade": "h2c",
+        "User-Agent": "azsdk-clj-storage.blob/dev (Clojure 1.12.0; JVM 21.0.13.1; Windows 11)",
+        "x-ms-client-request-id": "Sanitized",
+        "x-ms-meta-purpose": "initial",
+        "x-ms-version": "2026-06-06"
+      },
+      "RequestBody": null,
+      "StatusCode": 201,
+      "ResponseHeaders": {
+        "Content-Length": "0",
+        "Date": "Sun, 20 Dec 2026 06:47:49 GMT",
+        "ETag": "\"0x8DF5E652A76E8D5\"",
+        "Last-Modified": "Sun, 20 Dec 2026 06:47:50 GMT",
+        "Server": [
+          "Windows-Azure-Blob/1.0",
+          "Microsoft-HTTPAPI/2.0"
+        ],
+        "x-ms-client-request-id": "Sanitized",
+        "x-ms-request-id": "Sanitized",
+        "x-ms-version": "2026-06-06"
+      },
+      "ResponseBody": null
+    },
+    {
+      "RequestUri": "https://sanitizedblobs.blob.core.windows.net/pilot-beta?restype=container",
+      "RequestMethod": "PUT",
+      "RequestHeaders": {
+        "Authorization": "Sanitized",
+        "Connection": "Upgrade",
+        "Content-Length": "0",
+        "HTTP2-Settings": "AAEAAEAAAAIAAAAAAAMAAAAAAAQBAAAAAAUAAEAAAAYABgAA",
+        "Upgrade": "h2c",
+        "User-Agent": "azsdk-clj-storage.blob/dev (Clojure 1.12.0; JVM 21.0.13.1; Windows 11)",
+        "x-ms-client-request-id": "Sanitized",
+        "x-ms-version": "2026-06-06"
+      },
+      "RequestBody": null,
+      "StatusCode": 201,
+      "ResponseHeaders": {
+        "Content-Length": "0",
+        "Date": "Sun, 20 Dec 2026 06:47:49 GMT",
+        "ETag": "\"0x8DF5E652A7CFC7B\"",
+        "Last-Modified": "Sun, 20 Dec 2026 06:47:50 GMT",
+        "Server": [
+          "Windows-Azure-Blob/1.0",
+          "Microsoft-HTTPAPI/2.0"
+        ],
+        "x-ms-client-request-id": "Sanitized",
+        "x-ms-request-id": "Sanitized",
+        "x-ms-version": "2026-06-06"
+      },
+      "ResponseBody": null
+    },
+    {
+      "RequestUri": "https://sanitizedblobs.blob.core.windows.net/pilot-alpha?restype=container",
+      "RequestMethod": "GET",
+      "RequestHeaders": {
+        "Authorization": "Sanitized",
+        "Connection": "Upgrade",
+        "Content-Length": "0",
+        "HTTP2-Settings": "AAEAAEAAAAIAAAAAAAMAAAAAAAQBAAAAAAUAAEAAAAYABgAA",
+        "Upgrade": "h2c",
+        "User-Agent": "azsdk-clj-storage.blob/dev (Clojure 1.12.0; JVM 21.0.13.1; Windows 11)",
+        "x-ms-client-request-id": "Sanitized",
+        "x-ms-version": "2026-06-06"
+      },
+      "RequestBody": null,
+      "StatusCode": 200,
+      "ResponseHeaders": {
+        "Content-Length": "0",
+        "Date": "Sun, 20 Dec 2026 06:47:49 GMT",
+        "ETag": "\"0x8DF5E652A76E8D5\"",
+        "Last-Modified": "Sun, 20 Dec 2026 06:47:50 GMT",
+        "Server": [
+          "Windows-Azure-Blob/1.0",
+          "Microsoft-HTTPAPI/2.0"
+        ],
+        "x-ms-client-request-id": "Sanitized",
+        "x-ms-default-encryption-scope": "$account-encryption-key",
+        "x-ms-deny-encryption-scope-override": "false",
+        "x-ms-has-immutability-policy": "false",
+        "x-ms-has-legal-hold": "false",
+        "x-ms-immutable-storage-with-versioning-enabled": "false",
+        "x-ms-lease-state": "available",
+        "x-ms-lease-status": "unlocked",
+        "x-ms-meta-purpose": "initial",
+        "x-ms-request-id": "Sanitized",
+        "x-ms-version": "2026-06-06"
+      },
+      "ResponseBody": null
+    },
+    {
+      "RequestUri": "https://sanitizedblobs.blob.core.windows.net/pilot-alpha?restype=container&comp=metadata",
+      "RequestMethod": "PUT",
+      "RequestHeaders": {
+        "Authorization": "Sanitized",
+        "Connection": "Upgrade",
+        "Content-Length": "0",
+        "HTTP2-Settings": "AAEAAEAAAAIAAAAAAAMAAAAAAAQBAAAAAAUAAEAAAAYABgAA",
+        "Upgrade": "h2c",
+        "User-Agent": "azsdk-clj-storage.blob/dev (Clojure 1.12.0; JVM 21.0.13.1; Windows 11)",
+        "x-ms-client-request-id": "Sanitized",
+        "x-ms-meta-stage": "container",
+        "x-ms-version": "2026-06-06"
+      },
+      "RequestBody": null,
+      "StatusCode": 200,
+      "ResponseHeaders": {
+        "Content-Length": "0",
+        "Date": "Sun, 20 Dec 2026 06:47:49 GMT",
+        "ETag": "\"0x8DF5E652A81B85E\"",
+        "Last-Modified": "Sun, 20 Dec 2026 06:47:50 GMT",
+        "Server": [
+          "Windows-Azure-Blob/1.0",
+          "Microsoft-HTTPAPI/2.0"
+        ],
+        "x-ms-client-request-id": "Sanitized",
+        "x-ms-request-id": "Sanitized",
+        "x-ms-version": "2026-06-06"
+      },
+      "ResponseBody": null
+    },
+    {
+      "RequestUri": "https://sanitizedblobs.blob.core.windows.net/?include=metadata&maxresults=1&prefix=pilot-&comp=list",
+      "RequestMethod": "GET",
+      "RequestHeaders": {
+        "Accept": "application/xml",
+        "Authorization": "Sanitized",
+        "Connection": "Upgrade",
+        "Content-Length": "0",
+        "HTTP2-Settings": "AAEAAEAAAAIAAAAAAAMAAAAAAAQBAAAAAAUAAEAAAAYABgAA",
+        "Upgrade": "h2c",
+        "User-Agent": "azsdk-clj-storage.blob/dev (Clojure 1.12.0; JVM 21.0.13.1; Windows 11)",
+        "x-ms-client-request-id": "Sanitized",
+        "x-ms-version": "2026-06-06"
+      },
+      "RequestBody": null,
+      "StatusCode": 200,
+      "ResponseHeaders": {
+        "Content-Type": "application/xml",
+        "Date": "Sun, 20 Dec 2026 06:47:49 GMT",
+        "Server": [
+          "Windows-Azure-Blob/1.0",
+          "Microsoft-HTTPAPI/2.0"
+        ],
+        "Transfer-Encoding": "chunked",
+        "x-ms-client-request-id": "Sanitized",
+        "x-ms-request-id": "Sanitized",
+        "x-ms-version": "2026-06-06"
+      },
+      "ResponseBody": "\uFEFF<?xml version=\"1.0\" encoding=\"utf-8\"?><EnumerationResults ServiceEndpoint=\"https://sanitizedblobs.blob.core.windows.net/\"><Prefix>pilot-</Prefix><MaxResults>1</MaxResults><Containers><Container><Name>pilot-alpha</Name><Properties><Last-Modified>Sun, 20 Dec 2026 06:47:50 GMT</Last-Modified><Etag>\"0x8DF5E652A81B85E\"</Etag><LeaseStatus>unlocked</LeaseStatus><LeaseState>available</LeaseState><DefaultEncryptionScope>$account-encryption-key</DefaultEncryptionScope><DenyEncryptionScopeOverride>false</DenyEncryptionScopeOverride><HasImmutabilityPolicy>false</HasImmutabilityPolicy><HasLegalHold>false</HasLegalHold><ImmutableStorageWithVersioningEnabled>false</ImmutableStorageWithVersioningEnabled></Properties><Metadata><stage>container</stage></Metadata></Container></Containers><NextMarker>sanitized-marker</NextMarker></EnumerationResults>"
+    },
+    {
+      "RequestUri": "https://sanitizedblobs.blob.core.windows.net/?include=metadata&maxresults=1&prefix=pilot-&comp=list&marker=sanitized-marker",
+      "RequestMethod": "GET",
+      "RequestHeaders": {
+        "Accept": "application/xml",
+        "Authorization": "Sanitized",
+        "Connection": "Upgrade",
+        "Content-Length": "0",
+        "HTTP2-Settings": "AAEAAEAAAAIAAAAAAAMAAAAAAAQBAAAAAAUAAEAAAAYABgAA",
+        "Upgrade": "h2c",
+        "User-Agent": "azsdk-clj-storage.blob/dev (Clojure 1.12.0; JVM 21.0.13.1; Windows 11)",
+        "x-ms-client-request-id": "Sanitized",
+        "x-ms-version": "2026-06-06"
+      },
+      "RequestBody": null,
+      "StatusCode": 200,
+      "ResponseHeaders": {
+        "Content-Type": "application/xml",
+        "Date": "Sun, 20 Dec 2026 06:47:49 GMT",
+        "Server": [
+          "Windows-Azure-Blob/1.0",
+          "Microsoft-HTTPAPI/2.0"
+        ],
+        "Transfer-Encoding": "chunked",
+        "x-ms-client-request-id": "Sanitized",
+        "x-ms-request-id": "Sanitized",
+        "x-ms-version": "2026-06-06"
+      },
+      "ResponseBody": "\uFEFF<?xml version=\"1.0\" encoding=\"utf-8\"?><EnumerationResults ServiceEndpoint=\"https://sanitizedblobs.blob.core.windows.net/\"><Prefix>pilot-</Prefix><Marker>sanitized-marker</Marker><MaxResults>1</MaxResults><Containers><Container><Name>pilot-beta</Name><Properties><Last-Modified>Sun, 20 Dec 2026 06:47:50 GMT</Last-Modified><Etag>\"0x8DF5E652A7CFC7B\"</Etag><LeaseStatus>unlocked</LeaseStatus><LeaseState>available</LeaseState><DefaultEncryptionScope>$account-encryption-key</DefaultEncryptionScope><DenyEncryptionScopeOverride>false</DenyEncryptionScopeOverride><HasImmutabilityPolicy>false</HasImmutabilityPolicy><HasLegalHold>false</HasLegalHold><ImmutableStorageWithVersioningEnabled>false</ImmutableStorageWithVersioningEnabled></Properties><Metadata /></Container></Containers><NextMarker /></EnumerationResults>"
+    },
+    {
+      "RequestUri": "https://sanitizedblobs.blob.core.windows.net/pilot-alpha/a%26b.bin?blockid=Ag%3D%3D&comp=block",
+      "RequestMethod": "PUT",
+      "RequestHeaders": {
+        "Authorization": "Sanitized",
+        "Connection": "Upgrade",
+        "Content-Length": "3",
+        "Content-Type": "application/octet-stream",
+        "HTTP2-Settings": "AAEAAEAAAAIAAAAAAAMAAAAAAAQBAAAAAAUAAEAAAAYABgAA",
+        "Upgrade": "h2c",
+        "User-Agent": "azsdk-clj-storage.blob/dev (Clojure 1.12.0; JVM 21.0.13.1; Windows 11)",
+        "x-ms-client-request-id": "Sanitized",
+        "x-ms-version": "2026-06-06"
+      },
+      "RequestBody": "/w0K",
+      "StatusCode": 201,
+      "ResponseHeaders": {
+        "Content-Length": "0",
+        "Date": "Sun, 20 Dec 2026 06:47:50 GMT",
+        "Server": [
+          "Windows-Azure-Blob/1.0",
+          "Microsoft-HTTPAPI/2.0"
+        ],
+        "x-ms-client-request-id": "Sanitized",
+        "x-ms-content-crc64": "oJTBKnj43ME=",
+        "x-ms-request-id": "Sanitized",
+        "x-ms-request-server-encrypted": "true",
+        "x-ms-version": "2026-06-06"
+      },
+      "ResponseBody": null
+    },
+    {
+      "RequestUri": "https://sanitizedblobs.blob.core.windows.net/pilot-alpha/a%26b.bin?blockid=AQ%3D%3D&comp=block",
+      "RequestMethod": "PUT",
+      "RequestHeaders": {
+        "Authorization": "Sanitized",
+        "Connection": "Upgrade",
+        "Content-Length": "3",
+        "Content-Type": "application/octet-stream",
+        "HTTP2-Settings": "AAEAAEAAAAIAAAAAAAMAAAAAAAQBAAAAAAUAAEAAAAYABgAA",
+        "Upgrade": "h2c",
+        "User-Agent": "azsdk-clj-storage.blob/dev (Clojure 1.12.0; JVM 21.0.13.1; Windows 11)",
+        "x-ms-client-request-id": "Sanitized",
+        "x-ms-version": "2026-06-06"
+      },
+      "RequestBody": "AAGA",
+      "StatusCode": 201,
+      "ResponseHeaders": {
+        "Content-Length": "0",
+        "Date": "Sun, 20 Dec 2026 06:47:50 GMT",
+        "Server": [
+          "Windows-Azure-Blob/1.0",
+          "Microsoft-HTTPAPI/2.0"
+        ],
+        "x-ms-client-request-id": "Sanitized",
+        "x-ms-content-crc64": "kI9E0pDiiFs=",
+        "x-ms-request-id": "Sanitized",
+        "x-ms-request-server-encrypted": "true",
+        "x-ms-version": "2026-06-06"
+      },
+      "ResponseBody": null
+    },
+    {
+      "RequestUri": "https://sanitizedblobs.blob.core.windows.net/pilot-alpha/a%26b.bin?comp=blocklist",
+      "RequestMethod": "PUT",
+      "RequestHeaders": {
+        "Authorization": "Sanitized",
+        "Connection": "Upgrade",
+        "Content-Length": "65",
+        "Content-Type": "application/xml",
+        "HTTP2-Settings": "AAEAAEAAAAIAAAAAAAMAAAAAAAQBAAAAAAUAAEAAAAYABgAA",
+        "Upgrade": "h2c",
+        "User-Agent": "azsdk-clj-storage.blob/dev (Clojure 1.12.0; JVM 21.0.13.1; Windows 11)",
+        "x-ms-blob-content-type": "application/octet-stream",
+        "x-ms-client-request-id": "Sanitized",
+        "x-ms-version": "2026-06-06"
+      },
+      "RequestBody": "<BlockList><Latest>AQ==</Latest><Latest>Ag==</Latest></BlockList>",
+      "StatusCode": 201,
+      "ResponseHeaders": {
+        "Content-Length": "0",
+        "Date": "Sun, 20 Dec 2026 06:47:50 GMT",
+        "ETag": "\"0x8DF5E652A93B774\"",
+        "Last-Modified": "Sun, 20 Dec 2026 06:47:50 GMT",
+        "Server": [
+          "Windows-Azure-Blob/1.0",
+          "Microsoft-HTTPAPI/2.0"
+        ],
+        "x-ms-client-request-id": "Sanitized",
+        "x-ms-content-crc64": "SE26MVtiwd0=",
+        "x-ms-request-id": "Sanitized",
+        "x-ms-request-server-encrypted": "true",
+        "x-ms-version": "2026-06-06"
+      },
+      "ResponseBody": null
+    },
+    {
+      "RequestUri": "https://sanitizedblobs.blob.core.windows.net/pilot-alpha/folder/child.bin",
+      "RequestMethod": "PUT",
+      "RequestHeaders": {
+        "Authorization": "Sanitized",
+        "Connection": "Upgrade",
+        "Content-Length": "3",
+        "Content-Type": "application/octet-stream",
+        "HTTP2-Settings": "AAEAAEAAAAIAAAAAAAMAAAAAAAQBAAAAAAUAAEAAAAYABgAA",
+        "Upgrade": "h2c",
+        "User-Agent": "azsdk-clj-storage.blob/dev (Clojure 1.12.0; JVM 21.0.13.1; Windows 11)",
+        "x-ms-blob-type": "BlockBlob",
+        "x-ms-client-request-id": "Sanitized",
+        "x-ms-version": "2026-06-06"
+      },
+      "RequestBody": "AAGA",
+      "StatusCode": 201,
+      "ResponseHeaders": {
+        "Content-Length": "0",
+        "Content-MD5": "u6qZ3l18i9qOlR9a6cca8w==",
+        "Date": "Sun, 20 Dec 2026 06:47:50 GMT",
+        "ETag": "\"0x8DF5E652A964C8A\"",
+        "Last-Modified": "Sun, 20 Dec 2026 06:47:50 GMT",
+        "Server": [
+          "Windows-Azure-Blob/1.0",
+          "Microsoft-HTTPAPI/2.0"
+        ],
+        "x-ms-client-request-id": "Sanitized",
+        "x-ms-content-crc64": "kI9E0pDiiFs=",
+        "x-ms-request-id": "Sanitized",
+        "x-ms-request-server-encrypted": "true",
+        "x-ms-version": "2026-06-06"
+      },
+      "ResponseBody": null
+    },
+    {
+      "RequestUri": "https://sanitizedblobs.blob.core.windows.net/pilot-alpha/a%26b.bin",
+      "RequestMethod": "GET",
+      "RequestHeaders": {
+        "Accept": "application/octet-stream",
+        "Authorization": "Sanitized",
+        "Connection": "Upgrade",
+        "Content-Length": "0",
+        "HTTP2-Settings": "AAEAAEAAAAIAAAAAAAMAAAAAAAQBAAAAAAUAAEAAAAYABgAA",
+        "Upgrade": "h2c",
+        "User-Agent": "azsdk-clj-storage.blob/dev (Clojure 1.12.0; JVM 21.0.13.1; Windows 11)",
+        "x-ms-client-request-id": "Sanitized",
+        "x-ms-version": "2026-06-06"
+      },
+      "RequestBody": null,
+      "StatusCode": 200,
+      "ResponseHeaders": {
+        "Accept-Ranges": "bytes",
+        "Content-Length": "6",
+        "Content-Type": "application/octet-stream",
+        "Date": "Sun, 20 Dec 2026 06:47:50 GMT",
+        "ETag": "\"0x8DF5E652A93B774\"",
+        "Last-Modified": "Sun, 20 Dec 2026 06:47:50 GMT",
+        "Server": [
+          "Windows-Azure-Blob/1.0",
+          "Microsoft-HTTPAPI/2.0"
+        ],
+        "x-ms-access-tier": "Hot",
+        "x-ms-access-tier-inferred": "true",
+        "x-ms-blob-type": "BlockBlob",
+        "x-ms-client-request-id": "Sanitized",
+        "x-ms-creation-time": "Sun, 20 Dec 2026 06:47:50 GMT",
+        "x-ms-lease-state": "available",
+        "x-ms-lease-status": "unlocked",
+        "x-ms-request-id": "Sanitized",
+        "x-ms-server-encrypted": "true",
+        "x-ms-version": "2026-06-06"
+      },
+      "ResponseBody": "AAGA/w0K"
+    },
+    {
+      "RequestUri": "https://sanitizedblobs.blob.core.windows.net/pilot-alpha/a%26b.bin",
+      "RequestMethod": "GET",
+      "RequestHeaders": {
+        "Accept": "application/octet-stream",
+        "Authorization": "Sanitized",
+        "Connection": "Upgrade",
+        "Content-Length": "0",
+        "HTTP2-Settings": "AAEAAEAAAAIAAAAAAAMAAAAAAAQBAAAAAAUAAEAAAAYABgAA",
+        "Range": "bytes=1-4",
+        "Upgrade": "h2c",
+        "User-Agent": "azsdk-clj-storage.blob/dev (Clojure 1.12.0; JVM 21.0.13.1; Windows 11)",
+        "x-ms-client-request-id": "Sanitized",
+        "x-ms-version": "2026-06-06"
+      },
+      "RequestBody": null,
+      "StatusCode": 206,
+      "ResponseHeaders": {
+        "Accept-Ranges": "bytes",
+        "Content-Length": "4",
+        "Content-Range": "bytes 1-4/6",
+        "Content-Type": "application/octet-stream",
+        "Date": "Sun, 20 Dec 2026 06:47:50 GMT",
+        "ETag": "\"0x8DF5E652A93B774\"",
+        "Last-Modified": "Sun, 20 Dec 2026 06:47:50 GMT",
+        "Server": [
+          "Windows-Azure-Blob/1.0",
+          "Microsoft-HTTPAPI/2.0"
+        ],
+        "x-ms-access-tier": "Hot",
+        "x-ms-access-tier-inferred": "true",
+        "x-ms-blob-type": "BlockBlob",
+        "x-ms-client-request-id": "Sanitized",
+        "x-ms-creation-time": "Sun, 20 Dec 2026 06:47:50 GMT",
+        "x-ms-lease-state": "available",
+        "x-ms-lease-status": "unlocked",
+        "x-ms-request-id": "Sanitized",
+        "x-ms-server-encrypted": "true",
+        "x-ms-version": "2026-06-06"
+      },
+      "ResponseBody": "AYD/DQ=="
+    },
+    {
+      "RequestUri": "https://sanitizedblobs.blob.core.windows.net/pilot-alpha/a%26b.bin?comp=metadata",
+      "RequestMethod": "PUT",
+      "RequestHeaders": {
+        "Authorization": "Sanitized",
+        "Connection": "Upgrade",
+        "Content-Length": "0",
+        "HTTP2-Settings": "AAEAAEAAAAIAAAAAAAMAAAAAAAQBAAAAAAUAAEAAAAYABgAA",
+        "Upgrade": "h2c",
+        "User-Agent": "azsdk-clj-storage.blob/dev (Clojure 1.12.0; JVM 21.0.13.1; Windows 11)",
+        "x-ms-client-request-id": "Sanitized",
+        "x-ms-meta-stage": "blob",
+        "x-ms-version": "2026-06-06"
+      },
+      "RequestBody": null,
+      "StatusCode": 200,
+      "ResponseHeaders": {
+        "Content-Length": "0",
+        "Date": "Sun, 20 Dec 2026 06:47:50 GMT",
+        "ETag": "\"0x8DF5E652A9E59D4\"",
+        "Last-Modified": "Sun, 20 Dec 2026 06:47:50 GMT",
+        "Server": [
+          "Windows-Azure-Blob/1.0",
+          "Microsoft-HTTPAPI/2.0"
+        ],
+        "x-ms-client-request-id": "Sanitized",
+        "x-ms-request-id": "Sanitized",
+        "x-ms-request-server-encrypted": "true",
+        "x-ms-version": "2026-06-06"
+      },
+      "ResponseBody": null
+    },
+    {
+      "RequestUri": "https://sanitizedblobs.blob.core.windows.net/pilot-alpha/a%26b.bin",
+      "RequestMethod": "HEAD",
+      "RequestHeaders": {
+        "Authorization": "Sanitized",
+        "Connection": "Upgrade",
+        "Content-Length": "0",
+        "HTTP2-Settings": "AAEAAEAAAAIAAAAAAAMAAAAAAAQBAAAAAAUAAEAAAAYABgAA",
+        "Upgrade": "h2c",
+        "User-Agent": "azsdk-clj-storage.blob/dev (Clojure 1.12.0; JVM 21.0.13.1; Windows 11)",
+        "x-ms-client-request-id": "Sanitized",
+        "x-ms-version": "2026-06-06"
+      },
+      "RequestBody": null,
+      "StatusCode": 200,
+      "ResponseHeaders": {
+        "Accept-Ranges": "bytes",
+        "Content-Length": "6",
+        "Content-Type": "application/octet-stream",
+        "Date": "Sun, 20 Dec 2026 06:47:50 GMT",
+        "ETag": "\"0x8DF5E652A9E59D4\"",
+        "Last-Modified": "Sun, 20 Dec 2026 06:47:50 GMT",
+        "Server": [
+          "Windows-Azure-Blob/1.0",
+          "Microsoft-HTTPAPI/2.0"
+        ],
+        "x-ms-access-tier": "Hot",
+        "x-ms-access-tier-inferred": "true",
+        "x-ms-blob-type": "BlockBlob",
+        "x-ms-client-request-id": "Sanitized",
+        "x-ms-creation-time": "Sun, 20 Dec 2026 06:47:50 GMT",
+        "x-ms-lease-state": "available",
+        "x-ms-lease-status": "unlocked",
+        "x-ms-meta-stage": "blob",
+        "x-ms-request-id": "Sanitized",
+        "x-ms-server-encrypted": "true",
+        "x-ms-version": "2026-06-06"
+      },
+      "ResponseBody": null
+    },
+    {
+      "RequestUri": "https://sanitizedblobs.blob.core.windows.net/pilot-alpha?maxresults=1&restype=container&comp=list",
+      "RequestMethod": "GET",
+      "RequestHeaders": {
+        "Accept": "application/xml",
+        "Authorization": "Sanitized",
+        "Connection": "Upgrade",
+        "Content-Length": "0",
+        "HTTP2-Settings": "AAEAAEAAAAIAAAAAAAMAAAAAAAQBAAAAAAUAAEAAAAYABgAA",
+        "Upgrade": "h2c",
+        "User-Agent": "azsdk-clj-storage.blob/dev (Clojure 1.12.0; JVM 21.0.13.1; Windows 11)",
+        "x-ms-client-request-id": "Sanitized",
+        "x-ms-version": "2026-06-06"
+      },
+      "RequestBody": null,
+      "StatusCode": 200,
+      "ResponseHeaders": {
+        "Content-Type": "application/xml",
+        "Date": "Sun, 20 Dec 2026 06:47:50 GMT",
+        "Server": [
+          "Windows-Azure-Blob/1.0",
+          "Microsoft-HTTPAPI/2.0"
+        ],
+        "Transfer-Encoding": "chunked",
+        "x-ms-client-request-id": "Sanitized",
+        "x-ms-request-id": "Sanitized",
+        "x-ms-version": "2026-06-06"
+      },
+      "ResponseBody": "\uFEFF<?xml version=\"1.0\" encoding=\"utf-8\"?><EnumerationResults ServiceEndpoint=\"https://sanitizedblobs.blob.core.windows.net/\" ContainerName=\"pilot-alpha\"><MaxResults>1</MaxResults><Blobs><Blob><Name>a&amp;b.bin</Name><Properties><Creation-Time>Sun, 20 Dec 2026 06:47:50 GMT</Creation-Time><Last-Modified>Sun, 20 Dec 2026 06:47:50 GMT</Last-Modified><Etag>0x8DF5E652A9E59D4</Etag><Content-Length>6</Content-Length><Content-Type>application/octet-stream</Content-Type><Content-Encoding /><Content-Language /><Content-CRC64 /><Content-MD5 /><Cache-Control /><Content-Disposition /><BlobType>BlockBlob</BlobType><AccessTier>Hot</AccessTier><AccessTierInferred>true</AccessTierInferred><LeaseStatus>unlocked</LeaseStatus><LeaseState>available</LeaseState><ServerEncrypted>true</ServerEncrypted></Properties><OrMetadata /></Blob></Blobs><NextMarker>sanitized-marker</NextMarker></EnumerationResults>"
+    },
+    {
+      "RequestUri": "https://sanitizedblobs.blob.core.windows.net/pilot-alpha?maxresults=1&restype=container&comp=list&marker=sanitized-marker",
+      "RequestMethod": "GET",
+      "RequestHeaders": {
+        "Accept": "application/xml",
+        "Authorization": "Sanitized",
+        "Connection": "Upgrade",
+        "Content-Length": "0",
+        "HTTP2-Settings": "AAEAAEAAAAIAAAAAAAMAAAAAAAQBAAAAAAUAAEAAAAYABgAA",
+        "Upgrade": "h2c",
+        "User-Agent": "azsdk-clj-storage.blob/dev (Clojure 1.12.0; JVM 21.0.13.1; Windows 11)",
+        "x-ms-client-request-id": "Sanitized",
+        "x-ms-version": "2026-06-06"
+      },
+      "RequestBody": null,
+      "StatusCode": 200,
+      "ResponseHeaders": {
+        "Content-Type": "application/xml",
+        "Date": "Sun, 20 Dec 2026 06:47:50 GMT",
+        "Server": [
+          "Windows-Azure-Blob/1.0",
+          "Microsoft-HTTPAPI/2.0"
+        ],
+        "Transfer-Encoding": "chunked",
+        "x-ms-client-request-id": "Sanitized",
+        "x-ms-request-id": "Sanitized",
+        "x-ms-version": "2026-06-06"
+      },
+      "ResponseBody": "\uFEFF<?xml version=\"1.0\" encoding=\"utf-8\"?><EnumerationResults ServiceEndpoint=\"https://sanitizedblobs.blob.core.windows.net/\" ContainerName=\"pilot-alpha\"><Marker>sanitized-marker</Marker><MaxResults>1</MaxResults><Blobs><Blob><Name>folder/child.bin</Name><Properties><Creation-Time>Sun, 20 Dec 2026 06:47:50 GMT</Creation-Time><Last-Modified>Sun, 20 Dec 2026 06:47:50 GMT</Last-Modified><Etag>0x8DF5E652A964C8A</Etag><Content-Length>3</Content-Length><Content-Type>application/octet-stream</Content-Type><Content-Encoding /><Content-Language /><Content-CRC64 /><Content-MD5>u6qZ3l18i9qOlR9a6cca8w==</Content-MD5><Cache-Control /><Content-Disposition /><BlobType>BlockBlob</BlobType><AccessTier>Hot</AccessTier><AccessTierInferred>true</AccessTierInferred><LeaseStatus>unlocked</LeaseStatus><LeaseState>available</LeaseState><ServerEncrypted>true</ServerEncrypted></Properties><OrMetadata /></Blob></Blobs><NextMarker /></EnumerationResults>"
+    },
+    {
+      "RequestUri": "https://sanitizedblobs.blob.core.windows.net/pilot-alpha?maxresults=1&delimiter=%2F&restype=container&comp=list",
+      "RequestMethod": "GET",
+      "RequestHeaders": {
+        "Accept": "application/xml",
+        "Authorization": "Sanitized",
+        "Connection": "Upgrade",
+        "Content-Length": "0",
+        "HTTP2-Settings": "AAEAAEAAAAIAAAAAAAMAAAAAAAQBAAAAAAUAAEAAAAYABgAA",
+        "Upgrade": "h2c",
+        "User-Agent": "azsdk-clj-storage.blob/dev (Clojure 1.12.0; JVM 21.0.13.1; Windows 11)",
+        "x-ms-client-request-id": "Sanitized",
+        "x-ms-version": "2026-06-06"
+      },
+      "RequestBody": null,
+      "StatusCode": 200,
+      "ResponseHeaders": {
+        "Content-Type": "application/xml",
+        "Date": "Sun, 20 Dec 2026 06:47:50 GMT",
+        "Server": [
+          "Windows-Azure-Blob/1.0",
+          "Microsoft-HTTPAPI/2.0"
+        ],
+        "Transfer-Encoding": "chunked",
+        "x-ms-client-request-id": "Sanitized",
+        "x-ms-request-id": "Sanitized",
+        "x-ms-version": "2026-06-06"
+      },
+      "ResponseBody": "\uFEFF<?xml version=\"1.0\" encoding=\"utf-8\"?><EnumerationResults ServiceEndpoint=\"https://sanitizedblobs.blob.core.windows.net/\" ContainerName=\"pilot-alpha\"><MaxResults>1</MaxResults><Delimiter>/</Delimiter><Blobs><Blob><Name>a&amp;b.bin</Name><Properties><Creation-Time>Sun, 20 Dec 2026 06:47:50 GMT</Creation-Time><Last-Modified>Sun, 20 Dec 2026 06:47:50 GMT</Last-Modified><Etag>0x8DF5E652A9E59D4</Etag><Content-Length>6</Content-Length><Content-Type>application/octet-stream</Content-Type><Content-Encoding /><Content-Language /><Content-CRC64 /><Content-MD5 /><Cache-Control /><Content-Disposition /><BlobType>BlockBlob</BlobType><AccessTier>Hot</AccessTier><AccessTierInferred>true</AccessTierInferred><LeaseStatus>unlocked</LeaseStatus><LeaseState>available</LeaseState><ServerEncrypted>true</ServerEncrypted></Properties><OrMetadata /></Blob></Blobs><NextMarker>sanitized-marker</NextMarker></EnumerationResults>"
+    },
+    {
+      "RequestUri": "https://sanitizedblobs.blob.core.windows.net/pilot-alpha?maxresults=1&delimiter=%2F&restype=container&comp=list&marker=sanitized-marker",
+      "RequestMethod": "GET",
+      "RequestHeaders": {
+        "Accept": "application/xml",
+        "Authorization": "Sanitized",
+        "Connection": "Upgrade",
+        "Content-Length": "0",
+        "HTTP2-Settings": "AAEAAEAAAAIAAAAAAAMAAAAAAAQBAAAAAAUAAEAAAAYABgAA",
+        "Upgrade": "h2c",
+        "User-Agent": "azsdk-clj-storage.blob/dev (Clojure 1.12.0; JVM 21.0.13.1; Windows 11)",
+        "x-ms-client-request-id": "Sanitized",
+        "x-ms-version": "2026-06-06"
+      },
+      "RequestBody": null,
+      "StatusCode": 200,
+      "ResponseHeaders": {
+        "Content-Type": "application/xml",
+        "Date": "Sun, 20 Dec 2026 06:47:50 GMT",
+        "Server": [
+          "Windows-Azure-Blob/1.0",
+          "Microsoft-HTTPAPI/2.0"
+        ],
+        "Transfer-Encoding": "chunked",
+        "x-ms-client-request-id": "Sanitized",
+        "x-ms-request-id": "Sanitized",
+        "x-ms-version": "2026-06-06"
+      },
+      "ResponseBody": "\uFEFF<?xml version=\"1.0\" encoding=\"utf-8\"?><EnumerationResults ServiceEndpoint=\"https://sanitizedblobs.blob.core.windows.net/\" ContainerName=\"pilot-alpha\"><Marker>sanitized-marker</Marker><MaxResults>1</MaxResults><Delimiter>/</Delimiter><Blobs><BlobPrefix><Name>folder/</Name></BlobPrefix></Blobs><NextMarker /></EnumerationResults>"
+    },
+    {
+      "RequestUri": "https://sanitizedblobs.blob.core.windows.net/pilot-alpha/a%26b.bin",
+      "RequestMethod": "DELETE",
+      "RequestHeaders": {
+        "Authorization": "Sanitized",
+        "Connection": "Upgrade",
+        "Content-Length": "0",
+        "HTTP2-Settings": "AAEAAEAAAAIAAAAAAAMAAAAAAAQBAAAAAAUAAEAAAAYABgAA",
+        "Upgrade": "h2c",
+        "User-Agent": "azsdk-clj-storage.blob/dev (Clojure 1.12.0; JVM 21.0.13.1; Windows 11)",
+        "x-ms-client-request-id": "Sanitized",
+        "x-ms-version": "2026-06-06"
+      },
+      "RequestBody": null,
+      "StatusCode": 202,
+      "ResponseHeaders": {
+        "Content-Length": "0",
+        "Date": "Sun, 20 Dec 2026 06:47:50 GMT",
+        "Server": [
+          "Windows-Azure-Blob/1.0",
+          "Microsoft-HTTPAPI/2.0"
+        ],
+        "x-ms-client-request-id": "Sanitized",
+        "x-ms-delete-type-permanent": "true",
+        "x-ms-request-id": "Sanitized",
+        "x-ms-version": "2026-06-06"
+      },
+      "ResponseBody": null
+    },
+    {
+      "RequestUri": "https://sanitizedblobs.blob.core.windows.net/pilot-alpha/folder/child.bin",
+      "RequestMethod": "DELETE",
+      "RequestHeaders": {
+        "Authorization": "Sanitized",
+        "Connection": "Upgrade",
+        "Content-Length": "0",
+        "HTTP2-Settings": "AAEAAEAAAAIAAAAAAAMAAAAAAAQBAAAAAAUAAEAAAAYABgAA",
+        "Upgrade": "h2c",
+        "User-Agent": "azsdk-clj-storage.blob/dev (Clojure 1.12.0; JVM 21.0.13.1; Windows 11)",
+        "x-ms-client-request-id": "Sanitized",
+        "x-ms-version": "2026-06-06"
+      },
+      "RequestBody": null,
+      "StatusCode": 202,
+      "ResponseHeaders": {
+        "Content-Length": "0",
+        "Date": "Sun, 20 Dec 2026 06:47:50 GMT",
+        "Server": [
+          "Windows-Azure-Blob/1.0",
+          "Microsoft-HTTPAPI/2.0"
+        ],
+        "x-ms-client-request-id": "Sanitized",
+        "x-ms-delete-type-permanent": "true",
+        "x-ms-request-id": "Sanitized",
+        "x-ms-version": "2026-06-06"
+      },
+      "ResponseBody": null
+    },
+    {
+      "RequestUri": "https://sanitizedblobs.blob.core.windows.net/pilot-alpha?restype=container",
+      "RequestMethod": "DELETE",
+      "RequestHeaders": {
+        "Authorization": "Sanitized",
+        "Connection": "Upgrade",
+        "Content-Length": "0",
+        "HTTP2-Settings": "AAEAAEAAAAIAAAAAAAMAAAAAAAQBAAAAAAUAAEAAAAYABgAA",
+        "Upgrade": "h2c",
+        "User-Agent": "azsdk-clj-storage.blob/dev (Clojure 1.12.0; JVM 21.0.13.1; Windows 11)",
+        "x-ms-client-request-id": "Sanitized",
+        "x-ms-version": "2026-06-06"
+      },
+      "RequestBody": null,
+      "StatusCode": 202,
+      "ResponseHeaders": {
+        "Content-Length": "0",
+        "Date": "Sun, 20 Dec 2026 06:47:50 GMT",
+        "Server": [
+          "Windows-Azure-Blob/1.0",
+          "Microsoft-HTTPAPI/2.0"
+        ],
+        "x-ms-client-request-id": "Sanitized",
+        "x-ms-request-id": "Sanitized",
+        "x-ms-version": "2026-06-06"
+      },
+      "ResponseBody": null
+    },
+    {
+      "RequestUri": "https://sanitizedblobs.blob.core.windows.net/pilot-beta?restype=container",
+      "RequestMethod": "DELETE",
+      "RequestHeaders": {
+        "Authorization": "Sanitized",
+        "Connection": "Upgrade",
+        "Content-Length": "0",
+        "HTTP2-Settings": "AAEAAEAAAAIAAAAAAAMAAAAAAAQBAAAAAAUAAEAAAAYABgAA",
+        "Upgrade": "h2c",
+        "User-Agent": "azsdk-clj-storage.blob/dev (Clojure 1.12.0; JVM 21.0.13.1; Windows 11)",
+        "x-ms-client-request-id": "Sanitized",
+        "x-ms-version": "2026-06-06"
+      },
+      "RequestBody": null,
+      "StatusCode": 202,
+      "ResponseHeaders": {
+        "Content-Length": "0",
+        "Date": "Sun, 20 Dec 2026 06:47:50 GMT",
+        "Server": [
+          "Windows-Azure-Blob/1.0",
+          "Microsoft-HTTPAPI/2.0"
+        ],
+        "x-ms-client-request-id": "Sanitized",
+        "x-ms-request-id": "Sanitized",
+        "x-ms-version": "2026-06-06"
+      },
+      "ResponseBody": null
+    }
+  ],
+  "Variables": {}
+}

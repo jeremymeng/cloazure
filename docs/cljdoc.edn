@@ -10,6 +10,7 @@
   ["App Configuration" {:file "docs/services/appconfig.md"}]
   ["Queue Storage" {:file "docs/services/storage-queue.md"}]
   ["File Share Storage" {:file "docs/services/storage-fileshare.md"}]
+  ["Blob Storage" {:file "docs/services/storage-blob.md"}]
   ["Resource Manager: Resources" {:file "docs/services/arm-resources.md"}]
   ["Load Testing" {:file "docs/services/loadtesting.md"}]
   ["Architecture" {:file "docs/architecture.md"}]
@@ -24,6 +25,7 @@
                     ["App Configuration" {:file "docs/services/appconfig.md"}]
                     ["Queue Storage" {:file "docs/services/storage-queue.md"}]
                     ["File Share Storage" {:file "docs/services/storage-fileshare.md"}]
+                    ["Blob Storage" {:file "docs/services/storage-blob.md"}]
                     ["Resource Manager: Resources" {:file "docs/services/arm-resources.md"}]
                     ["Load Testing" {:file "docs/services/loadtesting.md"}]]}
  io.github.jeremymeng/cloazure-identity

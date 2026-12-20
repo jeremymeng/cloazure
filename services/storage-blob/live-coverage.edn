@@ -1,0 +1,14 @@
+#{:service-list-containers
+  :container-create
+  :container-delete
+  :container-get-properties
+  :container-set-metadata
+  :container-list-blobs
+  :container-list-blob-hierarchy-segment
+  :block-blob-stage-block
+  :block-blob-commit-block-list
+  :block-blob-upload
+  :blob-download
+  :blob-get-properties
+  :blob-set-metadata
+  :blob-delete}
