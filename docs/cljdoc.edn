@@ -11,6 +11,7 @@
   ["Queue Storage" {:file "docs/services/storage-queue.md"}]
   ["File Share Storage" {:file "docs/services/storage-fileshare.md"}]
   ["Blob Storage" {:file "docs/services/storage-blob.md"}]
+  ["Data Lake Storage" {:file "docs/services/storage-datalake.md"}]
   ["Resource Manager: Resources" {:file "docs/services/arm-resources.md"}]
   ["Load Testing" {:file "docs/services/loadtesting.md"}]
   ["Architecture" {:file "docs/architecture.md"}]
@@ -26,6 +27,7 @@
                     ["Queue Storage" {:file "docs/services/storage-queue.md"}]
                     ["File Share Storage" {:file "docs/services/storage-fileshare.md"}]
                     ["Blob Storage" {:file "docs/services/storage-blob.md"}]
+                    ["Data Lake Storage" {:file "docs/services/storage-datalake.md"}]
                     ["Resource Manager: Resources" {:file "docs/services/arm-resources.md"}]
                     ["Load Testing" {:file "docs/services/loadtesting.md"}]]}
  io.github.jeremymeng/cloazure-identity

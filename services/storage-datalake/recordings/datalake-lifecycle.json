@@ -1,0 +1,717 @@
+{
+  "Entries": [
+    {
+      "RequestUri": "https://sanitizedlake.dfs.core.windows.net/pilot-alpha?resource=filesystem",
+      "RequestMethod": "PUT",
+      "RequestHeaders": {
+        "Authorization": "Sanitized",
+        "Connection": "Upgrade",
+        "Content-Length": "0",
+        "HTTP2-Settings": "AAEAAEAAAAIAAAAAAAMAAAAAAAQBAAAAAAUAAEAAAAYABgAA",
+        "Upgrade": "h2c",
+        "User-Agent": "azsdk-clj-storage.datalake/dev (Clojure 1.12.0; JVM 21.0.13.1; Windows 11)",
+        "x-ms-client-request-id": "Sanitized",
+        "x-ms-version": "2026-06-06"
+      },
+      "RequestBody": null,
+      "StatusCode": 201,
+      "ResponseHeaders": {
+        "Content-Length": "0",
+        "Date": "Sun, 20 Dec 2026 19:43:51 GMT",
+        "ETag": "\"0x8DF5ED1932DECE9\"",
+        "Last-Modified": "Sun, 20 Dec 2026 19:43:52 GMT",
+        "Server": [
+          "Windows-Azure-HDFS/1.0",
+          "Microsoft-HTTPAPI/2.0"
+        ],
+        "x-ms-client-request-id": "Sanitized",
+        "x-ms-namespace-enabled": "true",
+        "x-ms-request-id": "Sanitized",
+        "x-ms-version": "2026-06-06"
+      },
+      "ResponseBody": null
+    },
+    {
+      "RequestUri": "https://sanitizedlake.dfs.core.windows.net/pilot-beta?resource=filesystem",
+      "RequestMethod": "PUT",
+      "RequestHeaders": {
+        "Authorization": "Sanitized",
+        "Connection": "Upgrade",
+        "Content-Length": "0",
+        "HTTP2-Settings": "AAEAAEAAAAIAAAAAAAMAAAAAAAQBAAAAAAUAAEAAAAYABgAA",
+        "Upgrade": "h2c",
+        "User-Agent": "azsdk-clj-storage.datalake/dev (Clojure 1.12.0; JVM 21.0.13.1; Windows 11)",
+        "x-ms-client-request-id": "Sanitized",
+        "x-ms-version": "2026-06-06"
+      },
+      "RequestBody": null,
+      "StatusCode": 201,
+      "ResponseHeaders": {
+        "Content-Length": "0",
+        "Date": "Sun, 20 Dec 2026 19:43:51 GMT",
+        "ETag": "\"0x8DF5ED193463B90\"",
+        "Last-Modified": "Sun, 20 Dec 2026 19:43:52 GMT",
+        "Server": [
+          "Windows-Azure-HDFS/1.0",
+          "Microsoft-HTTPAPI/2.0"
+        ],
+        "x-ms-client-request-id": "Sanitized",
+        "x-ms-namespace-enabled": "true",
+        "x-ms-request-id": "Sanitized",
+        "x-ms-version": "2026-06-06"
+      },
+      "ResponseBody": null
+    },
+    {
+      "RequestUri": "https://sanitizedlake.dfs.core.windows.net/?resource=account&prefix=pilot-&maxResults=1",
+      "RequestMethod": "GET",
+      "RequestHeaders": {
+        "Accept": "application/json",
+        "Authorization": "Sanitized",
+        "Connection": "Upgrade",
+        "Content-Length": "0",
+        "HTTP2-Settings": "AAEAAEAAAAIAAAAAAAMAAAAAAAQBAAAAAAUAAEAAAAYABgAA",
+        "Upgrade": "h2c",
+        "User-Agent": "azsdk-clj-storage.datalake/dev (Clojure 1.12.0; JVM 21.0.13.1; Windows 11)",
+        "x-ms-client-request-id": "Sanitized",
+        "x-ms-version": "2026-06-06"
+      },
+      "RequestBody": null,
+      "StatusCode": 200,
+      "ResponseHeaders": {
+        "Content-Type": "application/json; charset=utf-8",
+        "Date": "Sun, 20 Dec 2026 19:43:51 GMT",
+        "Server": [
+          "Windows-Azure-HDFS/1.0",
+          "Microsoft-HTTPAPI/2.0"
+        ],
+        "Transfer-Encoding": "chunked",
+        "x-ms-client-request-id": "Sanitized",
+        "x-ms-continuation": "sanitized-continuation",
+        "x-ms-request-id": "Sanitized",
+        "x-ms-version": "2026-06-06"
+      },
+      "ResponseBody": {
+        "filesystems": [
+          {
+            "DefaultEncryptionScope": "$account-encryption-key",
+            "DenyEncryptionScopeOverride": "false",
+            "etag": "Sanitized",
+            "lastModified": "Sun, 20 Dec 2026 19:43:52 GMT",
+            "name": "pilot-alpha"
+          }
+        ]
+      }
+    },
+    {
+      "RequestUri": "https://sanitizedlake.dfs.core.windows.net/?resource=account&prefix=pilot-&maxResults=1&continuation=sanitized-continuation",
+      "RequestMethod": "GET",
+      "RequestHeaders": {
+        "Accept": "application/json",
+        "Authorization": "Sanitized",
+        "Connection": "Upgrade",
+        "Content-Length": "0",
+        "HTTP2-Settings": "AAEAAEAAAAIAAAAAAAMAAAAAAAQBAAAAAAUAAEAAAAYABgAA",
+        "Upgrade": "h2c",
+        "User-Agent": "azsdk-clj-storage.datalake/dev (Clojure 1.12.0; JVM 21.0.13.1; Windows 11)",
+        "x-ms-client-request-id": "Sanitized",
+        "x-ms-version": "2026-06-06"
+      },
+      "RequestBody": null,
+      "StatusCode": 200,
+      "ResponseHeaders": {
+        "Content-Type": "application/json; charset=utf-8",
+        "Date": "Sun, 20 Dec 2026 19:43:51 GMT",
+        "Server": [
+          "Windows-Azure-HDFS/1.0",
+          "Microsoft-HTTPAPI/2.0"
+        ],
+        "Transfer-Encoding": "chunked",
+        "x-ms-client-request-id": "Sanitized",
+        "x-ms-continuation": "",
+        "x-ms-request-id": "Sanitized",
+        "x-ms-version": "2026-06-06"
+      },
+      "ResponseBody": {
+        "filesystems": [
+          {
+            "DefaultEncryptionScope": "$account-encryption-key",
+            "DenyEncryptionScopeOverride": "false",
+            "etag": "Sanitized",
+            "lastModified": "Sun, 20 Dec 2026 19:43:52 GMT",
+            "name": "pilot-beta"
+          }
+        ]
+      }
+    },
+    {
+      "RequestUri": "https://sanitizedlake.dfs.core.windows.net/pilot-alpha/folder?resource=directory",
+      "RequestMethod": "PUT",
+      "RequestHeaders": {
+        "Authorization": "Sanitized",
+        "Connection": "Upgrade",
+        "Content-Length": "0",
+        "HTTP2-Settings": "AAEAAEAAAAIAAAAAAAMAAAAAAAQBAAAAAAUAAEAAAAYABgAA",
+        "Upgrade": "h2c",
+        "User-Agent": "azsdk-clj-storage.datalake/dev (Clojure 1.12.0; JVM 21.0.13.1; Windows 11)",
+        "x-ms-client-request-id": "Sanitized",
+        "x-ms-version": "2026-06-06"
+      },
+      "RequestBody": null,
+      "StatusCode": 201,
+      "ResponseHeaders": {
+        "Content-Length": "0",
+        "Date": "Sun, 20 Dec 2026 19:43:51 GMT",
+        "ETag": "\"0x8DF5ED1935464F4\"",
+        "Last-Modified": "Sun, 20 Dec 2026 19:43:52 GMT",
+        "Server": [
+          "Windows-Azure-HDFS/1.0",
+          "Microsoft-HTTPAPI/2.0"
+        ],
+        "x-ms-client-request-id": "Sanitized",
+        "x-ms-request-id": "Sanitized",
+        "x-ms-request-server-encrypted": "true",
+        "x-ms-version": "2026-06-06"
+      },
+      "ResponseBody": null
+    },
+    {
+      "RequestUri": "https://sanitizedlake.dfs.core.windows.net/pilot-alpha/folder/a%20b.bin?resource=file",
+      "RequestMethod": "PUT",
+      "RequestHeaders": {
+        "Authorization": "Sanitized",
+        "Connection": "Upgrade",
+        "Content-Length": "0",
+        "HTTP2-Settings": "AAEAAEAAAAIAAAAAAAMAAAAAAAQBAAAAAAUAAEAAAAYABgAA",
+        "Upgrade": "h2c",
+        "User-Agent": "azsdk-clj-storage.datalake/dev (Clojure 1.12.0; JVM 21.0.13.1; Windows 11)",
+        "x-ms-client-request-id": "Sanitized",
+        "x-ms-version": "2026-06-06"
+      },
+      "RequestBody": null,
+      "StatusCode": 201,
+      "ResponseHeaders": {
+        "Content-Length": "0",
+        "Date": "Sun, 20 Dec 2026 19:43:51 GMT",
+        "ETag": "\"0x8DF5ED1935B8D14\"",
+        "Last-Modified": "Sun, 20 Dec 2026 19:43:52 GMT",
+        "Server": [
+          "Windows-Azure-HDFS/1.0",
+          "Microsoft-HTTPAPI/2.0"
+        ],
+        "x-ms-client-request-id": "Sanitized",
+        "x-ms-request-id": "Sanitized",
+        "x-ms-request-server-encrypted": "true",
+        "x-ms-version": "2026-06-06"
+      },
+      "ResponseBody": null
+    },
+    {
+      "RequestUri": "https://sanitizedlake.dfs.core.windows.net/pilot-alpha/folder/a%20b.bin?position=0&action=append",
+      "RequestMethod": "PATCH",
+      "RequestHeaders": {
+        "Authorization": "Sanitized",
+        "Connection": "Upgrade",
+        "Content-Length": "6",
+        "Content-Type": "application/octet-stream",
+        "HTTP2-Settings": "AAEAAEAAAAIAAAAAAAMAAAAAAAQBAAAAAAUAAEAAAAYABgAA",
+        "Upgrade": "h2c",
+        "User-Agent": "azsdk-clj-storage.datalake/dev (Clojure 1.12.0; JVM 21.0.13.1; Windows 11)",
+        "x-ms-client-request-id": "Sanitized",
+        "x-ms-version": "2026-06-06"
+      },
+      "RequestBody": "AAGA/w0K",
+      "StatusCode": 202,
+      "ResponseHeaders": {
+        "Content-Length": "0",
+        "Date": "Sun, 20 Dec 2026 19:43:51 GMT",
+        "Server": [
+          "Windows-Azure-HDFS/1.0",
+          "Microsoft-HTTPAPI/2.0"
+        ],
+        "x-ms-client-request-id": "Sanitized",
+        "x-ms-request-id": "Sanitized",
+        "x-ms-request-server-encrypted": "true",
+        "x-ms-version": "2026-06-06"
+      },
+      "ResponseBody": null
+    },
+    {
+      "RequestUri": "https://sanitizedlake.dfs.core.windows.net/pilot-alpha/folder/a%20b.bin?position=6&action=flush",
+      "RequestMethod": "PATCH",
+      "RequestHeaders": {
+        "Authorization": "Sanitized",
+        "Connection": "Upgrade",
+        "Content-Length": "0",
+        "HTTP2-Settings": "AAEAAEAAAAIAAAAAAAMAAAAAAAQBAAAAAAUAAEAAAAYABgAA",
+        "Upgrade": "h2c",
+        "User-Agent": "azsdk-clj-storage.datalake/dev (Clojure 1.12.0; JVM 21.0.13.1; Windows 11)",
+        "x-ms-client-request-id": "Sanitized",
+        "x-ms-content-type": "application/octet-stream",
+        "x-ms-version": "2026-06-06"
+      },
+      "RequestBody": null,
+      "StatusCode": 200,
+      "ResponseHeaders": {
+        "Content-Length": "0",
+        "Date": "Sun, 20 Dec 2026 19:43:51 GMT",
+        "ETag": "\"0x8DF5ED193647FC0\"",
+        "Last-Modified": "Sun, 20 Dec 2026 19:43:52 GMT",
+        "Server": [
+          "Windows-Azure-HDFS/1.0",
+          "Microsoft-HTTPAPI/2.0"
+        ],
+        "x-ms-client-request-id": "Sanitized",
+        "x-ms-request-id": "Sanitized",
+        "x-ms-request-server-encrypted": "false",
+        "x-ms-version": "2026-06-06"
+      },
+      "ResponseBody": null
+    },
+    {
+      "RequestUri": "https://sanitizedlake.dfs.core.windows.net/pilot-alpha/folder/a%20b.bin",
+      "RequestMethod": "GET",
+      "RequestHeaders": {
+        "Accept": "application/octet-stream",
+        "Authorization": "Sanitized",
+        "Connection": "Upgrade",
+        "Content-Length": "0",
+        "HTTP2-Settings": "AAEAAEAAAAIAAAAAAAMAAAAAAAQBAAAAAAUAAEAAAAYABgAA",
+        "Upgrade": "h2c",
+        "User-Agent": "azsdk-clj-storage.datalake/dev (Clojure 1.12.0; JVM 21.0.13.1; Windows 11)",
+        "x-ms-client-request-id": "Sanitized",
+        "x-ms-version": "2026-06-06"
+      },
+      "RequestBody": null,
+      "StatusCode": 200,
+      "ResponseHeaders": {
+        "Accept-Ranges": "bytes",
+        "Content-Length": "6",
+        "Content-Type": "application/octet-stream",
+        "Date": "Sun, 20 Dec 2026 19:43:51 GMT",
+        "ETag": "\"0x8DF5ED193647FC0\"",
+        "Last-Modified": "Sun, 20 Dec 2026 19:43:52 GMT",
+        "Server": [
+          "Windows-Azure-HDFS/1.0",
+          "Microsoft-HTTPAPI/2.0"
+        ],
+        "x-ms-client-request-id": "Sanitized",
+        "x-ms-content-crc64": "AAAAAAAAAAA=",
+        "x-ms-lease-state": "available",
+        "x-ms-lease-status": "unlocked",
+        "x-ms-properties": "",
+        "x-ms-request-id": "Sanitized",
+        "x-ms-resource-type": "file",
+        "x-ms-server-encrypted": "true",
+        "x-ms-version": "2026-06-06"
+      },
+      "ResponseBody": "AAGA/w0K"
+    },
+    {
+      "RequestUri": "https://sanitizedlake.dfs.core.windows.net/pilot-alpha/folder/a%20b.bin?action=setAccessControl",
+      "RequestMethod": "PATCH",
+      "RequestHeaders": {
+        "Authorization": "Sanitized",
+        "Connection": "Upgrade",
+        "Content-Length": "0",
+        "HTTP2-Settings": "AAEAAEAAAAIAAAAAAAMAAAAAAAQBAAAAAAUAAEAAAAYABgAA",
+        "Upgrade": "h2c",
+        "User-Agent": "azsdk-clj-storage.datalake/dev (Clojure 1.12.0; JVM 21.0.13.1; Windows 11)",
+        "x-ms-acl": "user::rw-,group::r--,other::---",
+        "x-ms-client-request-id": "Sanitized",
+        "x-ms-version": "2026-06-06"
+      },
+      "RequestBody": null,
+      "StatusCode": 200,
+      "ResponseHeaders": {
+        "Content-Length": "0",
+        "Date": "Sun, 20 Dec 2026 19:43:51 GMT",
+        "ETag": "\"0x8DF5ED193647FC0\"",
+        "Last-Modified": "Sun, 20 Dec 2026 19:43:52 GMT",
+        "Server": [
+          "Windows-Azure-HDFS/1.0",
+          "Microsoft-HTTPAPI/2.0"
+        ],
+        "x-ms-client-request-id": "Sanitized",
+        "x-ms-namespace-enabled": "true",
+        "x-ms-request-id": "Sanitized",
+        "x-ms-version": "2026-06-06"
+      },
+      "ResponseBody": null
+    },
+    {
+      "RequestUri": "https://sanitizedlake.dfs.core.windows.net/pilot-alpha/folder/a%20b.bin?action=getStatus",
+      "RequestMethod": "HEAD",
+      "RequestHeaders": {
+        "Authorization": "Sanitized",
+        "Connection": "Upgrade",
+        "Content-Length": "0",
+        "HTTP2-Settings": "AAEAAEAAAAIAAAAAAAMAAAAAAAQBAAAAAAUAAEAAAAYABgAA",
+        "Upgrade": "h2c",
+        "User-Agent": "azsdk-clj-storage.datalake/dev (Clojure 1.12.0; JVM 21.0.13.1; Windows 11)",
+        "x-ms-client-request-id": "Sanitized",
+        "x-ms-version": "2026-06-06"
+      },
+      "RequestBody": null,
+      "StatusCode": 200,
+      "ResponseHeaders": {
+        "Content-Length": "6",
+        "Date": "Sun, 20 Dec 2026 19:43:51 GMT",
+        "ETag": "\"0x8DF5ED193647FC0\"",
+        "Last-Modified": "Sun, 20 Dec 2026 19:43:52 GMT",
+        "Server": [
+          "Windows-Azure-HDFS/1.0",
+          "Microsoft-HTTPAPI/2.0"
+        ],
+        "x-ms-client-request-id": "Sanitized",
+        "x-ms-creation-time": "Sun, 20 Dec 2026 19:43:52 GMT",
+        "x-ms-group": "00000000-0000-0000-0000-000000000000",
+        "x-ms-owner": "00000000-0000-0000-0000-000000000000",
+        "x-ms-permissions": "rw-r-----",
+        "x-ms-request-id": "Sanitized",
+        "x-ms-resource-type": "file",
+        "x-ms-server-encrypted": "true",
+        "x-ms-version": "2026-06-06"
+      },
+      "ResponseBody": null
+    },
+    {
+      "RequestUri": "https://sanitizedlake.dfs.core.windows.net/pilot-alpha/folder/a%20b.bin?action=getAccessControl",
+      "RequestMethod": "HEAD",
+      "RequestHeaders": {
+        "Authorization": "Sanitized",
+        "Connection": "Upgrade",
+        "Content-Length": "0",
+        "HTTP2-Settings": "AAEAAEAAAAIAAAAAAAMAAAAAAAQBAAAAAAUAAEAAAAYABgAA",
+        "Upgrade": "h2c",
+        "User-Agent": "azsdk-clj-storage.datalake/dev (Clojure 1.12.0; JVM 21.0.13.1; Windows 11)",
+        "x-ms-client-request-id": "Sanitized",
+        "x-ms-version": "2026-06-06"
+      },
+      "RequestBody": null,
+      "StatusCode": 200,
+      "ResponseHeaders": {
+        "Date": "Sun, 20 Dec 2026 19:43:51 GMT",
+        "ETag": "\"0x8DF5ED193647FC0\"",
+        "Last-Modified": "Sun, 20 Dec 2026 19:43:52 GMT",
+        "Server": [
+          "Windows-Azure-HDFS/1.0",
+          "Microsoft-HTTPAPI/2.0"
+        ],
+        "x-ms-acl": "user::rw-,group::r--,other::---",
+        "x-ms-client-request-id": "Sanitized",
+        "x-ms-group": "00000000-0000-0000-0000-000000000000",
+        "x-ms-owner": "00000000-0000-0000-0000-000000000000",
+        "x-ms-permissions": "rw-r-----",
+        "x-ms-request-id": "Sanitized",
+        "x-ms-version": "2026-06-06"
+      },
+      "ResponseBody": null
+    },
+    {
+      "RequestUri": "https://sanitizedlake.dfs.core.windows.net/pilot-alpha/folder/renamed.bin",
+      "RequestMethod": "PUT",
+      "RequestHeaders": {
+        "Authorization": "Sanitized",
+        "Connection": "Upgrade",
+        "Content-Length": "0",
+        "HTTP2-Settings": "AAEAAEAAAAIAAAAAAAMAAAAAAAQBAAAAAAUAAEAAAAYABgAA",
+        "Upgrade": "h2c",
+        "User-Agent": "azsdk-clj-storage.datalake/dev (Clojure 1.12.0; JVM 21.0.13.1; Windows 11)",
+        "x-ms-client-request-id": "Sanitized",
+        "x-ms-rename-source": "Sanitized",
+        "x-ms-version": "2026-06-06"
+      },
+      "RequestBody": null,
+      "StatusCode": 201,
+      "ResponseHeaders": {
+        "Content-Length": "0",
+        "Date": "Sun, 20 Dec 2026 19:43:51 GMT",
+        "ETag": "\"0x8DF5ED193647FC0\"",
+        "Last-Modified": "Sun, 20 Dec 2026 19:43:52 GMT",
+        "Server": [
+          "Windows-Azure-HDFS/1.0",
+          "Microsoft-HTTPAPI/2.0"
+        ],
+        "x-ms-client-request-id": "Sanitized",
+        "x-ms-request-id": "Sanitized",
+        "x-ms-version": "2026-06-06"
+      },
+      "ResponseBody": null
+    },
+    {
+      "RequestUri": "https://sanitizedlake.dfs.core.windows.net/pilot-alpha/folder/renamed.bin",
+      "RequestMethod": "GET",
+      "RequestHeaders": {
+        "Accept": "application/octet-stream",
+        "Authorization": "Sanitized",
+        "Connection": "Upgrade",
+        "Content-Length": "0",
+        "HTTP2-Settings": "AAEAAEAAAAIAAAAAAAMAAAAAAAQBAAAAAAUAAEAAAAYABgAA",
+        "Upgrade": "h2c",
+        "User-Agent": "azsdk-clj-storage.datalake/dev (Clojure 1.12.0; JVM 21.0.13.1; Windows 11)",
+        "x-ms-client-request-id": "Sanitized",
+        "x-ms-version": "2026-06-06"
+      },
+      "RequestBody": null,
+      "StatusCode": 200,
+      "ResponseHeaders": {
+        "Accept-Ranges": "bytes",
+        "Content-Length": "6",
+        "Content-Type": "application/octet-stream",
+        "Date": "Sun, 20 Dec 2026 19:43:51 GMT",
+        "ETag": "\"0x8DF5ED193647FC0\"",
+        "Last-Modified": "Sun, 20 Dec 2026 19:43:52 GMT",
+        "Server": [
+          "Windows-Azure-HDFS/1.0",
+          "Microsoft-HTTPAPI/2.0"
+        ],
+        "x-ms-client-request-id": "Sanitized",
+        "x-ms-content-crc64": "AAAAAAAAAAA=",
+        "x-ms-lease-state": "available",
+        "x-ms-lease-status": "unlocked",
+        "x-ms-properties": "",
+        "x-ms-request-id": "Sanitized",
+        "x-ms-resource-type": "file",
+        "x-ms-server-encrypted": "true",
+        "x-ms-version": "2026-06-06"
+      },
+      "ResponseBody": "AAGA/w0K"
+    },
+    {
+      "RequestUri": "https://sanitizedlake.dfs.core.windows.net/pilot-alpha?maxResults=1&recursive=true&resource=filesystem",
+      "RequestMethod": "GET",
+      "RequestHeaders": {
+        "Accept": "application/json",
+        "Authorization": "Sanitized",
+        "Connection": "Upgrade",
+        "Content-Length": "0",
+        "HTTP2-Settings": "AAEAAEAAAAIAAAAAAAMAAAAAAAQBAAAAAAUAAEAAAAYABgAA",
+        "Upgrade": "h2c",
+        "User-Agent": "azsdk-clj-storage.datalake/dev (Clojure 1.12.0; JVM 21.0.13.1; Windows 11)",
+        "x-ms-client-request-id": "Sanitized",
+        "x-ms-version": "2026-06-06"
+      },
+      "RequestBody": null,
+      "StatusCode": 200,
+      "ResponseHeaders": {
+        "Content-Type": "application/json; charset=utf-8",
+        "Date": "Sun, 20 Dec 2026 19:43:51 GMT",
+        "Server": [
+          "Windows-Azure-HDFS/1.0",
+          "Microsoft-HTTPAPI/2.0"
+        ],
+        "Transfer-Encoding": "chunked",
+        "x-ms-client-request-id": "Sanitized",
+        "x-ms-continuation": "sanitized-continuation",
+        "x-ms-request-id": "Sanitized",
+        "x-ms-version": "2026-06-06"
+      },
+      "ResponseBody": {
+        "paths": [
+          {
+            "contentLength": "0",
+            "creationTime": "134422694322857204",
+            "etag": "Sanitized",
+            "expiryTime": "0",
+            "group": "00000000-0000-0000-0000-000000000000",
+            "isDirectory": "true",
+            "lastModified": "Sun, 20 Dec 2026 19:43:52 GMT",
+            "name": "folder",
+            "owner": "00000000-0000-0000-0000-000000000000",
+            "permissions": "rwxr-x---"
+          }
+        ]
+      }
+    },
+    {
+      "RequestUri": "https://sanitizedlake.dfs.core.windows.net/pilot-alpha?maxResults=1&recursive=true&resource=filesystem&continuation=sanitized-continuation",
+      "RequestMethod": "GET",
+      "RequestHeaders": {
+        "Accept": "application/json",
+        "Authorization": "Sanitized",
+        "Connection": "Upgrade",
+        "Content-Length": "0",
+        "HTTP2-Settings": "AAEAAEAAAAIAAAAAAAMAAAAAAAQBAAAAAAUAAEAAAAYABgAA",
+        "Upgrade": "h2c",
+        "User-Agent": "azsdk-clj-storage.datalake/dev (Clojure 1.12.0; JVM 21.0.13.1; Windows 11)",
+        "x-ms-client-request-id": "Sanitized",
+        "x-ms-version": "2026-06-06"
+      },
+      "RequestBody": null,
+      "StatusCode": 200,
+      "ResponseHeaders": {
+        "Content-Type": "application/json; charset=utf-8",
+        "Date": "Sun, 20 Dec 2026 19:43:51 GMT",
+        "Server": [
+          "Windows-Azure-HDFS/1.0",
+          "Microsoft-HTTPAPI/2.0"
+        ],
+        "Transfer-Encoding": "chunked",
+        "x-ms-client-request-id": "Sanitized",
+        "x-ms-request-id": "Sanitized",
+        "x-ms-version": "2026-06-06"
+      },
+      "ResponseBody": {
+        "paths": [
+          {
+            "contentLength": "6",
+            "creationTime": "134422694323326228",
+            "etag": "Sanitized",
+            "expiryTime": "0",
+            "group": "00000000-0000-0000-0000-000000000000",
+            "lastModified": "Sun, 20 Dec 2026 19:43:52 GMT",
+            "name": "folder/renamed.bin",
+            "owner": "00000000-0000-0000-0000-000000000000",
+            "permissions": "rw-r-----"
+          }
+        ]
+      }
+    },
+    {
+      "RequestUri": "https://sanitizedlake.blob.core.windows.net/pilot-alpha?prefix=folder%2F&delimiter=%2F&restype=container&comp=list",
+      "RequestMethod": "GET",
+      "RequestHeaders": {
+        "Accept": "application/xml",
+        "Authorization": "Sanitized",
+        "Connection": "Upgrade",
+        "Content-Length": "0",
+        "HTTP2-Settings": "AAEAAEAAAAIAAAAAAAMAAAAAAAQBAAAAAAUAAEAAAAYABgAA",
+        "Upgrade": "h2c",
+        "User-Agent": "azsdk-clj-storage.datalake/dev (Clojure 1.12.0; JVM 21.0.13.1; Windows 11)",
+        "x-ms-client-request-id": "Sanitized",
+        "x-ms-version": "2026-06-06"
+      },
+      "RequestBody": null,
+      "StatusCode": 200,
+      "ResponseHeaders": {
+        "Content-Type": "application/xml",
+        "Date": "Sun, 20 Dec 2026 19:43:52 GMT",
+        "Server": [
+          "Windows-Azure-Blob/1.0",
+          "Microsoft-HTTPAPI/2.0"
+        ],
+        "Transfer-Encoding": "chunked",
+        "x-ms-client-request-id": "Sanitized",
+        "x-ms-request-id": "Sanitized",
+        "x-ms-version": "2026-06-06"
+      },
+      "ResponseBody": "\uFEFF<?xml version=\"1.0\" encoding=\"utf-8\"?><EnumerationResults ServiceEndpoint=\"https://sanitizedlake.blob.core.windows.net/\" ContainerName=\"pilot-alpha\"><Prefix>folder/</Prefix><Delimiter>/</Delimiter><Blobs><Blob><Name>folder/renamed.bin</Name><Properties><Creation-Time>Sun, 20 Dec 2026 19:43:52 GMT</Creation-Time><Last-Modified>Sun, 20 Dec 2026 19:43:52 GMT</Last-Modified><Etag>0x8DF5ED193647FC0</Etag><ResourceType>file</ResourceType><Content-Length>6</Content-Length><Content-Type>application/octet-stream</Content-Type><Content-Encoding /><Content-Language /><Content-CRC64>AAAAAAAAAAA=</Content-CRC64><Content-MD5 /><Cache-Control /><Content-Disposition /><BlobType>BlockBlob</BlobType><AccessTier>Hot</AccessTier><AccessTierInferred>true</AccessTierInferred><LeaseStatus>unlocked</LeaseStatus><LeaseState>available</LeaseState><ServerEncrypted>true</ServerEncrypted></Properties><OrMetadata /></Blob></Blobs><NextMarker /></EnumerationResults>"
+    },
+    {
+      "RequestUri": "https://sanitizedlake.dfs.core.windows.net/pilot-alpha/folder/renamed.bin",
+      "RequestMethod": "DELETE",
+      "RequestHeaders": {
+        "Authorization": "Sanitized",
+        "Connection": "Upgrade",
+        "Content-Length": "0",
+        "HTTP2-Settings": "AAEAAEAAAAIAAAAAAAMAAAAAAAQBAAAAAAUAAEAAAAYABgAA",
+        "Upgrade": "h2c",
+        "User-Agent": "azsdk-clj-storage.datalake/dev (Clojure 1.12.0; JVM 21.0.13.1; Windows 11)",
+        "x-ms-client-request-id": "Sanitized",
+        "x-ms-version": "2026-06-06"
+      },
+      "RequestBody": null,
+      "StatusCode": 200,
+      "ResponseHeaders": {
+        "Content-Length": "0",
+        "Date": "Sun, 20 Dec 2026 19:43:51 GMT",
+        "Server": [
+          "Windows-Azure-HDFS/1.0",
+          "Microsoft-HTTPAPI/2.0"
+        ],
+        "x-ms-client-request-id": "Sanitized",
+        "x-ms-delete-type-permanent": "true",
+        "x-ms-request-id": "Sanitized",
+        "x-ms-version": "2026-06-06"
+      },
+      "ResponseBody": null
+    },
+    {
+      "RequestUri": "https://sanitizedlake.dfs.core.windows.net/pilot-alpha/folder?recursive=false",
+      "RequestMethod": "DELETE",
+      "RequestHeaders": {
+        "Authorization": "Sanitized",
+        "Connection": "Upgrade",
+        "Content-Length": "0",
+        "HTTP2-Settings": "AAEAAEAAAAIAAAAAAAMAAAAAAAQBAAAAAAUAAEAAAAYABgAA",
+        "Upgrade": "h2c",
+        "User-Agent": "azsdk-clj-storage.datalake/dev (Clojure 1.12.0; JVM 21.0.13.1; Windows 11)",
+        "x-ms-client-request-id": "Sanitized",
+        "x-ms-version": "2026-06-06"
+      },
+      "RequestBody": null,
+      "StatusCode": 200,
+      "ResponseHeaders": {
+        "Content-Length": "0",
+        "Date": "Sun, 20 Dec 2026 19:43:51 GMT",
+        "Server": [
+          "Windows-Azure-HDFS/1.0",
+          "Microsoft-HTTPAPI/2.0"
+        ],
+        "x-ms-client-request-id": "Sanitized",
+        "x-ms-delete-type-permanent": "true",
+        "x-ms-request-id": "Sanitized",
+        "x-ms-version": "2026-06-06"
+      },
+      "ResponseBody": null
+    },
+    {
+      "RequestUri": "https://sanitizedlake.dfs.core.windows.net/pilot-alpha?resource=filesystem",
+      "RequestMethod": "DELETE",
+      "RequestHeaders": {
+        "Authorization": "Sanitized",
+        "Connection": "Upgrade",
+        "Content-Length": "0",
+        "HTTP2-Settings": "AAEAAEAAAAIAAAAAAAMAAAAAAAQBAAAAAAUAAEAAAAYABgAA",
+        "Upgrade": "h2c",
+        "User-Agent": "azsdk-clj-storage.datalake/dev (Clojure 1.12.0; JVM 21.0.13.1; Windows 11)",
+        "x-ms-client-request-id": "Sanitized",
+        "x-ms-version": "2026-06-06"
+      },
+      "RequestBody": null,
+      "StatusCode": 202,
+      "ResponseHeaders": {
+        "Content-Length": "0",
+        "Date": "Sun, 20 Dec 2026 19:43:51 GMT",
+        "Server": [
+          "Windows-Azure-HDFS/1.0",
+          "Microsoft-HTTPAPI/2.0"
+        ],
+        "x-ms-client-request-id": "Sanitized",
+        "x-ms-request-id": "Sanitized",
+        "x-ms-version": "2026-06-06"
+      },
+      "ResponseBody": null
+    },
+    {
+      "RequestUri": "https://sanitizedlake.dfs.core.windows.net/pilot-beta?resource=filesystem",
+      "RequestMethod": "DELETE",
+      "RequestHeaders": {
+        "Authorization": "Sanitized",
+        "Connection": "Upgrade",
+        "Content-Length": "0",
+        "HTTP2-Settings": "AAEAAEAAAAIAAAAAAAMAAAAAAAQBAAAAAAUAAEAAAAYABgAA",
+        "Upgrade": "h2c",
+        "User-Agent": "azsdk-clj-storage.datalake/dev (Clojure 1.12.0; JVM 21.0.13.1; Windows 11)",
+        "x-ms-client-request-id": "Sanitized",
+        "x-ms-version": "2026-06-06"
+      },
+      "RequestBody": null,
+      "StatusCode": 202,
+      "ResponseHeaders": {
+        "Content-Length": "0",
+        "Date": "Sun, 20 Dec 2026 19:43:51 GMT",
+        "Server": [
+          "Windows-Azure-HDFS/1.0",
+          "Microsoft-HTTPAPI/2.0"
+        ],
+        "x-ms-client-request-id": "Sanitized",
+        "x-ms-request-id": "Sanitized",
+        "x-ms-version": "2026-06-06"
+      },
+      "ResponseBody": null
+    }
+  ],
+  "Variables": {}
+}

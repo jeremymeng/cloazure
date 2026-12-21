@@ -69,6 +69,8 @@
                                              cloazure.storage-fileshare.guide-test]}
    {:label "storage-blob" :namespaces '[cloazure.storage-blob.pilot-test
                                         cloazure.storage-blob.guide-test]}
+   {:label "storage-datalake" :namespaces '[cloazure.storage-datalake.pilot-test
+                                            cloazure.storage-datalake.guide-test]}
    {:label "arm-resources" :namespaces '[cloazure.arm-resources.pilot-test
                                          cloazure.arm-resources.guide-test]}
    {:label "loadtesting" :namespaces '[cloazure.loadtesting.pilot-test
