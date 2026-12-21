@@ -151,11 +151,14 @@ Every module is released to Clojars together, at one version such as
 ([ADR 0038](docs/adr/0038-release-versioning.md)). Clojars versions are
 immutable, so a release needs the maintainer's go-ahead.
 
-1. **Changelog.** On a PR to `main`, set the release date on the version's
-   section in [`CHANGELOG.md`](CHANGELOG.md)
+1. **Changelog and README.** On a PR to `main`, set the release date on the
+   version's section in [`CHANGELOG.md`](CHANGELOG.md)
    (`## 0.1.0-alpha.1 (2026-12-20)`) and add an empty
-   `## <next version> (Unreleased)` section above it. Merge it. Don't run the
-   live gate on this PR's branch.
+   `## <next version> (Unreleased)` section above it. Set the version in the
+   root `README.md`'s install coordinates and cljdoc link to the release:
+   cljdoc renders that README from the tagged commit, and the Release
+   workflow's `release-check` fails when they name another version. Merge it.
+   Don't run the live gate on this PR's branch.
 2. **Live gate.** Nightly live CI (W5.5) doesn't exist yet, so after the
    changelog PR merges, run the live gate locally once, on the resulting
    `main` commit, against the jars at the release version. That same commit

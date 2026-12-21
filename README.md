@@ -33,8 +33,8 @@ You need JDK 17+ and the [Clojure CLI](https://clojure.org/guides/install_clojur
 Add these dependencies to your `deps.edn` to run the [quickstart](#quickstart):
 
 ```edn
-{:deps {io.github.jeremymeng/cloazure-client   {:mvn/version "0.1.0-alpha.1"}
-        io.github.jeremymeng/cloazure-identity {:mvn/version "0.1.0-alpha.1"}}}
+{:deps {io.github.jeremymeng/cloazure-client   {:mvn/version "0.1.0-alpha.2"}
+        io.github.jeremymeng/cloazure-identity {:mvn/version "0.1.0-alpha.2"}}}
 ```
 
 `cloazure-client` brings in core, descriptor and the JDK HTTP transport.
@@ -312,7 +312,7 @@ the metadata key, and a `(fn [this request] ...)` returning a future as its valu
 
 ## Documentation
 
-- [Published client API docs on cljdoc](https://cljdoc.org/d/io.github.jeremymeng/cloazure-client/0.1.0-alpha.1/api/cloazure.client).
+- [Published client API docs on cljdoc](https://cljdoc.org/d/io.github.jeremymeng/cloazure-client/0.1.0-alpha.2/api/cloazure.client).
 - Service guides: [Key Vault Secrets](docs/services/keyvault-secrets.md),
   [App Configuration](docs/services/appconfig.md),
   [Queue Storage](docs/services/storage-queue.md),

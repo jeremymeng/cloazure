@@ -53,6 +53,15 @@
   (is (thrown-with-msg? clojure.lang.ExceptionInfo #"is empty"
                         (release/release-notes changelog "0.0.9" {:allow-unreleased? true}))))
 
+(deftest readme-problems-pin-the-release-version
+  (let [readme (str "{:deps {io.github.jeremymeng/cloazure-client   {:mvn/version \"0.1.0-alpha.2\"}\n"
+                    "        io.github.jeremymeng/cloazure-identity {:mvn/version \"0.1.0-alpha.1\"}}}\n"
+                    "[docs](https://cljdoc.org/d/io.github.jeremymeng/cloazure-client/0.1.0-alpha.1/api/x).")]
+    (is (= [] (release/readme-problems (str/replace readme "alpha.1" "alpha.2") "0.1.0-alpha.2")))
+    (is (= ["README.md names cloazure-identity 0.1.0-alpha.1, expected 0.1.0-alpha.2: io.github.jeremymeng/cloazure-identity {:mvn/version \"0.1.0-alpha.1\"}"
+            "README.md names cloazure-client 0.1.0-alpha.1, expected 0.1.0-alpha.2: cljdoc.org/d/io.github.jeremymeng/cloazure-client/0.1.0-alpha.1"]
+           (release/readme-problems readme "0.1.0-alpha.2")))))
+
 (defn- pom [{:keys [version tag deps]}]
   (str "<?xml version=\"1.0\" encoding=\"UTF-8\"?>"
        "<project xmlns=\"http://maven.apache.org/POM/4.0.0\">"
