@@ -27,9 +27,19 @@ section, and uses it as the GitHub release notes. See
 
 ### Bugs Fixed
 
+- The TypeSpec emitter preserves an empty resource route as an empty
+  `http.path`, so the operation addresses the endpoint URL itself instead of
+  appending `/`. Regenerated File Share and Queue descriptors now use empty
+  paths for these operations, and the Blob and DataLake overlays no longer
+  need their `@route("?")` workarounds.
+- The DataLake overlay models list-paths `is-directory` and `content-length`
+  as strings, matching the JSON response. The File Share overlay makes the
+  listing `prefix` and directory `content-length` optional; file entries
+  retain their required `content-length`.
+
 ### Other Changes
 
-- The default cloazure-descriptors release is now `2026.12.9`, which adds
+- The default cloazure-descriptors release is now `2026.12.10`, which adds
   `storage.datalake` descriptors (2026-06-06). It includes the `appconfig`,
   `arm.resources` and `loadtesting` spec updates with new api-versions, the
   `storage.blob` and `storage.file-share` descriptors with optional Blob

@@ -142,7 +142,7 @@ releases and tested live against Azure:
 | Load Testing (data plane) | `loadtesting` | 2022-11-01, 2026-04-01 | [docs/services/loadtesting.md](docs/services/loadtesting.md) |
 
 `descriptor/load-descriptor` uses the release that this version of cloazure
-pins (currently `2026.12.9`). Pass `:ref` to use another release tag, branch
+pins (currently `2026.12.10`). Pass `:ref` to use another release tag, branch
 or commit, for example `{:service "loadtesting" :api-version "2026-04-01"
 :ref "2026.12.3"}`.
 
