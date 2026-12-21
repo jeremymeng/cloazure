@@ -79,6 +79,20 @@
 
        :else section))))
 
+(def ^:private readme-version-res
+  [#"io\.github\.jeremymeng/(cloazure-[\w-]+)\s+\{:mvn/version \"([^\"]+)\"\}"
+   #"cljdoc\.org/d/io\.github\.jeremymeng/(cloazure-[\w-]+)/([^/\s)]+)"])
+
+(defn readme-problems
+  "Returns a message for each cloazure dependency coordinate or cljdoc link in
+  README text that names a version other than version. cljdoc renders the
+  README from the tagged commit, so it must name the release it ships with."
+  [text version]
+  (vec (for [re readme-version-res
+             [match artifact v] (re-seq re text)
+             :when (not= version v)]
+         (str "README.md names " artifact " " v ", expected " version ": " match))))
+
 (defn- child-text [^Element el tag]
   (let [^NodeList nodes (.getChildNodes el)]
     (some (fn [i]

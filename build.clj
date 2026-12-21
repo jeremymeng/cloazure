@@ -188,14 +188,19 @@
 
 (defn release-check
   "Checks that version can be released: it is X.Y.Z[-alpha.N|-beta.N] and
-  CHANGELOG.md has a dated, non-empty section for it. Writes that section to
+  CHANGELOG.md has a dated, non-empty section for it, and README.md's install
+  coordinates and cljdoc links name it. Writes that section to
   target/release-notes.md. Options: :version (required), :allow-unreleased
-  (accept an Unreleased section, for dry runs)."
+  (accept an Unreleased section and skip the README check, for dry runs)."
   [{:keys [version allow-unreleased]}]
   (let [version (release/check-version! (some-> version str))
         {:keys [body date]} (release/release-notes (slurp "CHANGELOG.md") version
                                                    {:allow-unreleased? allow-unreleased})
+        problems (when-not allow-unreleased (release/readme-problems (slurp "README.md") version))
         out (io/file "target" "release-notes.md")]
+    (when (seq problems)
+      (throw (ex-info (str "README.md doesn't name the release version:\n  " (str/join "\n  " problems))
+                      {:problems problems})))
     (io/make-parents out)
     (spit out (str body "\n"))
     (println "CHANGELOG.md has" version (if date (str "(" date ")") "(Unreleased, dry run)")
