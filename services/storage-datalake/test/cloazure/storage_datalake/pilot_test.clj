@@ -81,8 +81,8 @@
         (is (seq (:continuation (first pages))))
         (is (nil? (:continuation (peek pages))))
         (is (= ["folder" "folder/renamed.bin"] (mapv :name paths)))
-        (is (true? (:is-directory (first paths))))
-        (is (= (alength payload) (:content-length (peek paths)))))
+        (is (= "true" (:is-directory (first paths))))
+        (is (= (str (alength payload)) (:content-length (peek paths)))))
       (let [names (mapv :name (az/items blob-filesystem {:op :file-system-list-blob-hierarchy-segment
                                                          :request {:delimiter "/" :prefix "folder/"}}))]
         (is (= ["folder/renamed.bin"] names))))

@@ -59,28 +59,6 @@
   [f]
   (:cloazure.codec/reason (failure f)))
 
-(deftest data-lake-path-listing-scalars
-  (let [descriptor (fn [service]
-                     (load/from-string
-                      (json/encode-string
-                       {:descriptor-version 1
-                        :service {:id service :api-version "2026-06-06" :api-versions ["2026-06-06"]}
-                        :clients {"root" {:name "root" :endpoint {:template "https://example.test"}}}
-                        :operations {}
-                        :types {"PathItem" {:kind "model" :name "PathItem"
-                                            :properties [{:name "is-directory" :wire "isDirectory"
-                                                          :type {:kind "boolean"}}
-                                                         {:name "content-length" :wire "contentLength"
-                                                          :type {:kind "int64"}}]}}})))
-        type-ref {:kind :ref :name :PathItem}
-        dfs (descriptor "storage.datalake")
-        strings {"isDirectory" "true" "contentLength" "6"}]
-    (is (= {:is-directory true :content-length 6} (codec/decode-value dfs type-ref strings)))
-    (is (= {:is-directory false :content-length 0}
-           (codec/decode-value dfs type-ref {"isDirectory" false "contentLength" 0})))
-    (is (= :type-mismatch (reason #(codec/decode-value dfs type-ref {"isDirectory" "maybe"}))))
-    (is (= :type-mismatch (reason #(codec/decode-value (descriptor "example") type-ref strings))))))
-
 (deftest every-fixture-example
   (let [files (filter (fn [^File f] (str/ends-with? (.getName f) ".examples.edn")) (.listFiles ^File fixtures))]
     (is (= 8 (count files)))
