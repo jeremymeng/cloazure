@@ -133,6 +133,30 @@
       (throw (ex-info "The live tier requires CLOAZURE_TEST_MODE=live or record" {})))
     (fixture/with-account #(run-lifecycle mode %))))
 
+(deftest ^:live blob-block-round-trip
+  (fixture/with-account
+    (fn [{:keys [endpoint credential]}]
+      (let [client (az/client {:descriptor (fixture/descriptor)
+                               :endpoint endpoint :credential credential
+                               :opts {:timeout-ms 30000 :validate :both}
+                               :pipeline {:logging false}})
+            container (fixture/target client :container "/block-round-trip")
+            block (fixture/target client :block-blob "/block-round-trip/content.bin")
+            blob (fixture/target client :blob "/block-round-trip/content.bin")
+            first-id (byte-array [1])
+            second-id (byte-array [2])]
+        (is (= 201 (:status (response container :container-create))))
+        (doseq [[id payload] [[second-id (byte-array [-1 13 10])]
+                              [first-id (byte-array [0 1 -128])]]]
+          (is (= 201 (:status (response block :block-blob-stage-block
+                                        {:block-id id :content-length (alength ^bytes payload) :body payload})))))
+        (is (= 201 (:status (response block :block-blob-commit-block-list
+                                      {:blocks {:latest [first-id second-id]}
+                                       :blob-content-type "application/octet-stream"}))))
+        (let [{:keys [status body]} (response blob :blob-download)]
+          (is (= 200 status))
+          (is (= [0 1 -128 -1 13 10] (vec (body/->bytes body)))))))))
+
 (deftest ^:recorded blob-lifecycle-playback
   (run-lifecycle :playback {:endpoint sanitizers/playback-endpoint
                             :credential (playback-credential)}))

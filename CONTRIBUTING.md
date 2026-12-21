@@ -172,8 +172,9 @@ immutable, so a release needs the maintainer's go-ahead.
    says so and stops. It installs every module jar into `~/.m2` once, then
    runs a representative live test per service in parallel, each in its own
    JVM against those jars: the ARM Resources lifecycle (management plane,
-   paging, LRO), the Key Vault secret lifecycle (Entra ID data plane) and the
-   Content Safety rotated API key (API-key auth)
+   paging, LRO), the Key Vault secret lifecycle (Entra ID data plane), the
+   Content Safety rotated API key (API-key auth), and a Storage Blob
+   staged-block round trip (Entra ID, XML block-list commit, binary download)
    ([ADR 0038 amendment](docs/adr/0038-release-versioning.md#amendment-representative-parallel-gate-2026-12-17)).
    Each worker must run exactly its one test; output lines are prefixed with
    the service, and subscription and tenant IDs are redacted. It then
@@ -182,8 +183,8 @@ immutable, so a release needs the maintainer's go-ahead.
    accounts may be left. It ends with a per-service summary and `PASSED` or
    `FAILED`; release only after `PASSED`.
    `clojure -M:live-gate` without `--jars` runs the same tests against the
-   sources. `--full` runs every `^:live` test instead (the five pilots, the
-   guide and README tests and the module live tests), also in parallel: one
+   sources. `--full` runs every `^:live` test instead (including the broader
+   Storage Blob lifecycle and guide scenarios), also in parallel: one
    worker per service, plus `client` and `modules` workers for the module
    live tests. `--parallel N` caps how many workers run at once
    (`--parallel 1` runs them serially), and kaocha arguments such as

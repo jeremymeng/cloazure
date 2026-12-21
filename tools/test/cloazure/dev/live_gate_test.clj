@@ -18,10 +18,12 @@
 (deftest workers
   (testing "the default is one single-test worker per representative service"
     (let [ws (gate/workers {:kaocha-args []} {})]
-      (is (= ["arm-resources" "keyvault-secrets" "contentsafety"] (map :label ws)))
+      (is (= ["arm-resources" "keyvault-secrets" "contentsafety" "storage-blob"] (map :label ws)))
       (is (every? #(= 1 (:tests %)) ws))
       (is (= ["--focus" "cloazure.arm-resources.pilot-test/arm-resources-lifecycle"]
-             (:kaocha-args (first ws))))))
+             (:kaocha-args (first ws))))
+      (is (= ["--focus" "cloazure.storage-blob.pilot-test/blob-block-round-trip"]
+             (:kaocha-args (last ws))))))
   (testing "--full runs every partition worker, expecting each namespace's live tests"
     (let [ws (gate/workers {:full true :kaocha-args []}
                            {'cloazure.appconfig.pilot-test 2 'cloazure.appconfig.guide-test 1})
