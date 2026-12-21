@@ -7,7 +7,17 @@ release, set its date here; the release workflow publishes only a dated
 section, and uses it as the GitHub release notes. See
 [Releasing](CONTRIBUTING.md#releasing).
 
-## 0.1.0-alpha.2 (Unreleased)
+## 0.1.0-alpha.3 (Unreleased)
+
+### Features Added
+
+### Breaking Changes
+
+### Bugs Fixed
+
+### Other Changes
+
+## 0.1.0-alpha.2 (2026-12-21)
 
 ### Features Added
 
@@ -25,8 +35,6 @@ section, and uses it as the GitHub release notes. See
   lifecycles, binary append and read, POSIX ACLs, and continuation paging.
 - TypeSpec overlays can exclude operations from Clojure descriptors with a
   scoped `exclude` client option, including operations with unsupported payloads.
-
-### Breaking Changes
 
 ### Bugs Fixed
 

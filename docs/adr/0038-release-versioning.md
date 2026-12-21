@@ -189,7 +189,7 @@ too ("each JVM per service").
 It changes what decision 10 runs, not when: the gate still runs once, on the
 `main` commit to be tagged.
 
-- By default the gate runs one focused, existing `^:live` scenario per
+- By default the gate runs one focused `^:live` scenario per
   representative service, each in its own JVM and all at once:
 
   | Service | Test | Covers |
@@ -197,6 +197,7 @@ It changes what decision 10 runs, not when: the gate still runs once, on the
   | ARM Resources | `cloazure.arm-resources.pilot-test/arm-resources-lifecycle` | management plane, paging, LRO |
   | Key Vault Secrets | `cloazure.keyvault-secrets.pilot-test/key-vault-secret-lifecycle` | Entra ID data plane |
   | Content Safety | `cloazure.contentsafety.pilot-test/analyze-text-with-a-rotated-api-key` | API-key auth and key rotation |
+  | Storage Blob | `cloazure.storage-blob.pilot-test/blob-block-round-trip` | Entra ID data plane, XML block-list commit and binary download |
 
   The list is `representative` in `cloazure.dev.live-gate`; changing it
   needs the user's decision.

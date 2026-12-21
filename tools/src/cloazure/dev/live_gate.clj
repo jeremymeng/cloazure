@@ -4,7 +4,8 @@
   test resources are left behind.
 
   By default the gate runs the `representative` selection: one focused ^:live
-  scenario per service in that list, each in its own JVM, concurrently. With
+  scenario per service in that list (including a Storage Blob staged-block
+  round trip), each in its own JVM, concurrently. With
   --full it runs every ^:live test, partitioned by `full-partition` into one
   JVM per service (module tests in two), also concurrently; a ^:live
   namespace missing from the partition, or in it twice, stops the gate. Every
@@ -52,7 +53,10 @@
     :test 'cloazure.keyvault-secrets.pilot-test/key-vault-secret-lifecycle}
    {:service "contentsafety"
     :covers "API-key auth and key rotation"
-    :test 'cloazure.contentsafety.pilot-test/analyze-text-with-a-rotated-api-key}])
+    :test 'cloazure.contentsafety.pilot-test/analyze-text-with-a-rotated-api-key}
+   {:service "storage-blob"
+    :covers "Entra ID data plane, XML block-list commit and binary download"
+    :test 'cloazure.storage-blob.pilot-test/blob-block-round-trip}])
 
 (def full-partition
   "--full workers: every namespace with ^:live tests, each in exactly one
