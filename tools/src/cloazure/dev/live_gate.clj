@@ -63,6 +63,14 @@
                                             cloazure.keyvault-secrets.guide-test]}
    {:label "appconfig" :namespaces '[cloazure.appconfig.pilot-test
                                      cloazure.appconfig.guide-test]}
+   {:label "storage-queue" :namespaces '[cloazure.storage-queue.pilot-test
+                                         cloazure.storage-queue.guide-test]}
+   {:label "storage-fileshare" :namespaces '[cloazure.storage-fileshare.pilot-test
+                                             cloazure.storage-fileshare.guide-test]}
+   {:label "storage-blob" :namespaces '[cloazure.storage-blob.pilot-test
+                                        cloazure.storage-blob.guide-test]}
+   {:label "storage-datalake" :namespaces '[cloazure.storage-datalake.pilot-test
+                                            cloazure.storage-datalake.guide-test]}
    {:label "arm-resources" :namespaces '[cloazure.arm-resources.pilot-test
                                          cloazure.arm-resources.guide-test]}
    {:label "loadtesting" :namespaces '[cloazure.loadtesting.pilot-test

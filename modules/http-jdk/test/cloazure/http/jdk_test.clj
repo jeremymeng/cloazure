@@ -110,6 +110,25 @@
                         (when (:body request) "héllo"))
                    (slurp body :encoding "UTF-8")))))))))
 
+(deftest explicit-content-length-uses-the-body-publisher
+  (with-server
+    (fn [^HttpExchange exchange]
+      (response! exchange 200
+                 (str (.getFirst (.getRequestHeaders exchange) "Content-Length") ":"
+                      (slurp (.getRequestBody exchange) :encoding "UTF-8"))))
+    (fn [url]
+      (with-open [transport ^java.io.Closeable (jdk/http-client)]
+        (let [send #(result (protocols/send! transport {:method :put :url url :body %1
+                                                        :headers {"content-length" %2}}))]
+          (doseq [body [(.getBytes "abc" StandardCharsets/UTF_8)
+                        #(ByteArrayInputStream. (.getBytes "abc" StandardCharsets/UTF_8))]]
+            (with-open [response ^InputStream (:body (send body "3"))]
+              (is (= "3:abc" (slurp response)))))
+          (with-open [response ^InputStream (:body (send nil "0"))]
+            (is (= "0:" (slurp response))))
+          (doseq [length ["2" "-1" "9223372036854775808"]]
+            (is (= :cognitect.anomalies/incorrect (category #(send "abc" length))))))))))
+
 (deftest streams-fifty-mebibytes-before-server-finishes
   (let [continue (CountDownLatch. 1)
         total (* 50 1024 1024)

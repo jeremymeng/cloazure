@@ -11,6 +11,18 @@ section, and uses it as the GitHub release notes. See
 
 ### Features Added
 
+- Azure Queue Storage (`storage.queue`, API `2026-04-06`) through the
+  generic client with Microsoft Entra ID, including marker paging, queue
+  metadata, and the message lifecycle.
+- Azure File Share Storage (`storage.file-share`) through the generic client
+  with Microsoft Entra ID, including share, directory, and file operations,
+  directory listings, range uploads, downloads, and metadata.
+- Azure Blob Storage (`storage.blob`) through the generic client with Microsoft
+  Entra ID, including flat and hierarchical listings, block upload, binary
+  downloads and ranges, and metadata.
+- Azure Data Lake Storage (`storage.datalake`, API `2026-06-06`) through the
+  generic client with Microsoft Entra ID, including filesystem and path
+  lifecycles, binary append and read, POSIX ACLs, and continuation paging.
 - TypeSpec overlays can exclude operations from Clojure descriptors with a
   scoped `exclude` client option, including operations with unsupported payloads.
 
