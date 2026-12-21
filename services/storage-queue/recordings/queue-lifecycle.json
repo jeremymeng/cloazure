@@ -1,7 +1,7 @@
 {
   "Entries": [
     {
-      "RequestUri": "https://sanitizedqueue.queue.core.windows.net/pilot-alpha/",
+      "RequestUri": "https://sanitizedqueue.queue.core.windows.net/pilot-alpha",
       "RequestMethod": "PUT",
       "RequestHeaders": {
         "Authorization": "Sanitized",
@@ -18,7 +18,7 @@
       "StatusCode": 201,
       "ResponseHeaders": {
         "Content-Length": "0",
-        "Date": "Sat, 19 Dec 2026 20:24:12 GMT",
+        "Date": "Mon, 21 Dec 2026 04:57:34 GMT",
         "Server": [
           "Windows-Azure-Queue/1.0",
           "Microsoft-HTTPAPI/2.0"
@@ -30,7 +30,7 @@
       "ResponseBody": null
     },
     {
-      "RequestUri": "https://sanitizedqueue.queue.core.windows.net/pilot-beta/",
+      "RequestUri": "https://sanitizedqueue.queue.core.windows.net/pilot-beta",
       "RequestMethod": "PUT",
       "RequestHeaders": {
         "Authorization": "Sanitized",
@@ -46,7 +46,7 @@
       "StatusCode": 201,
       "ResponseHeaders": {
         "Content-Length": "0",
-        "Date": "Sat, 19 Dec 2026 20:24:12 GMT",
+        "Date": "Mon, 21 Dec 2026 04:57:34 GMT",
         "Server": [
           "Windows-Azure-Queue/1.0",
           "Microsoft-HTTPAPI/2.0"
@@ -76,7 +76,7 @@
       "ResponseHeaders": {
         "Cache-Control": "no-cache",
         "Content-Type": "application/xml",
-        "Date": "Sat, 19 Dec 2026 20:24:12 GMT",
+        "Date": "Mon, 21 Dec 2026 04:57:34 GMT",
         "Server": [
           "Windows-Azure-Queue/1.0",
           "Microsoft-HTTPAPI/2.0"
@@ -107,7 +107,7 @@
       "ResponseHeaders": {
         "Cache-Control": "no-cache",
         "Content-Type": "application/xml",
-        "Date": "Sat, 19 Dec 2026 20:24:12 GMT",
+        "Date": "Mon, 21 Dec 2026 04:57:34 GMT",
         "Server": [
           "Windows-Azure-Queue/1.0",
           "Microsoft-HTTPAPI/2.0"
@@ -137,7 +137,7 @@
       "ResponseHeaders": {
         "Cache-Control": "no-cache",
         "Content-Length": "0",
-        "Date": "Sat, 19 Dec 2026 20:24:12 GMT",
+        "Date": "Mon, 21 Dec 2026 04:57:34 GMT",
         "Server": [
           "Windows-Azure-Queue/1.0",
           "Microsoft-HTTPAPI/2.0"
@@ -169,7 +169,7 @@
       "StatusCode": 204,
       "ResponseHeaders": {
         "Content-Length": "0",
-        "Date": "Sat, 19 Dec 2026 20:24:12 GMT",
+        "Date": "Mon, 21 Dec 2026 04:57:34 GMT",
         "Server": [
           "Windows-Azure-Queue/1.0",
           "Microsoft-HTTPAPI/2.0"
@@ -198,7 +198,7 @@
       "ResponseHeaders": {
         "Cache-Control": "no-cache",
         "Content-Length": "0",
-        "Date": "Sat, 19 Dec 2026 20:24:12 GMT",
+        "Date": "Mon, 21 Dec 2026 04:57:34 GMT",
         "Server": [
           "Windows-Azure-Queue/1.0",
           "Microsoft-HTTPAPI/2.0"
@@ -231,7 +231,7 @@
       "StatusCode": 201,
       "ResponseHeaders": {
         "Content-Type": "application/xml",
-        "Date": "Sat, 19 Dec 2026 20:24:12 GMT",
+        "Date": "Mon, 21 Dec 2026 04:57:34 GMT",
         "Server": [
           "Windows-Azure-Queue/1.0",
           "Microsoft-HTTPAPI/2.0"
@@ -241,7 +241,7 @@
         "x-ms-request-id": "Sanitized",
         "x-ms-version": "2026-04-06"
       },
-      "ResponseBody": "\uFEFF<?xml version=\"1.0\" encoding=\"utf-8\"?><QueueMessagesList><QueueMessage><MessageId>00000000-0000-0000-0000-000000000000</MessageId><InsertionTime>Sat, 19 Dec 2026 20:24:13 GMT</InsertionTime><ExpirationTime>Sat, 26 Dec 2026 20:24:13 GMT</ExpirationTime><PopReceipt>sanitized-receipt</PopReceipt><TimeNextVisible>Sat, 19 Dec 2026 20:24:13 GMT</TimeNextVisible></QueueMessage></QueueMessagesList>"
+      "ResponseBody": "\uFEFF<?xml version=\"1.0\" encoding=\"utf-8\"?><QueueMessagesList><QueueMessage><MessageId>00000000-0000-0000-0000-000000000000</MessageId><InsertionTime>Mon, 21 Dec 2026 04:57:34 GMT</InsertionTime><ExpirationTime>Mon, 28 Dec 2026 04:57:34 GMT</ExpirationTime><PopReceipt>sanitized-receipt</PopReceipt><TimeNextVisible>Mon, 21 Dec 2026 04:57:34 GMT</TimeNextVisible></QueueMessage></QueueMessagesList>"
     },
     {
       "RequestUri": "https://sanitizedqueue.queue.core.windows.net/pilot-alpha/messages?peekonly=true",
@@ -262,7 +262,7 @@
       "ResponseHeaders": {
         "Cache-Control": "no-cache",
         "Content-Type": "application/xml",
-        "Date": "Sat, 19 Dec 2026 20:24:12 GMT",
+        "Date": "Mon, 21 Dec 2026 04:57:34 GMT",
         "Server": [
           "Windows-Azure-Queue/1.0",
           "Microsoft-HTTPAPI/2.0"
@@ -272,7 +272,7 @@
         "x-ms-request-id": "Sanitized",
         "x-ms-version": "2026-04-06"
       },
-      "ResponseBody": "\uFEFF<?xml version=\"1.0\" encoding=\"utf-8\"?><QueueMessagesList><QueueMessage><MessageId>00000000-0000-0000-0000-000000000000</MessageId><InsertionTime>Sat, 19 Dec 2026 20:24:13 GMT</InsertionTime><ExpirationTime>Sat, 26 Dec 2026 20:24:13 GMT</ExpirationTime><DequeueCount>0</DequeueCount><MessageText>pilot &lt;message&gt; &amp; payload</MessageText></QueueMessage></QueueMessagesList>"
+      "ResponseBody": "\uFEFF<?xml version=\"1.0\" encoding=\"utf-8\"?><QueueMessagesList><QueueMessage><MessageId>00000000-0000-0000-0000-000000000000</MessageId><InsertionTime>Mon, 21 Dec 2026 04:57:34 GMT</InsertionTime><ExpirationTime>Mon, 28 Dec 2026 04:57:34 GMT</ExpirationTime><DequeueCount>0</DequeueCount><MessageText>pilot &lt;message&gt; &amp; payload</MessageText></QueueMessage></QueueMessagesList>"
     },
     {
       "RequestUri": "https://sanitizedqueue.queue.core.windows.net/pilot-alpha/messages?visibilitytimeout=60",
@@ -293,7 +293,7 @@
       "ResponseHeaders": {
         "Cache-Control": "no-cache",
         "Content-Type": "application/xml",
-        "Date": "Sat, 19 Dec 2026 20:24:12 GMT",
+        "Date": "Mon, 21 Dec 2026 04:57:34 GMT",
         "Server": [
           "Windows-Azure-Queue/1.0",
           "Microsoft-HTTPAPI/2.0"
@@ -303,7 +303,7 @@
         "x-ms-request-id": "Sanitized",
         "x-ms-version": "2026-04-06"
       },
-      "ResponseBody": "\uFEFF<?xml version=\"1.0\" encoding=\"utf-8\"?><QueueMessagesList><QueueMessage><MessageId>00000000-0000-0000-0000-000000000000</MessageId><InsertionTime>Sat, 19 Dec 2026 20:24:13 GMT</InsertionTime><ExpirationTime>Sat, 26 Dec 2026 20:24:13 GMT</ExpirationTime><PopReceipt>sanitized-receipt</PopReceipt><TimeNextVisible>Sat, 19 Dec 2026 20:25:13 GMT</TimeNextVisible><DequeueCount>1</DequeueCount><MessageText>pilot &lt;message&gt; &amp; payload</MessageText></QueueMessage></QueueMessagesList>"
+      "ResponseBody": "\uFEFF<?xml version=\"1.0\" encoding=\"utf-8\"?><QueueMessagesList><QueueMessage><MessageId>00000000-0000-0000-0000-000000000000</MessageId><InsertionTime>Mon, 21 Dec 2026 04:57:34 GMT</InsertionTime><ExpirationTime>Mon, 28 Dec 2026 04:57:34 GMT</ExpirationTime><PopReceipt>sanitized-receipt</PopReceipt><TimeNextVisible>Mon, 21 Dec 2026 04:58:34 GMT</TimeNextVisible><DequeueCount>1</DequeueCount><MessageText>pilot &lt;message&gt; &amp; payload</MessageText></QueueMessage></QueueMessagesList>"
     },
     {
       "RequestUri": "https://sanitizedqueue.queue.core.windows.net/pilot-alpha/messages/00000000-0000-0000-0000-000000000000?popreceipt=sanitized-receipt&visibilitytimeout=0",
@@ -323,7 +323,7 @@
       "StatusCode": 204,
       "ResponseHeaders": {
         "Content-Length": "0",
-        "Date": "Sat, 19 Dec 2026 20:24:12 GMT",
+        "Date": "Mon, 21 Dec 2026 04:57:34 GMT",
         "Server": [
           "Windows-Azure-Queue/1.0",
           "Microsoft-HTTPAPI/2.0"
@@ -331,7 +331,7 @@
         "x-ms-client-request-id": "Sanitized",
         "x-ms-popreceipt": "sanitized-receipt",
         "x-ms-request-id": "Sanitized",
-        "x-ms-time-next-visible": "Sat, 19 Dec 2026 20:24:13 GMT",
+        "x-ms-time-next-visible": "Mon, 21 Dec 2026 04:57:34 GMT",
         "x-ms-version": "2026-04-06"
       },
       "ResponseBody": null
@@ -355,7 +355,7 @@
       "ResponseHeaders": {
         "Cache-Control": "no-cache",
         "Content-Type": "application/xml",
-        "Date": "Sat, 19 Dec 2026 20:24:12 GMT",
+        "Date": "Mon, 21 Dec 2026 04:57:34 GMT",
         "Server": [
           "Windows-Azure-Queue/1.0",
           "Microsoft-HTTPAPI/2.0"
@@ -365,7 +365,7 @@
         "x-ms-request-id": "Sanitized",
         "x-ms-version": "2026-04-06"
       },
-      "ResponseBody": "\uFEFF<?xml version=\"1.0\" encoding=\"utf-8\"?><QueueMessagesList><QueueMessage><MessageId>00000000-0000-0000-0000-000000000000</MessageId><InsertionTime>Sat, 19 Dec 2026 20:24:13 GMT</InsertionTime><ExpirationTime>Sat, 26 Dec 2026 20:24:13 GMT</ExpirationTime><DequeueCount>1</DequeueCount><MessageText>pilot updated</MessageText></QueueMessage></QueueMessagesList>"
+      "ResponseBody": "\uFEFF<?xml version=\"1.0\" encoding=\"utf-8\"?><QueueMessagesList><QueueMessage><MessageId>00000000-0000-0000-0000-000000000000</MessageId><InsertionTime>Mon, 21 Dec 2026 04:57:34 GMT</InsertionTime><ExpirationTime>Mon, 28 Dec 2026 04:57:34 GMT</ExpirationTime><DequeueCount>1</DequeueCount><MessageText>pilot updated</MessageText></QueueMessage></QueueMessagesList>"
     },
     {
       "RequestUri": "https://sanitizedqueue.queue.core.windows.net/pilot-alpha/messages/00000000-0000-0000-0000-000000000000?popreceipt=sanitized-receipt",
@@ -384,7 +384,7 @@
       "StatusCode": 204,
       "ResponseHeaders": {
         "Content-Length": "0",
-        "Date": "Sat, 19 Dec 2026 20:24:12 GMT",
+        "Date": "Mon, 21 Dec 2026 04:57:34 GMT",
         "Server": [
           "Windows-Azure-Queue/1.0",
           "Microsoft-HTTPAPI/2.0"
@@ -414,7 +414,7 @@
       "StatusCode": 201,
       "ResponseHeaders": {
         "Content-Type": "application/xml",
-        "Date": "Sat, 19 Dec 2026 20:24:12 GMT",
+        "Date": "Mon, 21 Dec 2026 04:57:34 GMT",
         "Server": [
           "Windows-Azure-Queue/1.0",
           "Microsoft-HTTPAPI/2.0"
@@ -424,7 +424,7 @@
         "x-ms-request-id": "Sanitized",
         "x-ms-version": "2026-04-06"
       },
-      "ResponseBody": "\uFEFF<?xml version=\"1.0\" encoding=\"utf-8\"?><QueueMessagesList><QueueMessage><MessageId>00000000-0000-0000-0000-000000000000</MessageId><InsertionTime>Sat, 19 Dec 2026 20:24:13 GMT</InsertionTime><ExpirationTime>Sat, 26 Dec 2026 20:24:13 GMT</ExpirationTime><PopReceipt>sanitized-receipt</PopReceipt><TimeNextVisible>Sat, 19 Dec 2026 20:24:13 GMT</TimeNextVisible></QueueMessage></QueueMessagesList>"
+      "ResponseBody": "\uFEFF<?xml version=\"1.0\" encoding=\"utf-8\"?><QueueMessagesList><QueueMessage><MessageId>00000000-0000-0000-0000-000000000000</MessageId><InsertionTime>Mon, 21 Dec 2026 04:57:35 GMT</InsertionTime><ExpirationTime>Mon, 28 Dec 2026 04:57:35 GMT</ExpirationTime><PopReceipt>sanitized-receipt</PopReceipt><TimeNextVisible>Mon, 21 Dec 2026 04:57:35 GMT</TimeNextVisible></QueueMessage></QueueMessagesList>"
     },
     {
       "RequestUri": "https://sanitizedqueue.queue.core.windows.net/pilot-alpha/messages",
@@ -443,7 +443,7 @@
       "StatusCode": 204,
       "ResponseHeaders": {
         "Content-Length": "0",
-        "Date": "Sat, 19 Dec 2026 20:24:12 GMT",
+        "Date": "Mon, 21 Dec 2026 04:57:34 GMT",
         "Server": [
           "Windows-Azure-Queue/1.0",
           "Microsoft-HTTPAPI/2.0"
@@ -473,7 +473,7 @@
       "ResponseHeaders": {
         "Cache-Control": "no-cache",
         "Content-Type": "application/xml",
-        "Date": "Sat, 19 Dec 2026 20:24:12 GMT",
+        "Date": "Mon, 21 Dec 2026 04:57:34 GMT",
         "Server": [
           "Windows-Azure-Queue/1.0",
           "Microsoft-HTTPAPI/2.0"
@@ -486,7 +486,7 @@
       "ResponseBody": "\uFEFF<?xml version=\"1.0\" encoding=\"utf-8\"?><QueueMessagesList />"
     },
     {
-      "RequestUri": "https://sanitizedqueue.queue.core.windows.net/pilot-alpha/",
+      "RequestUri": "https://sanitizedqueue.queue.core.windows.net/pilot-alpha",
       "RequestMethod": "DELETE",
       "RequestHeaders": {
         "Authorization": "Sanitized",
@@ -502,7 +502,7 @@
       "StatusCode": 204,
       "ResponseHeaders": {
         "Content-Length": "0",
-        "Date": "Sat, 19 Dec 2026 20:24:12 GMT",
+        "Date": "Mon, 21 Dec 2026 04:57:34 GMT",
         "Server": [
           "Windows-Azure-Queue/1.0",
           "Microsoft-HTTPAPI/2.0"
@@ -514,7 +514,7 @@
       "ResponseBody": null
     },
     {
-      "RequestUri": "https://sanitizedqueue.queue.core.windows.net/pilot-beta/",
+      "RequestUri": "https://sanitizedqueue.queue.core.windows.net/pilot-beta",
       "RequestMethod": "DELETE",
       "RequestHeaders": {
         "Authorization": "Sanitized",
@@ -530,7 +530,7 @@
       "StatusCode": 204,
       "ResponseHeaders": {
         "Content-Length": "0",
-        "Date": "Sat, 19 Dec 2026 20:24:12 GMT",
+        "Date": "Mon, 21 Dec 2026 04:57:34 GMT",
         "Server": [
           "Windows-Azure-Queue/1.0",
           "Microsoft-HTTPAPI/2.0"
@@ -559,7 +559,7 @@
       "ResponseHeaders": {
         "Content-Length": "217",
         "Content-Type": "application/xml",
-        "Date": "Sat, 19 Dec 2026 20:24:12 GMT",
+        "Date": "Mon, 21 Dec 2026 04:57:34 GMT",
         "Server": [
           "Windows-Azure-Queue/1.0",
           "Microsoft-HTTPAPI/2.0"
@@ -572,7 +572,7 @@
       "ResponseBody": [
         "\uFEFF<?xml version=\"1.0\" encoding=\"utf-8\"?><Error><Code>QueueNotFound</Code><Message>The specified queue does not exist.\n",
         "RequestId:00000000-0000-0000-0000-000000000000\n",
-        "Time:2026-12-19T20:24:13.2052748Z</Message></Error>"
+        "Time:2026-12-21T04:57:35.0928805Z</Message></Error>"
       ]
     }
   ],
