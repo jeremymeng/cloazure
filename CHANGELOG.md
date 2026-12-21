@@ -18,6 +18,11 @@ section, and uses it as the GitHub release notes. See
 
 ### Bugs Fixed
 
+- The TypeSpec emitter writes an operation without its own route as an empty
+  `http.path`, so it addresses the endpoint URL itself instead of appending
+  `/`. Storage operations whose endpoint is a share, file, queue, container,
+  blob or path URL no longer need an `@route("?")` overlay or loader rewrite.
+
 ### Other Changes
 
 - The default cloazure-descriptors release is now `2026.12.9`, which adds

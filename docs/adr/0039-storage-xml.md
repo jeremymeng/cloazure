@@ -71,3 +71,14 @@ For Blob, use the emitter's [scoped `exclude` client option](../../emitter/READM
 on both `submitBatch` operations and `BlockBlob.query`. This omits the operations
 before descriptor validation without overriding existing upstream `@@scope`
 decorators, whose negated scope lists do not compose in the pinned TCGC.
+
+Storage operations that act on the endpoint resource itself have no route,
+which TypeSpec reports as `/`. Their endpoint (`{url}`) already addresses the
+account, queue, share, file, container, blob, file system or path, so the
+emitter writes that bare `/` as an empty `http.path` for every service. This
+matches the `omitSlashFromEmptyRoute` (C#, Python) and `includeRootSlash: false`
+(JS) client options that the upstream Queue, File, Blob and Data Lake
+`client.tsp` files set, and the Rust emitter, which appends
+nothing to the client endpoint for such a route. An empty path on a host-only
+endpoint still requests `/`, and no non-Storage descriptor had a `/` route, so
+those descriptors are unchanged. Overlays no longer need `@route("?")` for this.

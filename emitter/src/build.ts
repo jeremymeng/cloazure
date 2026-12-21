@@ -99,6 +99,16 @@ type SdkClient = SdkClientType<SdkHttpOperation>;
 type PagingMetadata = SdkPagingServiceMetadata<SdkHttpOperation>;
 type MethodParamSegment = SdkMethodParameter | SdkModelPropertyType;
 
+/**
+ * An operation without its own route acts on the endpoint URL itself, which
+ * may already address a resource (e.g. a Storage blob URL). HTTP reports that
+ * route as "/"; emit it as "" so nothing is appended to the endpoint, like
+ * upstream `omitSlashFromEmptyRoute` and the Rust emitter.
+ */
+function emptyRoute(path: string): string {
+  return path === "/" ? "" : path;
+}
+
 function docsOf(x: { doc?: string; summary?: string }): string | undefined {
   return x.doc ?? x.summary;
 }
@@ -548,7 +558,7 @@ class Builder {
       }
     }
 
-    const path = this.addLiteralQuery(http, params, where, target);
+    const path = emptyRoute(this.addLiteralQuery(http, params, where, target));
     const body = this.body(http.bodyParam, where, params);
     const labels = params.map((p) => ({ name: p.name, label: "wire" in p ? p.wire : p.name }));
     if (body?.mode === "param") labels.push({ name: body.param.name, label: http.bodyParam?.name ?? body.param.name });
