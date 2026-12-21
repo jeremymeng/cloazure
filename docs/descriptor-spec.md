@@ -116,7 +116,7 @@ This is the contract between the TypeScript emitter and the Clojure runtime. Bot
 ```
 - `kind`: `basic` | `paging` | `lro` | `lro-paging`.
 - `http.path` is relative to the endpoint and uses wire names as placeholders. `method` is lower-case.
-- An empty `http.path` uses the endpoint as-is, without appending `/`. This preserves the resource URI for query-only routes.
+- An empty `http.path` uses the endpoint as-is, without appending `/`. This preserves the resource URI for query-only routes and for operations without their own route: the emitter writes a bare TypeSpec `/` route as `""`, matching upstream `omitSlashFromEmptyRoute` and the Rust emitter, so an endpoint that is already a resource URL (e.g. a Storage blob) is addressed unchanged.
 - Fixed query parts in TypeSpec routes (e.g. `?comp=list&restype=container`) are represented as constant query parameters, not in `http.path`. A client API-version binding can be a header (`wire: "x-ms-version"`) instead of a query parameter.
 - `kind` and metadata agree: `basic` has null paging/LRO, `paging` has non-null paging only, `lro` has non-null LRO only, and `lro-paging` has both.
 - **`body`** is `null` or:

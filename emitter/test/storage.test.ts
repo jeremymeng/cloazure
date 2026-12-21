@@ -157,6 +157,19 @@ op peek(...VersionHeader): void;
     ]);
   });
 
+  it("emits routeless and query-only routes as an empty path", async () => {
+    const { descriptor } = await emitValid(`
+@service @server("{url}", "Resource URL", { url: url }) namespace S;
+@put op create(): void;
+@get @route("?") op get(): void;
+@get @route("?comp=metadata") op props(): void;
+@get @route("/children") op children(): void;
+`, { "api-version": "1" });
+    expect(Object.fromEntries(Object.values(descriptor.operations).map((o) => [o.name, o.http.path]))).toEqual({
+      create: "", get: "", props: "", children: "/children",
+    });
+  });
+
   it("rejects a query wire collision with a literal route parameter", async () => {
     const { descriptor, diagnostics } = await emit(`
 @service namespace S;
