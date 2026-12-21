@@ -14,6 +14,9 @@ section, and uses it as the GitHub release notes. See
 - Azure Queue Storage (`storage.queue`, API `2026-04-06`) through the
   generic client with Microsoft Entra ID, including marker paging, queue
   metadata, and the message lifecycle.
+- Azure File Share Storage (`storage.file-share`) through the generic client
+  with Microsoft Entra ID, including share, directory, and file operations,
+  directory listings, range uploads, downloads, and metadata.
 - Azure Blob Storage (`storage.blob`) through the generic client with Microsoft
   Entra ID, including flat and hierarchical listings, block upload, binary
   downloads and ranges, and metadata.
