@@ -9,6 +9,14 @@ section, and uses it as the GitHub release notes. See
 
 ## 0.1.0-alpha.3 (Unreleased)
 
+### Features Added
+
+### Breaking Changes
+
+### Bugs Fixed
+
+### Other Changes
+
 ## 0.1.0-alpha.2 (2026-12-21)
 
 ### Features Added
