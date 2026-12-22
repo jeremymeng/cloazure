@@ -140,6 +140,8 @@ releases and tested live against Azure:
 | Data Lake Storage (Microsoft Entra ID auth) | `storage.datalake` | 2026-06-06 | [docs/services/storage-datalake.md](docs/services/storage-datalake.md) |
 | Resource Manager: Resources | `arm.resources` | 2025-04-01 | [docs/services/arm-resources.md](docs/services/arm-resources.md) |
 | Load Testing (data plane) | `loadtesting` | 2022-11-01, 2026-04-01 | [docs/services/loadtesting.md](docs/services/loadtesting.md) |
+| Monitor Metrics Query | `monitor.query-metrics` | 2024-02-01 | [docs/services/monitor-query-metrics.md](docs/services/monitor-query-metrics.md) |
+| Monitor Logs Query | `monitor.query-logs` | v1 | [docs/services/monitor-query-logs.md](docs/services/monitor-query-logs.md) |
 
 `descriptor/load-descriptor` uses the release that this version of cloazure
 pins (currently `2026.12.10`). Pass `:ref` to use another release tag, branch
@@ -320,7 +322,9 @@ the metadata key, and a `(fn [this request] ...)` returning a future as its valu
   [Blob Storage](docs/services/storage-blob.md),
   [Data Lake Storage](docs/services/storage-datalake.md),
   [ARM Resources](docs/services/arm-resources.md),
-  [Load Testing](docs/services/loadtesting.md).
+  [Load Testing](docs/services/loadtesting.md),
+  [Monitor Metrics Query](docs/services/monitor-query-metrics.md),
+  [Monitor Logs Query](docs/services/monitor-query-logs.md).
 - [`docs/demo.clj`](docs/demo.clj): a REPL walkthrough of three services on
   disposable resources.
 - Module READMEs: [client](modules/client/README.md),

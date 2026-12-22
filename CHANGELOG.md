@@ -11,6 +11,13 @@ section, and uses it as the GitHub release notes. See
 
 ### Features Added
 
+- Azure Monitor Metrics Query (`monitor.query-metrics`, API `2024-02-01`)
+  through the generic client with Microsoft Entra ID: multi-resource metric
+  queries against a regional endpoint, with dimension filters and time series.
+- Azure Monitor Logs Query (`monitor.query-logs`, API `v1`) through the
+  generic client with Microsoft Entra ID: workspace, resource and batch KQL
+  queries returning result tables, with statistics and partial errors.
+
 ### Breaking Changes
 
 ### Bugs Fixed

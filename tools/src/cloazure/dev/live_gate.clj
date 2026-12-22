@@ -79,6 +79,10 @@
                                          cloazure.arm-resources.guide-test]}
    {:label "loadtesting" :namespaces '[cloazure.loadtesting.pilot-test
                                        cloazure.loadtesting.guide-test]}
+   {:label "monitor-query-metrics" :namespaces '[cloazure.monitor-query-metrics.pilot-test
+                                                 cloazure.monitor-query-metrics.guide-test]}
+   {:label "monitor-query-logs" :namespaces '[cloazure.monitor-query-logs.pilot-test
+                                              cloazure.monitor-query-logs.guide-test]}
    {:label "contentsafety" :namespaces '[cloazure.contentsafety.pilot-test]}
    {:label "client" :namespaces '[cloazure.client-live-test]}
    {:label "modules" :namespaces '[cloazure.core.policies.bearer-token-live-test
@@ -135,7 +139,8 @@
    :subscription-deployments ["deployment" "sub" "list"]
    :deleted-key-vaults ["keyvault" "list-deleted" "--resource-type" "vault"]
    :deleted-app-configuration-stores ["appconfig" "list-deleted"]
-   :deleted-cognitive-services-accounts ["cognitiveservices" "account" "list-deleted"]})
+   :deleted-cognitive-services-accounts ["cognitiveservices" "account" "list-deleted"]
+   :deleted-log-analytics-workspaces ["monitor" "log-analytics" "workspace" "list-deleted-workspaces"]})
 
 (defn parse-args
   "Parses command-line arguments. The first argument that isn't a gate
