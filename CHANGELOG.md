@@ -11,11 +11,21 @@ section, and uses it as the GitHub release notes. See
 
 ### Features Added
 
+- Azure Monitor Metrics Query (`monitor.query-metrics`, API `2024-02-01`)
+  through the generic client with Microsoft Entra ID: multi-resource metric
+  queries against a regional endpoint, with dimension filters and time series.
+- Azure Monitor Logs Query (`monitor.query-logs`, API `v1`) through the
+  generic client with Microsoft Entra ID: workspace, resource and batch KQL
+  queries returning result tables, with statistics and partial errors.
+
 ### Breaking Changes
 
 ### Bugs Fixed
 
 ### Other Changes
+
+- The default cloazure-descriptors release is now `2026.12.11`, which adds
+  `monitor.query-metrics` and `monitor.query-logs`.
 
 ## 0.1.0-alpha.2 (2026-12-21)
 

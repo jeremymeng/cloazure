@@ -58,7 +58,9 @@
    "docs/services/storage-blob.md" []
    "docs/services/storage-datalake.md" []
    "docs/services/arm-resources.md" ["arm.resources/2025-04-01.json"]
-   "docs/services/loadtesting.md" []})
+   "docs/services/loadtesting.md" []
+   "docs/services/monitor-query-metrics.md" []
+   "docs/services/monitor-query-logs.md" []})
 
 (deftest guides-compile-against-the-current-api
   (is (= (set (keys guides))

@@ -14,6 +14,8 @@
   ["Data Lake Storage" {:file "docs/services/storage-datalake.md"}]
   ["Resource Manager: Resources" {:file "docs/services/arm-resources.md"}]
   ["Load Testing" {:file "docs/services/loadtesting.md"}]
+  ["Monitor Metrics Query" {:file "docs/services/monitor-query-metrics.md"}]
+  ["Monitor Logs Query" {:file "docs/services/monitor-query-logs.md"}]
   ["Architecture" {:file "docs/architecture.md"}]
   ["Descriptor specification" {:file "docs/descriptor-spec.md"}]
   ["Contributing" {:file "CONTRIBUTING.md"}]]
@@ -29,7 +31,9 @@
                     ["Blob Storage" {:file "docs/services/storage-blob.md"}]
                     ["Data Lake Storage" {:file "docs/services/storage-datalake.md"}]
                     ["Resource Manager: Resources" {:file "docs/services/arm-resources.md"}]
-                    ["Load Testing" {:file "docs/services/loadtesting.md"}]]}
+                    ["Load Testing" {:file "docs/services/loadtesting.md"}]
+                    ["Monitor Metrics Query" {:file "docs/services/monitor-query-metrics.md"}]
+                    ["Monitor Logs Query" {:file "docs/services/monitor-query-logs.md"}]]}
  io.github.jeremymeng/cloazure-identity
  {:cljdoc.doc/tree [["Readme" {:file "README.md"}]
                     ["Changelog" {:file "CHANGELOG.md"}]

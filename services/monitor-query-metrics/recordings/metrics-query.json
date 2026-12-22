@@ -1,0 +1,131 @@
+{
+  "Entries": [
+    {
+      "RequestUri": "https://sanitizedregion.metrics.monitor.azure.com/subscriptions/00000000-0000-0000-0000-000000000000/metrics:getBatch?metricnames=Transactions%2CIngress&starttime=2026-01-01T00%3A00%3A00Z&endtime=2026-01-01T03%3A00%3A00Z&api-version=2024-02-01&aggregation=total%2Caverage&interval=PT1H&metricnamespace=Microsoft.Storage%2FstorageAccounts",
+      "RequestMethod": "POST",
+      "RequestHeaders": {
+        "Accept": "application/json",
+        "Authorization": "Sanitized",
+        "Connection": "Upgrade",
+        "Content-Length": "187",
+        "Content-Type": "application/json",
+        "HTTP2-Settings": "AAEAAEAAAAIAAAAAAAMAAAAAAAQBAAAAAAUAAEAAAAYABgAA",
+        "Upgrade": "h2c",
+        "User-Agent": "azsdk-clj-monitor.query-metrics/dev (Clojure 1.12.0; JVM 21.0.13.1; Windows 11)",
+        "x-ms-client-request-id": "Sanitized"
+      },
+      "RequestBody": {
+        "resourceids": [
+          "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/cloazure-test-monitor-metrics-sanitized/providers/Microsoft.Storage/storageAccounts/sanitizedaccount"
+        ]
+      },
+      "StatusCode": 200,
+      "ResponseHeaders": {
+        "Access-Control-Allow-Origin": "*",
+        "Connection": "keep-alive",
+        "Content-Type": "application/json; charset=utf-8",
+        "Date": "Tue, 22 Dec 2026 03:53:32 GMT",
+        "Request-Context": "appId=cid-v1:00000000-0000-0000-0000-000000000000",
+        "Strict-Transport-Security": "max-age=31536000; includeSubDomains",
+        "Transfer-Encoding": "chunked",
+        "Vary": "Accept",
+        "X-Content-Type-Options": "nosniff",
+        "x-rate-limit-limit": "30s",
+        "x-rate-limit-remaining": "2999",
+        "x-rate-limit-reset": "2026-12-22T03:54:02.4392867Z"
+      },
+      "ResponseBody": {
+        "values": [
+          {
+            "starttime": "2026-12-22T00:00:00Z",
+            "endtime": "2026-12-22T03:00:00Z",
+            "interval": "PT1H",
+            "value": [
+              {
+                "id": "Sanitized",
+                "type": "Microsoft.Insights/metrics",
+                "name": {
+                  "value": "Sanitized",
+                  "localizedValue": "Transactions"
+                },
+                "displayDescription": "The number of requests made to a storage service or the specified API operation. This number includes successful and failed requests, as well as requests which produced errors. Use ResponseType dimension for the number of different type of response.",
+                "unit": "Count",
+                "timeseries": []
+              },
+              {
+                "id": "Sanitized",
+                "type": "Microsoft.Insights/metrics",
+                "name": {
+                  "value": "Sanitized",
+                  "localizedValue": "Ingress"
+                },
+                "displayDescription": "The amount of ingress data, in bytes. This number includes ingress from an external client into Azure Storage as well as ingress within Azure.",
+                "unit": "Bytes",
+                "timeseries": []
+              }
+            ],
+            "namespace": "Microsoft.Storage/storageAccounts",
+            "resourceregion": "westus2",
+            "resourceid": "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/cloazure-test-monitor-metrics-sanitized/providers/Microsoft.Storage/storageAccounts/sanitizedaccount"
+          }
+        ]
+      }
+    },
+    {
+      "RequestUri": "https://sanitizedregion.metrics.monitor.azure.com/subscriptions/00000000-0000-0000-0000-000000000000/metrics:getBatch?metricnames=NoSuchMetric&starttime=2026-01-01T00%3A00%3A00Z&endtime=2026-01-01T03%3A00%3A00Z&api-version=2024-02-01&metricnamespace=Microsoft.Storage%2FstorageAccounts",
+      "RequestMethod": "POST",
+      "RequestHeaders": {
+        "Accept": "application/json",
+        "Authorization": "Sanitized",
+        "Connection": "Upgrade",
+        "Content-Length": "187",
+        "Content-Type": "application/json",
+        "HTTP2-Settings": "AAEAAEAAAAIAAAAAAAMAAAAAAAQBAAAAAAUAAEAAAAYABgAA",
+        "Upgrade": "h2c",
+        "User-Agent": "azsdk-clj-monitor.query-metrics/dev (Clojure 1.12.0; JVM 21.0.13.1; Windows 11)",
+        "x-ms-client-request-id": "Sanitized"
+      },
+      "RequestBody": {
+        "resourceids": [
+          "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/cloazure-test-monitor-metrics-sanitized/providers/Microsoft.Storage/storageAccounts/sanitizedaccount"
+        ]
+      },
+      "StatusCode": 400,
+      "ResponseHeaders": {
+        "Access-Control-Allow-Origin": "*",
+        "Connection": "keep-alive",
+        "Content-Type": "application/json; charset=utf-8",
+        "Date": "Tue, 22 Dec 2026 03:53:32 GMT",
+        "Request-Context": "appId=cid-v1:00000000-0000-0000-0000-000000000000",
+        "Strict-Transport-Security": "max-age=31536000; includeSubDomains",
+        "Transfer-Encoding": "chunked",
+        "Vary": "Accept",
+        "X-Content-Type-Options": "nosniff",
+        "x-rate-limit-limit": "30s",
+        "x-rate-limit-remaining": "2999",
+        "x-rate-limit-reset": "2026-12-22T03:54:02.7435929Z"
+      },
+      "ResponseBody": {
+        "error": {
+          "additionalInfo": [
+            {
+              "type": "string",
+              "info": "TraceId=668e73840636258d8d2817c3dcdbeddc"
+            },
+            {
+              "type": "string",
+              "info": "DateTime=2026-12-22T03:53:32.7482724Z"
+            },
+            {
+              "type": "string",
+              "info": "ExceptionType=Microsoft.Online.Metrics.MetricsMP.Utilities.RPRequestFormatException"
+            }
+          ],
+          "code": "BadRequest",
+          "message": "Failed to find metric configuration for provider: Microsoft.Storage, resource Type: storageAccounts, metric: NoSuchMetric, Valid metrics: UsedCapacity,Transactions,Ingress,Egress,SuccessServerLatency,SuccessE2ELatency,Availability,ContainerUsedSize,ContainerBlobCount,ReplicationLagSeconds,MigrationProgress"
+        }
+      }
+    }
+  ],
+  "Variables": {}
+}
