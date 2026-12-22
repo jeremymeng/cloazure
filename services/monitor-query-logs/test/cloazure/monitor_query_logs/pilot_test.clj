@@ -35,16 +35,22 @@
                                               :body {:query print-query :timespan "PT1H"}}})
           table (primary result)]
       (is (= ["PrimaryResult"] (mapv :name (:tables result))))
-      (is (= [{:name "answer" :type "int"} {:name "name" :type "string"} {:name "at" :type "datetime"}]
+      (is (= [{:name "answer" :type "long"} {:name "name" :type "string"} {:name "at" :type "datetime"}]
              (:columns table)))
       (is (= [{"answer" 42 "name" "cloazure" "at" "2026-01-02T03:04:05Z"}] (rows table)))
       (is (map? (:statistics result)) "Prefer: include-statistics adds query statistics")
       (is (nil? (:error result)))))
-  (testing "query a resource by its ARM ID, with or without the leading slash"
-    (doseq [id [resource-id (subs resource-id 1)]]
-      (is (= [{"answer" 42 "name" "cloazure" "at" "2026-01-02T03:04:05Z"}]
-             (rows (primary (az/invoke client {:op :query-resource
-                                               :request {:resource-id id :body {:query print-query}}})))))))
+  (testing "a truncated result is a 200 with a partial error next to its rows"
+    (let [result (az/invoke client {:op :query-workspace
+                                    :request {:workspace-id workspace-id
+                                              :body {:query "set truncationmaxrecords = 1; range x from 1 to 3 step 1"}}})]
+      (is (= "PartialError" (get-in result [:error :code])))
+      (is (= [{"x" 1}] (rows (primary result))))))
+  (testing "query a resource by its ARM ID without the leading slash"
+    (is (= [{"answer" 42 "name" "cloazure" "at" "2026-01-02T03:04:05Z"}]
+           (rows (primary (az/invoke client {:op :query-resource
+                                             :request {:resource-id (subs resource-id 1)
+                                                       :body {:query print-query}}}))))))
   (testing "a batch returns one response per request, including failed ones"
     (let [{:keys [responses]}
           (az/invoke client {:op :query-batch

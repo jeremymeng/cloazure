@@ -5,7 +5,7 @@ This pilot uses the released `monitor.query-metrics` descriptor (API
 `2024-02-01`). The scenario covers the operation declared in
 [`live-coverage.edn`](live-coverage.edn): it queries a storage account's
 `Transactions` and `Ingress` platform metrics over the last three whole hours
-through the regional endpoint, and an unknown metric namespace error. Metrics
+through the regional endpoint, and an unknown metric name error. Metrics
 arrive with a delay, so it asserts on the result's structure (resource, units,
 time grain and data points inside the window), not on metric values.
 

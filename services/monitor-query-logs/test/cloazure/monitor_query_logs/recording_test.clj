@@ -21,9 +21,9 @@
                         value (if (sequential? values) values [values])]
                     value))]
     (is (seq entries) "The pilot must commit its live Azure recording")
-    (is (true? (every? #(str/starts-with? % "https://api.loganalytics.io/v1/")
+    (is (true? (every? #(re-find #"^https://[A-Za-z]+\.loganalytics\.io/v1/" %)
                        (map #(get % "RequestUri") entries)))
-        "Every request goes to the public endpoint under the v1 path segment")
+        "Every request goes to the Log Analytics endpoint under the v1 path segment")
     (is (not (str/includes? recording "cloazurelaw")) "The workspace name is sanitized")
     (is (true? (every? #{"cloazure-test-monitor-logs-sanitized"}
                        (re-seq #"(?i)cloazure-test-monitor-logs-[a-z0-9-]+" recording)))

@@ -72,8 +72,9 @@ service used, and the metrics in `:value`.
 ## Read time series
 
 Each metric has its name, unit and a `:timeseries` vector. Without a
-`:filter`, there is one time series per metric; each data point has an
-`Instant` `:time-stamp` and the requested aggregations. Metrics arrive with a
+`:filter`, there is at most one time series per metric; each data point has
+an `Instant` `:time-stamp` and the requested aggregations. A resource without
+activity in the window has an empty `:timeseries`, and metrics arrive with a
 delay of a few minutes, so recent points can be missing or partial.
 
 ```clojure
@@ -83,12 +84,16 @@ delay of a few minutes, so recent points can be missing or partial.
 (sort (keys metric-by-name))
 ;; => ("Ingress" "Transactions")
 
-(:unit (metric-by-name "Transactions"))
-;; => "Count"
+(map (comp :unit metric-by-name) ["Transactions" "Ingress"])
+;; => ("Count" "Bytes")
 
-(every? #(instance? Instant (:time-stamp %))
-        (mapcat :data (:timeseries (metric-by-name "Transactions"))))
-;; => true
+(:interval (first (:values result)))
+;; => "PT1H"
+
+(def transactions
+  (for [series (:timeseries (metric-by-name "Transactions"))
+        point (:data series)]
+    [(:time-stamp point) (:total point)]))
 ```
 
 ## Split by dimension
@@ -96,7 +101,8 @@ delay of a few minutes, so recent points can be missing or partial.
 A `:filter` on a dimension returns one time series per dimension value,
 each labeled in `:metadatavalues`. `'*'` selects every value; `:top` and
 `:order-by` (for example `"total desc"`) limit how many series come back,
-and `:roll-up-by` merges series across a dimension.
+and `:roll-up-by` merges series across a dimension. Without `:interval`,
+the service uses a one-minute grain.
 
 ```clojure
 (def by-api
@@ -110,10 +116,12 @@ and `:roll-up-by` merges series across a dimension.
                                 :order-by "total desc"
                                 :batch-request {:resourceids [resource-id]}}}))
 
-(every? #(= "apiname" (get-in % [:name :value]))
-        (for [metric (:value (first (:values by-api)))
-              series (:timeseries metric)
-              label (:metadatavalues series)]
-          label))
-;; => true
+(:interval (first (:values by-api)))
+;; => "PT1M"
+
+(def totals-by-api
+  (for [metric (:value (first (:values by-api)))
+        series (:timeseries metric)]
+    [(:value (first (:metadatavalues series)))
+     (reduce + (keep :total (:data series)))]))
 ```

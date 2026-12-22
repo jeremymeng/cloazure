@@ -49,27 +49,28 @@
       (is (= 1 (count values)) "One result per requested resource")
       (is (= (str/lower-case resource-id) (str/lower-case resourceid)))
       (is (= "PT1H" interval))
+      (is (= "Microsoft.Storage/storageAccounts" (:namespace item)))
       (is (string? (:resourceregion item)))
       (is (instance? Instant (Instant/parse starttime)))
       (is (instance? Instant (Instant/parse endtime)))
       (is (= {"Transactions" "Count" "Ingress" "Bytes"}
              (into {} (map (juxt metric-name :unit)) value)))
-      (is (every? #(= "Success" (:error-code %)) value))
+      (is (not-any? :error-code value) "Metrics that succeed carry no error code")
       (is (every? (comp vector? :timeseries) value))
       (is (every? #(and (instance? Instant (:time-stamp %)) (within? (:time-stamp %) starttime endtime)) points)
           "Data points are Instants inside the returned window")
       (is (every? #(every? number? (vals (select-keys % [:total :average]))) points))))
-  (testing "an unknown metric namespace fails with the service error code"
+  (testing "an unknown metric name fails with the service error code"
     (let [failure (try
                     (az/invoke client {:op :query-resources
                                        :request (merge window
                                                        {:subscription-id subscription-id
-                                                        :metric-namespace "Microsoft.Cloazure/unknown"
-                                                        :metric-names ["Transactions"]
+                                                        :metric-namespace "Microsoft.Storage/storageAccounts"
+                                                        :metric-names ["NoSuchMetric"]
                                                         :batch-request {:resourceids [resource-id]}})})
                     (catch clojure.lang.ExceptionInfo error (ex-data error)))]
       (is (= 400 (:status failure)))
-      (is (string? (:error-code failure))))))
+      (is (= "BadRequest" (:error-code failure))))))
 
 (defn- playback-credential []
   (reify credential/TokenCredential

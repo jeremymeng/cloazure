@@ -4,8 +4,8 @@ For usage, see the [Logs Query guide](../../docs/services/monitor-query-logs.md)
 This pilot uses the released `monitor.query-logs` descriptor (API `v1`). The
 scenario covers the operations declared in
 [`live-coverage.edn`](live-coverage.edn): a workspace query with statistics
-and a timespan, resource-centric queries with and without the ARM ID's
-leading slash, a batch with a failing member, and a KQL error. It queries
+and a timespan, a truncated result's partial error, a resource-centric query,
+a batch with a failing member, and a KQL error. It queries
 with `print`, so results don't depend on ingestion lag.
 
 Run from the repository root with Azure CLI, Bicep and an Azure login:
