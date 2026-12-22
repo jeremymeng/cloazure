@@ -144,7 +144,7 @@ releases and tested live against Azure:
 | Monitor Logs Query | `monitor.query-logs` | v1 | [docs/services/monitor-query-logs.md](docs/services/monitor-query-logs.md) |
 
 `descriptor/load-descriptor` uses the release that this version of cloazure
-pins (currently `2026.12.10`). Pass `:ref` to use another release tag, branch
+pins (currently `2026.12.11`). Pass `:ref` to use another release tag, branch
 or commit, for example `{:service "loadtesting" :api-version "2026-04-01"
 :ref "2026.12.3"}`.
 

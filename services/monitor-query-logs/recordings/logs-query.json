@@ -24,30 +24,30 @@
         "Access-Control-Allow-Origin": "*",
         "Access-Control-Expose-Headers": "Retry-After,Age,WWW-Authenticate,x-resource-identities,x-ms-status-location,x-ms-request-id",
         "Connection": "keep-alive",
-        "Content-Length": "1203",
+        "Content-Length": "1193",
         "Content-Type": "application/json; charset=utf-8",
-        "Date": "Tue, 22 Dec 2026 03:53:00 GMT",
+        "Date": "Tue, 22 Dec 2026 05:07:56 GMT",
         "Strict-Transport-Security": "max-age=31536000; includeSubDomains",
         "Vary": "Accept-Encoding",
-        "Via": "1.1 draft-oms-df8f69d64-vsbxs",
+        "Via": "1.1 draft-oms-df8f69d64-5t8nh",
         "X-Content-Type-Options": "nosniff",
         "x-ms-request-id": "Sanitized"
       },
       "ResponseBody": {
         "tables": [
           {
-            "name": "Sanitized",
+            "name": "PrimaryResult",
             "columns": [
               {
-                "name": "Sanitized",
+                "name": "answer",
                 "type": "long"
               },
               {
-                "name": "Sanitized",
+                "name": "name",
                 "type": "string"
               },
               {
-                "name": "Sanitized",
+                "name": "at",
                 "type": "datetime"
               }
             ],
@@ -63,7 +63,7 @@
         "statistics": {
           "query": {
             "queryHash": "391c3b8dd71067e9",
-            "executionTime": 0.0005561,
+            "executionTime": 0,
             "resourceUsage": {
               "cache": {
                 "shards": {
@@ -90,10 +90,10 @@
                 }
               },
               "memory": {
-                "peakPerNode": 1049408
+                "peakPerNode": 1049312
               },
               "network": {
-                "interClusterTotalBytes": 599,
+                "interClusterTotalBytes": 2107,
                 "crossClusterTotalBytes": 0
               }
             },
@@ -128,10 +128,10 @@
           "enhancedStats": {
             "executionTimeBreakdown": {
               "queue": 0,
-              "engine": 258.495727,
-              "service": 305.509232
+              "engine": 773.961668,
+              "service": 188.37434099999996
             },
-            "uncompressedResponseSize": 3568
+            "uncompressedResponseSize": 3563
           }
         }
       }
@@ -158,21 +158,21 @@
         "Access-Control-Allow-Origin": "*",
         "Access-Control-Expose-Headers": "Retry-After,Age,WWW-Authenticate,x-resource-identities,x-ms-status-location,x-ms-request-id",
         "Connection": "keep-alive",
-        "Content-Length": "596",
+        "Content-Length": "592",
         "Content-Type": "application/json; charset=utf-8",
-        "Date": "Tue, 22 Dec 2026 03:53:01 GMT",
+        "Date": "Tue, 22 Dec 2026 05:07:57 GMT",
         "Strict-Transport-Security": "max-age=31536000; includeSubDomains",
-        "Via": "1.1 draft-oms-df8f69d64-blxj4",
+        "Via": "1.1 draft-oms-df8f69d64-7dhmc",
         "X-Content-Type-Options": "nosniff",
         "x-ms-request-id": "Sanitized"
       },
       "ResponseBody": {
         "tables": [
           {
-            "name": "Sanitized",
+            "name": "PrimaryResult",
             "columns": [
               {
-                "name": "Sanitized",
+                "name": "x",
                 "type": "long"
               }
             ],
@@ -223,29 +223,29 @@
         "Access-Control-Allow-Origin": "*",
         "Access-Control-Expose-Headers": "Retry-After,Age,WWW-Authenticate,x-resource-identities,x-ms-status-location,x-ms-request-id",
         "Connection": "keep-alive",
-        "Content-Length": "204",
+        "Content-Length": "193",
         "Content-Type": "application/json; charset=utf-8",
-        "Date": "Tue, 22 Dec 2026 03:53:02 GMT",
+        "Date": "Tue, 22 Dec 2026 05:07:57 GMT",
         "Strict-Transport-Security": "max-age=31536000; includeSubDomains",
-        "Via": "1.1 draft-oms-df8f69d64-8rf5k",
+        "Via": "1.1 draft-oms-df8f69d64-dhgd2",
         "X-Content-Type-Options": "nosniff",
         "x-ms-request-id": "Sanitized"
       },
       "ResponseBody": {
         "tables": [
           {
-            "name": "Sanitized",
+            "name": "PrimaryResult",
             "columns": [
               {
-                "name": "Sanitized",
+                "name": "answer",
                 "type": "long"
               },
               {
-                "name": "Sanitized",
+                "name": "name",
                 "type": "string"
               },
               {
-                "name": "Sanitized",
+                "name": "at",
                 "type": "datetime"
               }
             ],
@@ -267,7 +267,7 @@
         "Accept": "application/json",
         "Authorization": "Sanitized",
         "Connection": "Upgrade",
-        "Content-Length": "307",
+        "Content-Length": "298",
         "Content-Type": "application/json",
         "HTTP2-Settings": "AAEAAEAAAAIAAAAAAAMAAAAAAAQBAAAAAAUAAEAAAAYABgAA",
         "Upgrade": "h2c",
@@ -281,7 +281,7 @@
               "query": "print answer = 42",
               "timespan": "P1D"
             },
-            "id": "Sanitized",
+            "id": "ok",
             "method": "POST",
             "path": "/query",
             "workspace": "00000000-0000-0000-0000-000000000000"
@@ -290,7 +290,7 @@
             "body": {
               "query": "this is not kql"
             },
-            "id": "Sanitized",
+            "id": "invalid",
             "method": "POST",
             "path": "/query",
             "workspace": "00000000-0000-0000-0000-000000000000"
@@ -303,44 +303,18 @@
         "Access-Control-Expose-Headers": "Retry-After,Age,WWW-Authenticate,x-resource-identities,x-ms-status-location,x-ms-request-id",
         "Connection": "keep-alive",
         "Content-Type": "application/json; charset=utf-8",
-        "Date": "Tue, 22 Dec 2026 03:53:02 GMT",
+        "Date": "Tue, 22 Dec 2026 05:08:00 GMT",
         "Strict-Transport-Security": "max-age=31536000; includeSubDomains",
         "Transfer-Encoding": "chunked",
         "Vary": "Accept-Encoding",
-        "Via": "1.1 draft-oms-df8f69d64-4hd7w",
+        "Via": "1.1 draft-oms-df8f69d64-cq624",
         "X-Content-Type-Options": "nosniff",
         "x-ms-request-id": "Sanitized"
       },
       "ResponseBody": {
         "responses": [
           {
-            "id": "Sanitized",
-            "status": 200,
-            "headers": {
-              "x-ms-request-id": "00000000-0000-0000-0000-000000000000",
-              "request-context": "appId=cid-v1:"
-            },
-            "body": {
-              "tables": [
-                {
-                  "name": "Sanitized",
-                  "columns": [
-                    {
-                      "name": "Sanitized",
-                      "type": "long"
-                    }
-                  ],
-                  "rows": [
-                    [
-                      42
-                    ]
-                  ]
-                }
-              ]
-            }
-          },
-          {
-            "id": "Sanitized",
+            "id": "invalid",
             "status": 400,
             "headers": {
               "x-ms-request-id": "00000000-0000-0000-0000-000000000000",
@@ -363,6 +337,32 @@
                   }
                 }
               }
+            }
+          },
+          {
+            "id": "ok",
+            "status": 200,
+            "headers": {
+              "x-ms-request-id": "00000000-0000-0000-0000-000000000000",
+              "request-context": "appId=cid-v1:"
+            },
+            "body": {
+              "tables": [
+                {
+                  "name": "PrimaryResult",
+                  "columns": [
+                    {
+                      "name": "answer",
+                      "type": "long"
+                    }
+                  ],
+                  "rows": [
+                    [
+                      42
+                    ]
+                  ]
+                }
+              ]
             }
           }
         ]
@@ -392,9 +392,9 @@
         "Connection": "keep-alive",
         "Content-Length": "364",
         "Content-Type": "application/json; charset=utf-8",
-        "Date": "Tue, 22 Dec 2026 03:53:03 GMT",
+        "Date": "Tue, 22 Dec 2026 05:08:01 GMT",
         "Strict-Transport-Security": "max-age=31536000; includeSubDomains",
-        "Via": "1.1 draft-oms-df8f69d64-qnb9q",
+        "Via": "1.1 draft-oms-df8f69d64-dqrdd",
         "X-Content-Type-Options": "nosniff",
         "x-ms-request-id": "Sanitized"
       },

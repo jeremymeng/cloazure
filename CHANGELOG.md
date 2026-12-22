@@ -24,6 +24,9 @@ section, and uses it as the GitHub release notes. See
 
 ### Other Changes
 
+- The default cloazure-descriptors release is now `2026.12.11`, which adds
+  `monitor.query-metrics` and `monitor.query-logs`.
+
 ## 0.1.0-alpha.2 (2026-12-21)
 
 ### Features Added
