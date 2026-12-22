@@ -16,7 +16,7 @@ ADRs may supersede individual entries.
 
 | Area | Decision |
 |---|---|
-| Runtime | JVM Clojure **1.12+**, **JDK 17+** (CI: 17/21; raised from 11+, see note below). JVM only: every namespace is `.clj`, with no ClojureScript or Babashka target (architecture §12; amended 2026-12-15). |
+| Runtime | JVM Clojure **1.12+**, **JDK 17+** (CI: 17/21/25; raised from 11+, see note below). JVM only: every namespace is `.clj`, with no ClojureScript or Babashka target (architecture §12; amended 2026-12-15). |
 | HTTP | `java.net.http` (JDK 17+) behind a pluggable `HttpClient` protocol. |
 | Async | `CompletableFuture` at the core; sync = `.join`; optional `cloazure.async` core.async adapter. |
 | Identity | Pure Clojure credentials in v0, no MSAL4J. Client-secret, env, client-certificate and interactive/device-code are post-v0. The `identity-java` bridge wraps any Java `azure-identity` credential as the escape hatch. |
@@ -45,6 +45,8 @@ ADRs may supersede individual entries.
   is still waiting for response headers (JDK-8245462, JDK-8252515; fixed in
   JDK 16), so the W1.1 transport could not guarantee that token cancellation
   releases the connection. JDK 17 is the oldest LTS release with the fix.
+- 2026-12-17: The CI matrix adds JDK 25, the current LTS (now 17/21/25). The
+  runtime floor stays at JDK 17.
 
 ### Subprocesses on Clojure 1.12.0
 

@@ -1,0 +1,580 @@
+{
+  "Entries": [
+    {
+      "RequestUri": "https://sanitizedqueue.queue.core.windows.net/pilot-alpha",
+      "RequestMethod": "PUT",
+      "RequestHeaders": {
+        "Authorization": "Sanitized",
+        "Connection": "Upgrade",
+        "Content-Length": "0",
+        "HTTP2-Settings": "AAEAAEAAAAIAAAAAAAMAAAAAAAQBAAAAAAUAAEAAAAYABgAA",
+        "Upgrade": "h2c",
+        "User-Agent": "azsdk-clj-storage.queue/dev (Clojure 1.12.0; JVM 21.0.13.1; Windows 11)",
+        "x-ms-client-request-id": "Sanitized",
+        "x-ms-meta-stage": "initial",
+        "x-ms-version": "2026-04-06"
+      },
+      "RequestBody": null,
+      "StatusCode": 201,
+      "ResponseHeaders": {
+        "Content-Length": "0",
+        "Date": "Mon, 21 Dec 2026 04:57:34 GMT",
+        "Server": [
+          "Windows-Azure-Queue/1.0",
+          "Microsoft-HTTPAPI/2.0"
+        ],
+        "x-ms-client-request-id": "Sanitized",
+        "x-ms-request-id": "Sanitized",
+        "x-ms-version": "2026-04-06"
+      },
+      "ResponseBody": null
+    },
+    {
+      "RequestUri": "https://sanitizedqueue.queue.core.windows.net/pilot-beta",
+      "RequestMethod": "PUT",
+      "RequestHeaders": {
+        "Authorization": "Sanitized",
+        "Connection": "Upgrade",
+        "Content-Length": "0",
+        "HTTP2-Settings": "AAEAAEAAAAIAAAAAAAMAAAAAAAQBAAAAAAUAAEAAAAYABgAA",
+        "Upgrade": "h2c",
+        "User-Agent": "azsdk-clj-storage.queue/dev (Clojure 1.12.0; JVM 21.0.13.1; Windows 11)",
+        "x-ms-client-request-id": "Sanitized",
+        "x-ms-version": "2026-04-06"
+      },
+      "RequestBody": null,
+      "StatusCode": 201,
+      "ResponseHeaders": {
+        "Content-Length": "0",
+        "Date": "Mon, 21 Dec 2026 04:57:34 GMT",
+        "Server": [
+          "Windows-Azure-Queue/1.0",
+          "Microsoft-HTTPAPI/2.0"
+        ],
+        "x-ms-client-request-id": "Sanitized",
+        "x-ms-request-id": "Sanitized",
+        "x-ms-version": "2026-04-06"
+      },
+      "ResponseBody": null
+    },
+    {
+      "RequestUri": "https://sanitizedqueue.queue.core.windows.net/?include=metadata&maxresults=1&prefix=pilot-&comp=list",
+      "RequestMethod": "GET",
+      "RequestHeaders": {
+        "Accept": "application/xml",
+        "Authorization": "Sanitized",
+        "Connection": "Upgrade",
+        "Content-Length": "0",
+        "HTTP2-Settings": "AAEAAEAAAAIAAAAAAAMAAAAAAAQBAAAAAAUAAEAAAAYABgAA",
+        "Upgrade": "h2c",
+        "User-Agent": "azsdk-clj-storage.queue/dev (Clojure 1.12.0; JVM 21.0.13.1; Windows 11)",
+        "x-ms-client-request-id": "Sanitized",
+        "x-ms-version": "2026-04-06"
+      },
+      "RequestBody": null,
+      "StatusCode": 200,
+      "ResponseHeaders": {
+        "Cache-Control": "no-cache",
+        "Content-Type": "application/xml",
+        "Date": "Mon, 21 Dec 2026 04:57:34 GMT",
+        "Server": [
+          "Windows-Azure-Queue/1.0",
+          "Microsoft-HTTPAPI/2.0"
+        ],
+        "Transfer-Encoding": "chunked",
+        "x-ms-client-request-id": "Sanitized",
+        "x-ms-request-id": "Sanitized",
+        "x-ms-version": "2026-04-06"
+      },
+      "ResponseBody": "\uFEFF<?xml version=\"1.0\" encoding=\"utf-8\"?><EnumerationResults ServiceEndpoint=\"https://sanitizedqueue.queue.core.windows.net/\"><Prefix>pilot-</Prefix><MaxResults>1</MaxResults><Queues><Queue><Name>pilot-alpha</Name><Metadata><stage>initial</stage></Metadata></Queue></Queues><NextMarker>/Sanitized/pilot-beta</NextMarker></EnumerationResults>"
+    },
+    {
+      "RequestUri": "https://sanitizedqueue.queue.core.windows.net/?include=metadata&maxresults=1&prefix=pilot-&comp=list&marker=%2FSanitized%2Fpilot-beta",
+      "RequestMethod": "GET",
+      "RequestHeaders": {
+        "Accept": "application/xml",
+        "Authorization": "Sanitized",
+        "Connection": "Upgrade",
+        "Content-Length": "0",
+        "HTTP2-Settings": "AAEAAEAAAAIAAAAAAAMAAAAAAAQBAAAAAAUAAEAAAAYABgAA",
+        "Upgrade": "h2c",
+        "User-Agent": "azsdk-clj-storage.queue/dev (Clojure 1.12.0; JVM 21.0.13.1; Windows 11)",
+        "x-ms-client-request-id": "Sanitized",
+        "x-ms-version": "2026-04-06"
+      },
+      "RequestBody": null,
+      "StatusCode": 200,
+      "ResponseHeaders": {
+        "Cache-Control": "no-cache",
+        "Content-Type": "application/xml",
+        "Date": "Mon, 21 Dec 2026 04:57:34 GMT",
+        "Server": [
+          "Windows-Azure-Queue/1.0",
+          "Microsoft-HTTPAPI/2.0"
+        ],
+        "Transfer-Encoding": "chunked",
+        "x-ms-client-request-id": "Sanitized",
+        "x-ms-request-id": "Sanitized",
+        "x-ms-version": "2026-04-06"
+      },
+      "ResponseBody": "\uFEFF<?xml version=\"1.0\" encoding=\"utf-8\"?><EnumerationResults ServiceEndpoint=\"https://sanitizedqueue.queue.core.windows.net/\"><Prefix>pilot-</Prefix><Marker>/Sanitized/pilot-beta</Marker><MaxResults>1</MaxResults><Queues><Queue><Name>pilot-beta</Name><Metadata /></Queue></Queues><NextMarker /></EnumerationResults>"
+    },
+    {
+      "RequestUri": "https://sanitizedqueue.queue.core.windows.net/pilot-alpha?comp=metadata",
+      "RequestMethod": "GET",
+      "RequestHeaders": {
+        "Authorization": "Sanitized",
+        "Connection": "Upgrade",
+        "Content-Length": "0",
+        "HTTP2-Settings": "AAEAAEAAAAIAAAAAAAMAAAAAAAQBAAAAAAUAAEAAAAYABgAA",
+        "Upgrade": "h2c",
+        "User-Agent": "azsdk-clj-storage.queue/dev (Clojure 1.12.0; JVM 21.0.13.1; Windows 11)",
+        "x-ms-client-request-id": "Sanitized",
+        "x-ms-version": "2026-04-06"
+      },
+      "RequestBody": null,
+      "StatusCode": 200,
+      "ResponseHeaders": {
+        "Cache-Control": "no-cache",
+        "Content-Length": "0",
+        "Date": "Mon, 21 Dec 2026 04:57:34 GMT",
+        "Server": [
+          "Windows-Azure-Queue/1.0",
+          "Microsoft-HTTPAPI/2.0"
+        ],
+        "x-ms-approximate-messages-count": "0",
+        "x-ms-client-request-id": "Sanitized",
+        "x-ms-meta-stage": "initial",
+        "x-ms-request-id": "Sanitized",
+        "x-ms-version": "2026-04-06"
+      },
+      "ResponseBody": null
+    },
+    {
+      "RequestUri": "https://sanitizedqueue.queue.core.windows.net/pilot-alpha?comp=metadata",
+      "RequestMethod": "PUT",
+      "RequestHeaders": {
+        "Authorization": "Sanitized",
+        "Connection": "Upgrade",
+        "Content-Length": "0",
+        "HTTP2-Settings": "AAEAAEAAAAIAAAAAAAMAAAAAAAQBAAAAAAUAAEAAAAYABgAA",
+        "Upgrade": "h2c",
+        "User-Agent": "azsdk-clj-storage.queue/dev (Clojure 1.12.0; JVM 21.0.13.1; Windows 11)",
+        "x-ms-client-request-id": "Sanitized",
+        "x-ms-meta-stage": "updated",
+        "x-ms-meta-team": "pilot",
+        "x-ms-version": "2026-04-06"
+      },
+      "RequestBody": null,
+      "StatusCode": 204,
+      "ResponseHeaders": {
+        "Content-Length": "0",
+        "Date": "Mon, 21 Dec 2026 04:57:34 GMT",
+        "Server": [
+          "Windows-Azure-Queue/1.0",
+          "Microsoft-HTTPAPI/2.0"
+        ],
+        "x-ms-client-request-id": "Sanitized",
+        "x-ms-request-id": "Sanitized",
+        "x-ms-version": "2026-04-06"
+      },
+      "ResponseBody": null
+    },
+    {
+      "RequestUri": "https://sanitizedqueue.queue.core.windows.net/pilot-alpha?comp=metadata",
+      "RequestMethod": "GET",
+      "RequestHeaders": {
+        "Authorization": "Sanitized",
+        "Connection": "Upgrade",
+        "Content-Length": "0",
+        "HTTP2-Settings": "AAEAAEAAAAIAAAAAAAMAAAAAAAQBAAAAAAUAAEAAAAYABgAA",
+        "Upgrade": "h2c",
+        "User-Agent": "azsdk-clj-storage.queue/dev (Clojure 1.12.0; JVM 21.0.13.1; Windows 11)",
+        "x-ms-client-request-id": "Sanitized",
+        "x-ms-version": "2026-04-06"
+      },
+      "RequestBody": null,
+      "StatusCode": 200,
+      "ResponseHeaders": {
+        "Cache-Control": "no-cache",
+        "Content-Length": "0",
+        "Date": "Mon, 21 Dec 2026 04:57:34 GMT",
+        "Server": [
+          "Windows-Azure-Queue/1.0",
+          "Microsoft-HTTPAPI/2.0"
+        ],
+        "x-ms-approximate-messages-count": "0",
+        "x-ms-client-request-id": "Sanitized",
+        "x-ms-meta-stage": "updated",
+        "x-ms-meta-team": "pilot",
+        "x-ms-request-id": "Sanitized",
+        "x-ms-version": "2026-04-06"
+      },
+      "ResponseBody": null
+    },
+    {
+      "RequestUri": "https://sanitizedqueue.queue.core.windows.net/pilot-alpha/messages",
+      "RequestMethod": "POST",
+      "RequestHeaders": {
+        "Accept": "application/xml",
+        "Authorization": "Sanitized",
+        "Connection": "Upgrade",
+        "Content-Length": "91",
+        "Content-Type": "application/xml",
+        "HTTP2-Settings": "AAEAAEAAAAIAAAAAAAMAAAAAAAQBAAAAAAUAAEAAAAYABgAA",
+        "Upgrade": "h2c",
+        "User-Agent": "azsdk-clj-storage.queue/dev (Clojure 1.12.0; JVM 21.0.13.1; Windows 11)",
+        "x-ms-client-request-id": "Sanitized",
+        "x-ms-version": "2026-04-06"
+      },
+      "RequestBody": "<QueueMessage><MessageText>pilot &lt;message&gt; &amp; payload</MessageText></QueueMessage>",
+      "StatusCode": 201,
+      "ResponseHeaders": {
+        "Content-Type": "application/xml",
+        "Date": "Mon, 21 Dec 2026 04:57:34 GMT",
+        "Server": [
+          "Windows-Azure-Queue/1.0",
+          "Microsoft-HTTPAPI/2.0"
+        ],
+        "Transfer-Encoding": "chunked",
+        "x-ms-client-request-id": "Sanitized",
+        "x-ms-request-id": "Sanitized",
+        "x-ms-version": "2026-04-06"
+      },
+      "ResponseBody": "\uFEFF<?xml version=\"1.0\" encoding=\"utf-8\"?><QueueMessagesList><QueueMessage><MessageId>00000000-0000-0000-0000-000000000000</MessageId><InsertionTime>Mon, 21 Dec 2026 04:57:34 GMT</InsertionTime><ExpirationTime>Mon, 28 Dec 2026 04:57:34 GMT</ExpirationTime><PopReceipt>sanitized-receipt</PopReceipt><TimeNextVisible>Mon, 21 Dec 2026 04:57:34 GMT</TimeNextVisible></QueueMessage></QueueMessagesList>"
+    },
+    {
+      "RequestUri": "https://sanitizedqueue.queue.core.windows.net/pilot-alpha/messages?peekonly=true",
+      "RequestMethod": "GET",
+      "RequestHeaders": {
+        "Accept": "application/xml",
+        "Authorization": "Sanitized",
+        "Connection": "Upgrade",
+        "Content-Length": "0",
+        "HTTP2-Settings": "AAEAAEAAAAIAAAAAAAMAAAAAAAQBAAAAAAUAAEAAAAYABgAA",
+        "Upgrade": "h2c",
+        "User-Agent": "azsdk-clj-storage.queue/dev (Clojure 1.12.0; JVM 21.0.13.1; Windows 11)",
+        "x-ms-client-request-id": "Sanitized",
+        "x-ms-version": "2026-04-06"
+      },
+      "RequestBody": null,
+      "StatusCode": 200,
+      "ResponseHeaders": {
+        "Cache-Control": "no-cache",
+        "Content-Type": "application/xml",
+        "Date": "Mon, 21 Dec 2026 04:57:34 GMT",
+        "Server": [
+          "Windows-Azure-Queue/1.0",
+          "Microsoft-HTTPAPI/2.0"
+        ],
+        "Transfer-Encoding": "chunked",
+        "x-ms-client-request-id": "Sanitized",
+        "x-ms-request-id": "Sanitized",
+        "x-ms-version": "2026-04-06"
+      },
+      "ResponseBody": "\uFEFF<?xml version=\"1.0\" encoding=\"utf-8\"?><QueueMessagesList><QueueMessage><MessageId>00000000-0000-0000-0000-000000000000</MessageId><InsertionTime>Mon, 21 Dec 2026 04:57:34 GMT</InsertionTime><ExpirationTime>Mon, 28 Dec 2026 04:57:34 GMT</ExpirationTime><DequeueCount>0</DequeueCount><MessageText>pilot &lt;message&gt; &amp; payload</MessageText></QueueMessage></QueueMessagesList>"
+    },
+    {
+      "RequestUri": "https://sanitizedqueue.queue.core.windows.net/pilot-alpha/messages?visibilitytimeout=60",
+      "RequestMethod": "GET",
+      "RequestHeaders": {
+        "Accept": "application/xml",
+        "Authorization": "Sanitized",
+        "Connection": "Upgrade",
+        "Content-Length": "0",
+        "HTTP2-Settings": "AAEAAEAAAAIAAAAAAAMAAAAAAAQBAAAAAAUAAEAAAAYABgAA",
+        "Upgrade": "h2c",
+        "User-Agent": "azsdk-clj-storage.queue/dev (Clojure 1.12.0; JVM 21.0.13.1; Windows 11)",
+        "x-ms-client-request-id": "Sanitized",
+        "x-ms-version": "2026-04-06"
+      },
+      "RequestBody": null,
+      "StatusCode": 200,
+      "ResponseHeaders": {
+        "Cache-Control": "no-cache",
+        "Content-Type": "application/xml",
+        "Date": "Mon, 21 Dec 2026 04:57:34 GMT",
+        "Server": [
+          "Windows-Azure-Queue/1.0",
+          "Microsoft-HTTPAPI/2.0"
+        ],
+        "Transfer-Encoding": "chunked",
+        "x-ms-client-request-id": "Sanitized",
+        "x-ms-request-id": "Sanitized",
+        "x-ms-version": "2026-04-06"
+      },
+      "ResponseBody": "\uFEFF<?xml version=\"1.0\" encoding=\"utf-8\"?><QueueMessagesList><QueueMessage><MessageId>00000000-0000-0000-0000-000000000000</MessageId><InsertionTime>Mon, 21 Dec 2026 04:57:34 GMT</InsertionTime><ExpirationTime>Mon, 28 Dec 2026 04:57:34 GMT</ExpirationTime><PopReceipt>sanitized-receipt</PopReceipt><TimeNextVisible>Mon, 21 Dec 2026 04:58:34 GMT</TimeNextVisible><DequeueCount>1</DequeueCount><MessageText>pilot &lt;message&gt; &amp; payload</MessageText></QueueMessage></QueueMessagesList>"
+    },
+    {
+      "RequestUri": "https://sanitizedqueue.queue.core.windows.net/pilot-alpha/messages/00000000-0000-0000-0000-000000000000?popreceipt=sanitized-receipt&visibilitytimeout=0",
+      "RequestMethod": "PUT",
+      "RequestHeaders": {
+        "Authorization": "Sanitized",
+        "Connection": "Upgrade",
+        "Content-Length": "69",
+        "Content-Type": "application/xml",
+        "HTTP2-Settings": "AAEAAEAAAAIAAAAAAAMAAAAAAAQBAAAAAAUAAEAAAAYABgAA",
+        "Upgrade": "h2c",
+        "User-Agent": "azsdk-clj-storage.queue/dev (Clojure 1.12.0; JVM 21.0.13.1; Windows 11)",
+        "x-ms-client-request-id": "Sanitized",
+        "x-ms-version": "2026-04-06"
+      },
+      "RequestBody": "<QueueMessage><MessageText>pilot updated</MessageText></QueueMessage>",
+      "StatusCode": 204,
+      "ResponseHeaders": {
+        "Content-Length": "0",
+        "Date": "Mon, 21 Dec 2026 04:57:34 GMT",
+        "Server": [
+          "Windows-Azure-Queue/1.0",
+          "Microsoft-HTTPAPI/2.0"
+        ],
+        "x-ms-client-request-id": "Sanitized",
+        "x-ms-popreceipt": "sanitized-receipt",
+        "x-ms-request-id": "Sanitized",
+        "x-ms-time-next-visible": "Mon, 21 Dec 2026 04:57:34 GMT",
+        "x-ms-version": "2026-04-06"
+      },
+      "ResponseBody": null
+    },
+    {
+      "RequestUri": "https://sanitizedqueue.queue.core.windows.net/pilot-alpha/messages?peekonly=true",
+      "RequestMethod": "GET",
+      "RequestHeaders": {
+        "Accept": "application/xml",
+        "Authorization": "Sanitized",
+        "Connection": "Upgrade",
+        "Content-Length": "0",
+        "HTTP2-Settings": "AAEAAEAAAAIAAAAAAAMAAAAAAAQBAAAAAAUAAEAAAAYABgAA",
+        "Upgrade": "h2c",
+        "User-Agent": "azsdk-clj-storage.queue/dev (Clojure 1.12.0; JVM 21.0.13.1; Windows 11)",
+        "x-ms-client-request-id": "Sanitized",
+        "x-ms-version": "2026-04-06"
+      },
+      "RequestBody": null,
+      "StatusCode": 200,
+      "ResponseHeaders": {
+        "Cache-Control": "no-cache",
+        "Content-Type": "application/xml",
+        "Date": "Mon, 21 Dec 2026 04:57:34 GMT",
+        "Server": [
+          "Windows-Azure-Queue/1.0",
+          "Microsoft-HTTPAPI/2.0"
+        ],
+        "Transfer-Encoding": "chunked",
+        "x-ms-client-request-id": "Sanitized",
+        "x-ms-request-id": "Sanitized",
+        "x-ms-version": "2026-04-06"
+      },
+      "ResponseBody": "\uFEFF<?xml version=\"1.0\" encoding=\"utf-8\"?><QueueMessagesList><QueueMessage><MessageId>00000000-0000-0000-0000-000000000000</MessageId><InsertionTime>Mon, 21 Dec 2026 04:57:34 GMT</InsertionTime><ExpirationTime>Mon, 28 Dec 2026 04:57:34 GMT</ExpirationTime><DequeueCount>1</DequeueCount><MessageText>pilot updated</MessageText></QueueMessage></QueueMessagesList>"
+    },
+    {
+      "RequestUri": "https://sanitizedqueue.queue.core.windows.net/pilot-alpha/messages/00000000-0000-0000-0000-000000000000?popreceipt=sanitized-receipt",
+      "RequestMethod": "DELETE",
+      "RequestHeaders": {
+        "Authorization": "Sanitized",
+        "Connection": "Upgrade",
+        "Content-Length": "0",
+        "HTTP2-Settings": "AAEAAEAAAAIAAAAAAAMAAAAAAAQBAAAAAAUAAEAAAAYABgAA",
+        "Upgrade": "h2c",
+        "User-Agent": "azsdk-clj-storage.queue/dev (Clojure 1.12.0; JVM 21.0.13.1; Windows 11)",
+        "x-ms-client-request-id": "Sanitized",
+        "x-ms-version": "2026-04-06"
+      },
+      "RequestBody": null,
+      "StatusCode": 204,
+      "ResponseHeaders": {
+        "Content-Length": "0",
+        "Date": "Mon, 21 Dec 2026 04:57:34 GMT",
+        "Server": [
+          "Windows-Azure-Queue/1.0",
+          "Microsoft-HTTPAPI/2.0"
+        ],
+        "x-ms-client-request-id": "Sanitized",
+        "x-ms-request-id": "Sanitized",
+        "x-ms-version": "2026-04-06"
+      },
+      "ResponseBody": null
+    },
+    {
+      "RequestUri": "https://sanitizedqueue.queue.core.windows.net/pilot-alpha/messages",
+      "RequestMethod": "POST",
+      "RequestHeaders": {
+        "Accept": "application/xml",
+        "Authorization": "Sanitized",
+        "Connection": "Upgrade",
+        "Content-Length": "67",
+        "Content-Type": "application/xml",
+        "HTTP2-Settings": "AAEAAEAAAAIAAAAAAAMAAAAAAAQBAAAAAAUAAEAAAAYABgAA",
+        "Upgrade": "h2c",
+        "User-Agent": "azsdk-clj-storage.queue/dev (Clojure 1.12.0; JVM 21.0.13.1; Windows 11)",
+        "x-ms-client-request-id": "Sanitized",
+        "x-ms-version": "2026-04-06"
+      },
+      "RequestBody": "<QueueMessage><MessageText>pilot clear</MessageText></QueueMessage>",
+      "StatusCode": 201,
+      "ResponseHeaders": {
+        "Content-Type": "application/xml",
+        "Date": "Mon, 21 Dec 2026 04:57:34 GMT",
+        "Server": [
+          "Windows-Azure-Queue/1.0",
+          "Microsoft-HTTPAPI/2.0"
+        ],
+        "Transfer-Encoding": "chunked",
+        "x-ms-client-request-id": "Sanitized",
+        "x-ms-request-id": "Sanitized",
+        "x-ms-version": "2026-04-06"
+      },
+      "ResponseBody": "\uFEFF<?xml version=\"1.0\" encoding=\"utf-8\"?><QueueMessagesList><QueueMessage><MessageId>00000000-0000-0000-0000-000000000000</MessageId><InsertionTime>Mon, 21 Dec 2026 04:57:35 GMT</InsertionTime><ExpirationTime>Mon, 28 Dec 2026 04:57:35 GMT</ExpirationTime><PopReceipt>sanitized-receipt</PopReceipt><TimeNextVisible>Mon, 21 Dec 2026 04:57:35 GMT</TimeNextVisible></QueueMessage></QueueMessagesList>"
+    },
+    {
+      "RequestUri": "https://sanitizedqueue.queue.core.windows.net/pilot-alpha/messages",
+      "RequestMethod": "DELETE",
+      "RequestHeaders": {
+        "Authorization": "Sanitized",
+        "Connection": "Upgrade",
+        "Content-Length": "0",
+        "HTTP2-Settings": "AAEAAEAAAAIAAAAAAAMAAAAAAAQBAAAAAAUAAEAAAAYABgAA",
+        "Upgrade": "h2c",
+        "User-Agent": "azsdk-clj-storage.queue/dev (Clojure 1.12.0; JVM 21.0.13.1; Windows 11)",
+        "x-ms-client-request-id": "Sanitized",
+        "x-ms-version": "2026-04-06"
+      },
+      "RequestBody": null,
+      "StatusCode": 204,
+      "ResponseHeaders": {
+        "Content-Length": "0",
+        "Date": "Mon, 21 Dec 2026 04:57:34 GMT",
+        "Server": [
+          "Windows-Azure-Queue/1.0",
+          "Microsoft-HTTPAPI/2.0"
+        ],
+        "x-ms-client-request-id": "Sanitized",
+        "x-ms-request-id": "Sanitized",
+        "x-ms-version": "2026-04-06"
+      },
+      "ResponseBody": null
+    },
+    {
+      "RequestUri": "https://sanitizedqueue.queue.core.windows.net/pilot-alpha/messages?peekonly=true",
+      "RequestMethod": "GET",
+      "RequestHeaders": {
+        "Accept": "application/xml",
+        "Authorization": "Sanitized",
+        "Connection": "Upgrade",
+        "Content-Length": "0",
+        "HTTP2-Settings": "AAEAAEAAAAIAAAAAAAMAAAAAAAQBAAAAAAUAAEAAAAYABgAA",
+        "Upgrade": "h2c",
+        "User-Agent": "azsdk-clj-storage.queue/dev (Clojure 1.12.0; JVM 21.0.13.1; Windows 11)",
+        "x-ms-client-request-id": "Sanitized",
+        "x-ms-version": "2026-04-06"
+      },
+      "RequestBody": null,
+      "StatusCode": 200,
+      "ResponseHeaders": {
+        "Cache-Control": "no-cache",
+        "Content-Type": "application/xml",
+        "Date": "Mon, 21 Dec 2026 04:57:34 GMT",
+        "Server": [
+          "Windows-Azure-Queue/1.0",
+          "Microsoft-HTTPAPI/2.0"
+        ],
+        "Transfer-Encoding": "chunked",
+        "x-ms-client-request-id": "Sanitized",
+        "x-ms-request-id": "Sanitized",
+        "x-ms-version": "2026-04-06"
+      },
+      "ResponseBody": "\uFEFF<?xml version=\"1.0\" encoding=\"utf-8\"?><QueueMessagesList />"
+    },
+    {
+      "RequestUri": "https://sanitizedqueue.queue.core.windows.net/pilot-alpha",
+      "RequestMethod": "DELETE",
+      "RequestHeaders": {
+        "Authorization": "Sanitized",
+        "Connection": "Upgrade",
+        "Content-Length": "0",
+        "HTTP2-Settings": "AAEAAEAAAAIAAAAAAAMAAAAAAAQBAAAAAAUAAEAAAAYABgAA",
+        "Upgrade": "h2c",
+        "User-Agent": "azsdk-clj-storage.queue/dev (Clojure 1.12.0; JVM 21.0.13.1; Windows 11)",
+        "x-ms-client-request-id": "Sanitized",
+        "x-ms-version": "2026-04-06"
+      },
+      "RequestBody": null,
+      "StatusCode": 204,
+      "ResponseHeaders": {
+        "Content-Length": "0",
+        "Date": "Mon, 21 Dec 2026 04:57:34 GMT",
+        "Server": [
+          "Windows-Azure-Queue/1.0",
+          "Microsoft-HTTPAPI/2.0"
+        ],
+        "x-ms-client-request-id": "Sanitized",
+        "x-ms-request-id": "Sanitized",
+        "x-ms-version": "2026-04-06"
+      },
+      "ResponseBody": null
+    },
+    {
+      "RequestUri": "https://sanitizedqueue.queue.core.windows.net/pilot-beta",
+      "RequestMethod": "DELETE",
+      "RequestHeaders": {
+        "Authorization": "Sanitized",
+        "Connection": "Upgrade",
+        "Content-Length": "0",
+        "HTTP2-Settings": "AAEAAEAAAAIAAAAAAAMAAAAAAAQBAAAAAAUAAEAAAAYABgAA",
+        "Upgrade": "h2c",
+        "User-Agent": "azsdk-clj-storage.queue/dev (Clojure 1.12.0; JVM 21.0.13.1; Windows 11)",
+        "x-ms-client-request-id": "Sanitized",
+        "x-ms-version": "2026-04-06"
+      },
+      "RequestBody": null,
+      "StatusCode": 204,
+      "ResponseHeaders": {
+        "Content-Length": "0",
+        "Date": "Mon, 21 Dec 2026 04:57:34 GMT",
+        "Server": [
+          "Windows-Azure-Queue/1.0",
+          "Microsoft-HTTPAPI/2.0"
+        ],
+        "x-ms-client-request-id": "Sanitized",
+        "x-ms-request-id": "Sanitized",
+        "x-ms-version": "2026-04-06"
+      },
+      "ResponseBody": null
+    },
+    {
+      "RequestUri": "https://sanitizedqueue.queue.core.windows.net/pilot-missing?comp=metadata",
+      "RequestMethod": "GET",
+      "RequestHeaders": {
+        "Authorization": "Sanitized",
+        "Connection": "Upgrade",
+        "Content-Length": "0",
+        "HTTP2-Settings": "AAEAAEAAAAIAAAAAAAMAAAAAAAQBAAAAAAUAAEAAAAYABgAA",
+        "Upgrade": "h2c",
+        "User-Agent": "azsdk-clj-storage.queue/dev (Clojure 1.12.0; JVM 21.0.13.1; Windows 11)",
+        "x-ms-client-request-id": "Sanitized",
+        "x-ms-version": "2026-04-06"
+      },
+      "RequestBody": null,
+      "StatusCode": 404,
+      "ResponseHeaders": {
+        "Content-Length": "217",
+        "Content-Type": "application/xml",
+        "Date": "Mon, 21 Dec 2026 04:57:34 GMT",
+        "Server": [
+          "Windows-Azure-Queue/1.0",
+          "Microsoft-HTTPAPI/2.0"
+        ],
+        "x-ms-client-request-id": "Sanitized",
+        "x-ms-error-code": "QueueNotFound",
+        "x-ms-request-id": "Sanitized",
+        "x-ms-version": "2026-04-06"
+      },
+      "ResponseBody": [
+        "\uFEFF<?xml version=\"1.0\" encoding=\"utf-8\"?><Error><Code>QueueNotFound</Code><Message>The specified queue does not exist.\n",
+        "RequestId:00000000-0000-0000-0000-000000000000\n",
+        "Time:2026-12-21T04:57:35.0928805Z</Message></Error>"
+      ]
+    }
+  ],
+  "Variables": {}
+}

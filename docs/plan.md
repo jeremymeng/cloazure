@@ -279,11 +279,15 @@ Design: `cloazure-architecture.md` (cited as **A§n**). Descriptor contract: `cl
 | W7.1 | Release tooling + first alpha | Agent+U | H4, Phase 5 | `build.clj` deploy targets, `CHANGELOG.md`, `.github/workflows/release.yml` |
 
 - Versioning: `0.1.0-alpha.N`, one version for all modules. cljdoc config. Release on tag.
+- **2026-12-16:** W5.5 follows the first alpha (user decision). Until it exists, the local live gate (`clojure -M:live-gate --jars <version>`) on the commit to be tagged is the release gate. Details in [ADR 0038](adr/0038-release-versioning.md) and [CONTRIBUTING.md](../CONTRIBUTING.md#releasing).
+- **2026-12-17:** `0.1.0-alpha.1` released. User decision: the gate runs once, on the `main` commit to be tagged after the changelog PR merges, and not on the PR branch ([ADR 0038 amendment](adr/0038-release-versioning.md#amendment-gate-once-on-the-main-commit-to-be-tagged-2026-12-17)).
+- **2026-12-17:** User decision: the gate runs representative services only (ARM Resources, Key Vault Secrets, Content Safety), in parallel, by default; `--full` keeps the whole live tier available, also in parallel with one worker per service ([ADR 0038 amendment](adr/0038-release-versioning.md#amendment-representative-parallel-gate-2026-12-17)).
 
 ## Post-v0 backlog
 - **Credentials:** `client-secret`/`env` (reuse the `entra` namespace from W2.4), client-certificate, interactive/device-code (MSAL4J or pure).
 - **Auth:** App Configuration HMAC/connection strings; SAS/key credentials.
-- **Formats and services:** XML serde + Storage Blob; Event Grid/CloudEvents.
+- **Storage, Entra ID only:** shared XML/protocol infrastructure ([WStorage.2](https://github.com/jeremymeng/cloazure/issues/148), [ADR 0039](adr/0039-storage-xml.md)), then Queue, File Share, Blob, and Data Lake service onboarding. SAS, Shared Key, multipart, quick query, and large-upload helpers remain out of scope.
+- **Other services and formats:** Event Grid/CloudEvents.
 - **Other:** ETag/conditional-request helpers; sovereign-cloud audiences; Clojars descriptor jars; AOT static `defservice` namespaces.
 
 ## Decisions log

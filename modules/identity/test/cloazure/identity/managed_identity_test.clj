@@ -404,16 +404,14 @@
       (is (= true (deref completed 2000 :timed-out)) (str mode))
       (is (.isCancelled pending)))))
 
-(deftest ^:live live-managed-identity
-  (if (= "1" (System/getenv "CLOAZURE_LIVE_MANAGED_IDENTITY"))
-    (let [c (mi/managed-identity-credential
-             (cond-> {}
-               (System/getenv "CLOAZURE_LIVE_MANAGED_IDENTITY_CLIENT_ID")
-               (assoc :client-id (System/getenv "CLOAZURE_LIVE_MANAGED_IDENTITY_CLIENT_ID"))))
-          token (future/deref-unwrapped (credential/get-token c scopes))]
-      (is (and (string? (:token token)) (seq (:token token))) "A token was returned")
-      (is (.isAfter ^Instant (:expires-on token) (Instant/now)) "The token has not expired"))
-    (println "SKIP: live managed identity requires CLOAZURE_LIVE_MANAGED_IDENTITY=1 on an Azure host")))
-
-(alter-meta! #'live-managed-identity assoc
-             :kaocha/skip (not= "1" (System/getenv "CLOAZURE_LIVE_MANAGED_IDENTITY")))
+;; Pending (reported, not run) off an Azure host; kaocha counts pending tests,
+;; which the live gate relies on (cloazure.dev.live-gate).
+(deftest ^{:live true :kaocha/pending (not= "1" (System/getenv "CLOAZURE_LIVE_MANAGED_IDENTITY"))}
+  live-managed-identity
+  (let [c (mi/managed-identity-credential
+           (cond-> {}
+             (System/getenv "CLOAZURE_LIVE_MANAGED_IDENTITY_CLIENT_ID")
+             (assoc :client-id (System/getenv "CLOAZURE_LIVE_MANAGED_IDENTITY_CLIENT_ID"))))
+        token (future/deref-unwrapped (credential/get-token c scopes))]
+    (is (and (string? (:token token)) (seq (:token token))) "A token was returned")
+    (is (.isAfter ^Instant (:expires-on token) (Instant/now)) "The token has not expired")))

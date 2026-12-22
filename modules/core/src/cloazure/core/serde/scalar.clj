@@ -16,7 +16,7 @@
   (:import (java.math BigDecimal BigInteger RoundingMode)
            (java.time Duration Instant LocalDate LocalDateTime LocalTime
                       OffsetDateTime ZoneOffset ZonedDateTime)
-           (java.time.format DateTimeFormatter)
+           (java.time.format DateTimeFormatter DateTimeFormatterBuilder)
            (java.util Base64 Locale)))
 
 (set! *warn-on-reflection* true)
@@ -90,6 +90,15 @@ nanoseconds are truncated."
                      (.toInstant (OffsetDateTime/parse (str local offset)))
                      (.toInstant (LocalDateTime/parse local) ZoneOffset/UTC)))
                  (invalid "rfc3339" s)))))
+
+(def ^:private ^DateTimeFormatter fixed-width-rfc3339
+  (.toFormatter (.appendInstant (DateTimeFormatterBuilder.) 7)))
+
+(defn encode-rfc3339-fixed-width
+  "Writes UTC with exactly seven fraction digits, truncating sub-tick precision."
+  [instant]
+  (.format fixed-width-rfc3339
+           (four-digit-year (->instant instant "rfc3339-fixed-width") "rfc3339-fixed-width")))
 
 ;; uuuu is the proleptic year, as RFC_1123_DATE_TIME parses it. yyyy
 ;; (year-of-era) would write year 0000 as 0001.
@@ -366,6 +375,7 @@ milliseconds), where the descriptor requires it; other keys use nil, and
 date and time also have no encoding token. bytes with encoding binary is a
 raw body, not a scalar codec. Decoders accept either number family."
   {["datetime" "rfc3339" nil] {:encode encode-rfc3339 :decode decode-rfc3339}
+   ["datetime" "rfc3339-fixed-width" nil] {:encode encode-rfc3339-fixed-width :decode decode-rfc3339}
    ["datetime" "rfc7231" nil] {:encode encode-rfc7231 :decode decode-rfc7231}
    ["datetime" "unix-timestamp" "integer"] {:encode encode-unix-timestamp :decode decode-unix-timestamp}
    ["bytes" "base64" nil] {:encode encode-base64 :decode decode-base64}

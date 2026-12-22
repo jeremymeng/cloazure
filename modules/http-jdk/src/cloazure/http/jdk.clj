@@ -13,7 +13,7 @@
            (java.lang AutoCloseable)
            (java.net URI URLEncoder)
            (java.net.http HttpClient HttpClient$Redirect HttpClient$Version
-                          HttpRequest HttpRequest$BodyPublishers
+                          HttpRequest HttpRequest$BodyPublisher HttpRequest$BodyPublishers
                           HttpResponse HttpResponse$BodyHandlers)
            (java.nio.charset StandardCharsets)
            (java.time Duration)
@@ -54,7 +54,13 @@
                       (str (if (some? (.getRawQuery uri)) "&" "?")
                            (str/join "&" pairs)))))))
 
-(defn- jdk-request ^HttpRequest [{:keys [method headers body] :as request} header-timeout]
+(defn- declared-length [^String value]
+  (when value
+    (or (when (re-matches #"[0-9]+" value)
+          (parse-long value))
+        (anomaly/incorrect! "Content-Length must be a nonnegative byte count"))))
+
+(defn- request-publisher ^HttpRequest$BodyPublisher [body length]
   (let [publisher (cond
                     (nil? body) (HttpRequest$BodyPublishers/noBody)
                     (string? body) (HttpRequest$BodyPublishers/ofString body)
@@ -62,11 +68,19 @@
                     :else (let [stream (if (fn? body) (body) body)]
                             (when-not (instance? InputStream stream)
                               (anomaly/incorrect! "A request body function must return an InputStream"))
-                            (HttpRequest$BodyPublishers/ofInputStream
-                             (fn [] stream))))
+                            (HttpRequest$BodyPublishers/ofInputStream (fn [] stream))))
+        actual (.contentLength publisher)]
+    (cond
+      (or (nil? length) (= length actual)) publisher
+      (and (neg? actual) (pos? length)) (HttpRequest$BodyPublishers/fromPublisher publisher length)
+      :else (anomaly/incorrect! "Content-Length does not match the request body"))))
+
+(defn- jdk-request ^HttpRequest [{:keys [method headers body] :as request} header-timeout]
+  (let [publisher (request-publisher body (declared-length (get headers "content-length")))
         builder (-> (HttpRequest/newBuilder (request-uri request))
                     (.method (.toUpperCase ^String (name method) Locale/ROOT) publisher))]
-    (doseq [[header value] headers]
+    ;; The JDK sets Content-Length from the publisher and reserves the header.
+    (doseq [[header value] (dissoc headers "content-length")]
       (.header builder header value))
     (when header-timeout
       (.timeout builder (Duration/ofMillis header-timeout)))

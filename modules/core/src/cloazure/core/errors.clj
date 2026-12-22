@@ -10,9 +10,11 @@
             [cloazure.core.util :as util]
             [cloazure.core.anomaly :as anomaly]
             [cloazure.core.http :as http]
+            [cloazure.core.serde.xml :as xml]
             [jsonista.core :as json])
   (:import (java.io InputStream)
-           (java.nio.charset Charset StandardCharsets)))
+           (java.nio.charset Charset StandardCharsets)
+           (javax.xml.stream XMLStreamException)))
 
 (set! *warn-on-reflection* true)
 
@@ -178,6 +180,26 @@
   [response redact]
   (vary-meta response assoc ::redact-error-body redact))
 
+(defn- read-error-body
+  [bytes encoding content-type]
+  (letfn [(fallback []
+            (let [decoded (decode-body bytes encoding)]
+              [decoded (parse-error decoded)]))]
+    (if (xml/media? content-type)
+      (try
+        (if-let [{:keys [tag] :as root} (xml/read-tree bytes)]
+          (if (= "Error" tag)
+            (let [decoded (xml/element-value root)]
+              [decoded (when (map? decoded)
+                         {:error (kebab-keys decoded)
+                          :code (text (get decoded "Code"))
+                          :message (text (get decoded "Message"))})])
+            (fallback))
+          [nil])
+        (catch XMLStreamException _
+          (conj (fallback) (ex-info "Could not parse the XML error body" {}))))
+      (fallback))))
+
 (defn response->ex-info
   "Turns a non-success wire response into an ex-info (architecture 4.4,
    ADR 0007). Reads and closes an InputStream body. ex-data has:
@@ -186,8 +208,8 @@
      :cognitect.anomalies/message   the service error message, or
                                     `default-message`
      :status, :headers              from the response
-     :body                          decoded body: JSON with string keys,
-                                    text for non-JSON, absent when empty
+     :body                          decoded body: JSON or Storage XML with
+                                    string keys, text otherwise
      :error-code                    x-ms-error-code header, else the
                                     body's error code
      :error                         the error object, kebab-cased
@@ -213,8 +235,8 @@
                       ^String sanitized (redact text)]
                   (if (= text sanitized) bytes (.getBytes sanitized encoding)))
                 bytes)
-        decoded (decode-body bytes encoding)
-        {:keys [error code message]} (parse-error decoded)
+        [decoded {:keys [error code message]} xml-error]
+        (read-error-body bytes encoding (get headers "content-type"))
         error-code (or (not-empty (get headers "x-ms-error-code")) code)
         message (or message default-message)
         category (or (anomaly/status->category status) anomaly/fault)
@@ -238,4 +260,5 @@
       (.addSuppressed ex (if redact
                            (ex-info (redact (or (ex-message read-error) "Could not read error response")) {})
                            read-error)))
+    (when xml-error (.addSuppressed ex xml-error))
     ex))

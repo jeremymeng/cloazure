@@ -76,7 +76,7 @@
 (defn- param
   [node]
   (fields node [:name token] :wire [:in token] :required [:type type-ref]
-          :docs :default :constant :client-param
+          :docs :default :constant :client-param :header-prefix
           [:style #(fields % [:collection token] :allow-reserved)]))
 
 (defn- operation-param
@@ -115,7 +115,7 @@
 (defn- response
   [node]
   (fields node :status :content-types [:type type-ref]
-          [:headers (items #(fields % [:name token] :wire [:type type-ref]))]))
+          [:headers (items #(fields % [:name token] :wire [:type type-ref] :header-prefix))]))
 
 (defn- operation
   [node]
@@ -130,8 +130,10 @@
   [node]
   (case (get node "kind")
     "model" (fields node [:kind token] [:name token] :docs
+                    [:xml #(fields % :name)]
                     [:properties (items #(fields % [:name token] :wire [:type type-ref]
-                                                 :required :read-only :docs))]
+                                                 :required :read-only :docs
+                                                 [:xml (fn [xml] (fields xml :name :attribute :unwrapped :item-name))]))]
                     [:additional-properties type-ref] [:base token]
                     [:discriminator #(fields % [:property token])] :discriminator-value
                     [:subtypes (entries identity token)])
@@ -159,7 +161,8 @@
                                 [:overlay (fn [overlay] (fields overlay :path :git-blob))])]
           [:service #(fields % :id :title :api-version :api-versions :resource-provider-namespace :docs)]
           [:auth (items auth)] [:clients (entries token client)]
-          [:operations (entries token operation)] [:types (entries token type-definition)]))
+          [:operations (entries token operation)]
+          [:types (entries token type-definition)]))
 
 (defn- read-error
   [source category reason message cause]

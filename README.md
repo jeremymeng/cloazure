@@ -14,11 +14,9 @@ Requests and results are plain Clojure maps with kebab-case keys. Errors are
 categories. Every call has a `CompletableFuture` variant, with optional
 core.async adapters.
 
-> **Status: pre-alpha.** The core, identity, the generic client, paging,
-> long-running operations, validation, tracing and core.async are in place and
-> tested live against Azure, but the API may still change. Nothing is on
-> Clojars yet: [W7.1 (#46)](https://github.com/jeremymeng/cloazure/issues/46)
-> publishes the first alpha. Until then, use a git dependency.
+> **Status: alpha.** cloazure is published on
+> [Clojars](https://clojars.org/groups/io.github.jeremymeng). The API may
+> still change between alpha releases.
 
 - [Install](#install)
 - [Quickstart](#quickstart)
@@ -32,36 +30,17 @@ core.async adapters.
 
 You need JDK 17+ and the [Clojure CLI](https://clojure.org/guides/install_clojure).
 
-Until the first release, depend on a commit of this repository. Each module
-lives in a subdirectory, and the modules refer to each other by relative path,
-so list every module you use together with the modules it depends on, at the
-same `:git/sha`:
+Add these dependencies to your `deps.edn` to run the [quickstart](#quickstart):
 
 ```edn
-{:deps {io.github.jeremymeng/cloazure-core       {:git/url "https://github.com/jeremymeng/cloazure.git"
-                                                  :git/sha "<commit-sha>" :deps/root "modules/core"}
-        io.github.jeremymeng/cloazure-http-jdk   {:git/url "https://github.com/jeremymeng/cloazure.git"
-                                                  :git/sha "<commit-sha>" :deps/root "modules/http-jdk"}
-        io.github.jeremymeng/cloazure-descriptor {:git/url "https://github.com/jeremymeng/cloazure.git"
-                                                  :git/sha "<commit-sha>" :deps/root "modules/descriptor"}
-        io.github.jeremymeng/cloazure-client     {:git/url "https://github.com/jeremymeng/cloazure.git"
-                                                  :git/sha "<commit-sha>" :deps/root "modules/client"}
-        io.github.jeremymeng/cloazure-identity   {:git/url "https://github.com/jeremymeng/cloazure.git"
-                                                  :git/sha "<commit-sha>" :deps/root "modules/identity"}}}
+{:deps {io.github.jeremymeng/cloazure-client   {:mvn/version "0.1.0-alpha.2"}
+        io.github.jeremymeng/cloazure-identity {:mvn/version "0.1.0-alpha.2"}}}
 ```
 
-Add `cloazure-async`, `cloazure-malli` or `cloazure-otel` the same way when
-you need them (see [Modules](#modules)).
-
-Coming soon, once [#46](https://github.com/jeremymeng/cloazure/issues/46)
-ships: Maven coordinates on Clojars, where one module pulls in its own
-dependencies.
-
-```edn
-;; Not published yet.
-{:deps {io.github.jeremymeng/cloazure-client   {:mvn/version "0.1.0-alpha1"}
-        io.github.jeremymeng/cloazure-identity {:mvn/version "0.1.0-alpha1"}}}
-```
+`cloazure-client` brings in core, descriptor and the JDK HTTP transport.
+Add other [modules](#modules) only when you need them. All modules are
+released together, so use the same version for each. See the
+[changelog](CHANGELOG.md) for what changed in each release.
 
 ## Quickstart
 
@@ -155,11 +134,17 @@ releases and tested live against Azure:
 |---|---|---|---|
 | Key Vault Secrets | `keyvault.secrets` | 7.5, 7.6, 2025-07-01, 2026-04-01 and previews | [docs/services/keyvault-secrets.md](docs/services/keyvault-secrets.md) |
 | App Configuration (Microsoft Entra ID auth) | `appconfig` | 2023-11-01, 2024-09-01, 2026-04-01 and 2026-05-01-preview | [docs/services/appconfig.md](docs/services/appconfig.md) |
+| Queue Storage (Microsoft Entra ID auth) | `storage.queue` | 2026-04-06 | [docs/services/storage-queue.md](docs/services/storage-queue.md) |
+| File Share Storage (Microsoft Entra ID auth) | `storage.file-share` | 2026-06-06, 2026-10-06, 2026-12-06, 2027-03-07 | [docs/services/storage-fileshare.md](docs/services/storage-fileshare.md) |
+| Blob Storage (Microsoft Entra ID auth) | `storage.blob` | 2025-11-05, 2026-02-06, 2026-04-06, 2026-06-06, 2026-10-06, 2026-12-06, 2027-03-07 | [docs/services/storage-blob.md](docs/services/storage-blob.md) |
+| Data Lake Storage (Microsoft Entra ID auth) | `storage.datalake` | 2026-06-06 | [docs/services/storage-datalake.md](docs/services/storage-datalake.md) |
 | Resource Manager: Resources | `arm.resources` | 2025-04-01 | [docs/services/arm-resources.md](docs/services/arm-resources.md) |
 | Load Testing (data plane) | `loadtesting` | 2022-11-01, 2026-04-01 | [docs/services/loadtesting.md](docs/services/loadtesting.md) |
+| Monitor Metrics Query | `monitor.query-metrics` | 2024-02-01 | [docs/services/monitor-query-metrics.md](docs/services/monitor-query-metrics.md) |
+| Monitor Logs Query | `monitor.query-logs` | v1 | [docs/services/monitor-query-logs.md](docs/services/monitor-query-logs.md) |
 
 `descriptor/load-descriptor` uses the release that this version of cloazure
-pins (currently `2026.12.4`). Pass `:ref` to use another release tag, branch
+pins (currently `2026.12.11`). Pass `:ref` to use another release tag, branch
 or commit, for example `{:service "loadtesting" :api-version "2026-04-01"
 :ref "2026.12.3"}`.
 
@@ -329,10 +314,17 @@ the metadata key, and a `(fn [this request] ...)` returning a future as its valu
 
 ## Documentation
 
+- [Published client API docs on cljdoc](https://cljdoc.org/d/io.github.jeremymeng/cloazure-client/0.1.0-alpha.2/api/cloazure.client).
 - Service guides: [Key Vault Secrets](docs/services/keyvault-secrets.md),
   [App Configuration](docs/services/appconfig.md),
+  [Queue Storage](docs/services/storage-queue.md),
+  [File Share Storage](docs/services/storage-fileshare.md),
+  [Blob Storage](docs/services/storage-blob.md),
+  [Data Lake Storage](docs/services/storage-datalake.md),
   [ARM Resources](docs/services/arm-resources.md),
-  [Load Testing](docs/services/loadtesting.md).
+  [Load Testing](docs/services/loadtesting.md),
+  [Monitor Metrics Query](docs/services/monitor-query-metrics.md),
+  [Monitor Logs Query](docs/services/monitor-query-logs.md).
 - [`docs/demo.clj`](docs/demo.clj): a REPL walkthrough of three services on
   disposable resources.
 - Module READMEs: [client](modules/client/README.md),

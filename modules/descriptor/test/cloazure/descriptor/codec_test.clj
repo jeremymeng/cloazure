@@ -61,7 +61,7 @@
 
 (deftest every-fixture-example
   (let [files (filter (fn [^File f] (str/ends-with? (.getName f) ".examples.edn")) (.listFiles ^File fixtures))]
-    (is (= 7 (count files)))
+    (is (= 8 (count files)))
     (doseq [^File file files
             :let [{:keys [examples] :as companion} (edn/read-string {:readers readers} (slurp file :encoding "UTF-8"))
                   descriptor (fixture (:descriptor companion))]
@@ -78,6 +78,47 @@
             (is (= result-meta (select-keys (meta decoded) [:cloazure/headers :cloazure/response]))))
           (when-not (map? decoded)
             (is (nil? (meta decoded)))))))))
+
+(deftest xml-invalid-input
+  (let [d (fixture "storage-xml.json")]
+    (doseq [xml ["<!DOCTYPE EnumerationResults SYSTEM 'unreadable.dtd'><EnumerationResults/>"
+                 "<!DOCTYPE EnumerationResults [<!ENTITY custom 'bad'>]><EnumerationResults><Tag>&custom;</Tag></EnumerationResults>"
+                 "<EnumerationResults/><Unexpected/>"
+                 "<EnumerationResults><Items><WrongItem/></Items></EnumerationResults>"
+                 "<Unexpected/>"]]
+      (let [e (failure #(codec/decode-response d :list-items {:status 200 :body xml}))]
+        (is (= :cognitect.anomalies/fault (:cognitect.anomalies/category e)))
+        (is (= :invalid-xml (:cloazure.codec/reason e)))))
+    (is (= :invalid-xml (reason #(codec/encode-request d :list-items {} {:page {:metadata {"bad key" "value"}}}))))
+    (is (= :invalid-header-name
+           (reason #(codec/encode-request d :list-items {} {:metadata {"bad key" "value"}}))))
+    (is (= :ambiguous-key
+           (reason #(codec/encode-request d :list-items {} {:metadata {"Owner" "a" "owner" "b"}}))))))
+
+(deftest xml-text-round-trip
+  (let [d (fixture "storage-xml.json")
+        value {:tags ["line 1\r\nline 2" " \t " "a&b"]}
+        {:keys [body]} (codec/encode-request d :list-items {} {:page value})]
+    (is (= value (codec/decode-response d :list-items {:status 200 :body body})))))
+
+(deftest xml-unwrapped-scalar-with-attribute
+  (let [d (fixture "storage-xml.json")
+        decode (fn [prefix]
+                 (codec/decode-response d :list-items
+                                        {:status 200 :body (str "<EnumerationResults>" prefix "</EnumerationResults>")}))
+        encode (fn [prefix] (:body (codec/encode-request d :list-items {} {:page {:prefix prefix}})))]
+    (is (= {:encoded true :content "%20a&b"}
+           (:prefix (decode "<Prefix Encoded=\"true\">%20a&amp;b</Prefix>"))))
+    (is (= {:encoded false :content " \t "}
+           (:prefix (decode "<Prefix Encoded=\"false\"> \t </Prefix>"))))
+    (is (= {:content ""} (:prefix (decode "<Prefix/>"))))
+    (is (not (contains? (decode "") :prefix)))
+    (is (= "<EnumerationResults><Prefix Encoded=\"false\">a&amp;b&#xD;</Prefix></EnumerationResults>"
+           (encode {:encoded false :content "a&b\r"})))
+    (is (= :invalid-xml
+           (reason #(decode "<Prefix Encoded=\"true\">value<Unexpected/></Prefix>"))))
+    (is (= :invalid-xml
+           (reason #(encode {:content "value" "Unexpected" "child"}))))))
 
 (deftest integer-boundaries
   (let [d (fixture "codec-edge-cases.json")
@@ -308,7 +349,7 @@
                                          {"a" 1}))
           "a nullable wrapper is skipped by its inner kind"))
     (is (= :unsupported-media-type
-           (reason #(codec/encode-request (assoc-in d [:operations :echo-types :body :content-types] ["application/xml"])
+           (reason #(codec/encode-request (assoc-in d [:operations :echo-types :body :content-types] ["application/yaml"])
                                           :echo-types {} {:parameters {}}))))
     (is (= "text" (codec/decode-body d {:kind :string} "text" "text/plain; charset=utf-8")))
     (is (= "text" (codec/decode-body d {:kind :string} "\"text\"" "application/json")))

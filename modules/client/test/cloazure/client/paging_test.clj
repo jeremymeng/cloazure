@@ -126,6 +126,21 @@
     (is (= {:url link :query {} :accept "application/json"}
            (let [r (second @transport)] {:url (:url r) :query (:query r) :accept (get-in r [:headers "accept"])})))))
 
+(deftest storage-style-xml-paging
+  (let [descriptor (load/from-file (io/file fixtures "storage-xml.json"))
+        transport (tt/test-transport
+                   [{:status 200 :headers {"content-type" "application/xml; charset=UTF-8"}
+                     :body "<EnumerationResults><Items><Item>1</Item></Items><NextMarker>a&amp;b</NextMarker></EnumerationResults>"}
+                    {:status 200 :headers {}
+                     :body "<EnumerationResults><Items><Item>2</Item></Items><NextMarker/></EnumerationResults>"}])
+        c (client descriptor transport {:credential fake-credential :api-version "override"})
+        pages (vec (az/pages c {:op :list-items :opts {:keys :wire}}))]
+    (is (= [[1] [2]] (mapv :items pages)))
+    (is (= ["a&b" nil] (mapv :continuation pages)))
+    (is (= [1] (get-in pages [0 :body :pageItems])))
+    (is (= [{"comp" "list"} {"comp" "list" "marker" "a&b"}] (mapv :query @transport)))
+    (is (= ["override" "override"] (mapv #(get-in % [:headers "x-ms-version"]) @transport)))))
+
 (deftest raw-request-paging
   (let [transport (tt/test-transport
                    [(json-response {"value" [{"id" 1}] "nextLink" "https://management.azure.com/subscriptions?page=2"})

@@ -14,6 +14,8 @@ clojure -M:lint                          # clj-kondo, reflection warnings, cljfm
 clojure -M:lint fix                      # apply cljfmt formatting
 clojure -T:build jar :module core        # target/core/cloazure-core-<version>.jar
 clojure -T:build jar-all                 # every module
+clojure -M:live-gate                     # pre-release live gate, representative (see Releasing)
+clojure -M:live-gate --full              # every live test, one worker per service, with the cleanup check
 clojure -M:dev                           # REPL with every module
 
 cd emitter && npm ci && npm run lint && npm test
@@ -109,10 +111,12 @@ disagree, the architecture doc wins; fix both in one PR.
 - `clojure -T:build jar :module <m>` builds a module jar.
 
 PR CI (`.github/workflows/ci.yml`) runs lint on JDK 21, unit + recorded tests
-and jar builds on JDK 17 and 21, the descriptor contract checks (Ajv on
+and jar builds on JDK 17, 21 and 25, the descriptor contract checks (Ajv on
 Node 24 and networknt on each JDK), and the emitter's lint, build and tests.
 It runs no live tests and uses no secrets; the nightly live workflow is work
-item W5.5.
+item W5.5. Until it exists, the [live gate](#releasing) runs representative
+live tests locally before each release. `.github/workflows/release.yml` builds, verifies
+and publishes releases; see [Releasing](#releasing).
 
 The separate `.github/workflows/emitter-drift.yml` compares the checked-out
 `emitter/` packed inputs (`src/`, `package.json`, `package-lock.json`,
@@ -135,6 +139,79 @@ Run the drift check locally with authenticated `gh` using
 `clojure -M:emitter-drift`. Emitter changes can merge before the descriptors
 release exists; a red main run is expected until the default catches up.
 See [ADR 0022's amendment](docs/adr/0022-local-typespec-loading.md#amendment-default-toolchain-drift-2026-12-12).
+cloazure-descriptors pins only emitter commits reachable from `main`, so land
+emitter changes on `main` before a descriptors release needs them, even when
+service work stays on a feature branch
+([ADR 0022 amendment](docs/adr/0022-local-typespec-loading.md#amendment-emitter-pins-come-from-main-2026-12-19)).
+
+## Releasing
+
+Every module is released to Clojars together, at one version such as
+`0.1.0-alpha.1`, from a tag named exactly that version
+([ADR 0038](docs/adr/0038-release-versioning.md)). Clojars versions are
+immutable, so a release needs the maintainer's go-ahead.
+
+1. **Changelog and README.** On a PR to `main`, set the release date on the
+   version's section in [`CHANGELOG.md`](CHANGELOG.md)
+   (`## 0.1.0-alpha.1 (2026-12-20)`) and add an empty
+   `## <next version> (Unreleased)` section above it. Set the version in the
+   root `README.md`'s install coordinates and cljdoc link to the release:
+   cljdoc renders that README from the tagged commit, and the Release
+   workflow's `release-check` fails when they name another version. Merge it.
+   Don't run the live gate on this PR's branch.
+2. **Live gate.** Nightly live CI (W5.5) doesn't exist yet, so after the
+   changelog PR merges, run the live gate locally once, on the resulting
+   `main` commit, against the jars at the release version. That same commit
+   is the one you tag:
+
+   ```sh
+   git fetch origin
+   git switch --detach origin/main
+   clojure -M:live-gate --jars 0.1.0-alpha.1
+   ```
+
+   The gate needs a clean worktree and an `az login` to the test
+   subscription; if the sign-in has expired (for example `AADSTS70043`), it
+   says so and stops. It installs every module jar into `~/.m2` once, then
+   runs a representative live test per service in parallel, each in its own
+   JVM against those jars: the ARM Resources lifecycle (management plane,
+   paging, LRO), the Key Vault secret lifecycle (Entra ID data plane), the
+   Content Safety rotated API key (API-key auth), and a Storage Blob
+   staged-block round trip (Entra ID, XML block-list commit, binary download)
+   ([ADR 0038 amendment](docs/adr/0038-release-versioning.md#amendment-representative-parallel-gate-2026-12-17)).
+   Each worker must run exactly its one test; output lines are prefixed with
+   the service, and subscription and tenant IDs are redacted. It then
+   verifies cleanup: no `cloazure*` resource groups, subscription deployments
+   or soft-deleted Key Vaults, App Configuration stores, Cognitive Services
+   accounts or Log Analytics workspaces may be left. It ends with a per-service summary and `PASSED` or
+   `FAILED`; release only after `PASSED`.
+   `clojure -M:live-gate` without `--jars` runs the same tests against the
+   sources. `--full` runs every `^:live` test instead (including the broader
+   Storage Blob lifecycle and guide scenarios), also in parallel: one
+   worker per service, plus `client` and `modules` workers for the module
+   live tests. `--parallel N` caps how many workers run at once
+   (`--parallel 1` runs them serially), and kaocha arguments such as
+   `--focus <ns>` run a focused live run; neither `--full` nor a focused run
+   is needed for a release.
+3. **Dry run (optional).** `clojure -T:build release-check :version
+   '"0.1.0-alpha.1"'`, `clojure -T:build jar-all :version '"0.1.0-alpha.1"'`
+   and `clojure -T:build verify-poms :version '"0.1.0-alpha.1"'` do what the
+   workflow checks; the Release workflow can also be dispatched manually as a
+   dry run.
+4. **Tag.** Tag the `main` commit the gate passed on. `main` may have moved
+   since, so use the commit printed in the gate's `Live gate: commit <sha>`
+   line, not `origin/main`:
+   `git tag 0.1.0-alpha.1 <commit> && git push origin 0.1.0-alpha.1`.
+   `.github/workflows/release.yml` checks the commit is on `main`, builds and
+   verifies every jar and pom, deploys them to Clojars with the
+   `CLOJARS_USERNAME` and `CLOJARS_PASSWORD` secrets (it warns and publishes
+   nothing when they aren't set), and creates the GitHub release from the
+   changelog section. If it fails halfway, re-run it: modules already on
+   Clojars are skipped.
+5. **After.** Check the modules on
+   [Clojars](https://clojars.org/groups/io.github.jeremymeng) and their
+   [cljdoc](https://cljdoc.org/d/io.github.jeremymeng/cloazure-client) build
+   (configured in [`docs/cljdoc.edn`](docs/cljdoc.edn)).
 
 ## Process
 

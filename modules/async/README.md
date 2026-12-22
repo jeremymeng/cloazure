@@ -111,9 +111,10 @@ entries are not forwarded: put timeouts and other client options in `:opts`
 
 The async module still accepts callables and has no client dependency.
 Pipeline send functions and custom page suppliers remain supported.
-Descriptor-client live acceptance uses read-only ARM resource groups with
-`AZURE_SUBSCRIPTION_ID` and at least two existing groups; `$top=1` must cross
-a real page boundary. ARM has no recording harness here; the Key Vault
-pilot's recordings are separate. LRO channel adapters are out of scope.
+Descriptor-client live acceptance runs in the Key Vault Secrets pilot
+(`services/keyvault-secrets`), live and in recorded playback: `items-chan`
+over `az/page-fn` with `:maxresults 1` must cross a real page boundary, and
+`invoke-chan` over `az/invoke-fn` reads a secret. LRO channel adapters are
+out of scope.
 See accepted
 [ADR 0017](../../docs/adr/0017-core-async-adapters.md).

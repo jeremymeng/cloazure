@@ -87,7 +87,15 @@
 (defn- check-field-types!
   [types path fields]
   (doseq [[i field] (map-indexed vector fields)]
-    (check-type-ref! types (conj path i :type) (:type field))))
+    (check-type-ref! types (conj path i :type) (:type field))
+    (when (contains? field :header-prefix)
+      (let [{:keys [header-prefix in type]} field]
+        (when-not (and (string? header-prefix)
+                       (re-matches #"[!#$%&'*+.^_`|~0-9A-Za-z-]+" header-prefix)
+                       (or (nil? in) (= :header in))
+                       (= :dict (:kind type)))
+          (invalid! :invalid-shape (conj path i :header-prefix) header-prefix
+                    "Expected an HTTP token prefix on a dictionary header"))))))
 
 (defn- model-index
   [types]

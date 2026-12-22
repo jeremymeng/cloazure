@@ -1,5 +1,9 @@
 # ADR 0023: Paging engine and client pages/items
 
+**Amendment:** [ADR 0039](0039-storage-xml.md) adds XML body continuation.
+The descriptor client supplies logical wire data from XML before the engine
+extracts the existing wire paths.
+
 - Status: accepted (reviewed by the user on 2026-12-12)
 - Date: 2026-12-12
 - Work item: [W4.1](https://github.com/jeremymeng/cloazure/issues/35)

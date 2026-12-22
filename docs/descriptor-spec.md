@@ -91,6 +91,7 @@ This is the contract between the TypeScript emitter and the Clojure runtime. Bot
   - `constant` must be non-null; the schema rejects `"constant": null`. A param that is always null is not meaningful.
   - The loader preserves the distinction when keywordizing: a missing `:default` key means no default, while `:default nil` means a declared nil default. The client checks `(find param :default)`, not `(get param :default)`. This matches the Clojure/Malli convention: an optional (missing) key differs from a present key whose value is `[:maybe T]` nil.
 - `client-param`: true when the value is bound on the client (see 3). Callers may still override it per call.
+- `header-prefix` is optional on dictionary header parameters and response headers. Each dictionary entry is a separate header whose name is the prefix plus the key (e.g. `x-ms-meta-owner`), not a serialized value of `wire`. Header names and decoded suffixes are lower-case; duplicate keys after case-folding are invalid.
 - `style` applies to arrays only:
   - `{"collection": "csv" | "ssv" | "tsv" | "pipes" | "multi"}`.
   - Path params also allow `{"allow-reserved": true}` (do not percent-encode `/`, used by ARM `{resourceId}` / `{scope}`).
@@ -115,6 +116,8 @@ This is the contract between the TypeScript emitter and the Clojure runtime. Bot
 ```
 - `kind`: `basic` | `paging` | `lro` | `lro-paging`.
 - `http.path` is relative to the endpoint and uses wire names as placeholders. `method` is lower-case.
+- An empty `http.path` uses the endpoint as-is, without appending `/`. This preserves the resource URI for query-only routes and for operations without their own route: the emitter writes a bare TypeSpec `/` route as `""`, matching upstream `omitSlashFromEmptyRoute` and the Rust emitter, so an endpoint that is already a resource URL (e.g. a Storage blob) is addressed unchanged.
+- Fixed query parts in TypeSpec routes (e.g. `?comp=list&restype=container`) are represented as constant query parameters, not in `http.path`. A client API-version binding can be a header (`wire: "x-ms-version"`) instead of a query parameter.
 - `kind` and metadata agree: `basic` has null paging/LRO, `paging` has non-null paging only, `lro` has non-null LRO only, and `lro-paging` has both.
 - **`body`** is `null` or:
   ```json
@@ -123,6 +126,7 @@ This is the contract between the TypeScript emitter and the Clojure runtime. Bot
   ```
   - **`mode: "spread"`:** the TypeSpec op spreads a model into the body. The request map then carries the model's properties at top level, and `params` lists them with `"in": "body-property"` and their `wire` names. The runtime assembles the body from those keys. The body shape is `{"mode":"spread","type":TypeRef,"content-types":[…]}`.
   - **Binary bodies:** `content-types` like `application/octet-stream` with `type` `{"kind":"bytes","encoding":"binary"}`. The request value may be bytes, a String or an InputStream.
+  - **XML model bodies:** `application/xml`, `text/xml` and their supported `+xml` variants use the mappings in §9. On responses the actual `Content-Type` selects the codec; the single declared XML type is used if the header is absent.
   - **Request-map rule:** for `mode: "param"`, the request key is the param `name`, e.g. `:parameters`.
   - The selected request content type supplies the `content-type` header when a body is present; fixtures use the first (and only) entry unless a constant header declares it.
 - **`responses`** is ordered and contains the operation's declared normal responses. `status` lists exact HTTP status codes (100-599), including non-2xx outcomes the spec declares as normal (for example ARM `checkExistence`'s 404). TypeSpec error responses do not appear in this list. Codes that share a body, content types and headers can share an entry:
@@ -142,7 +146,7 @@ This is the contract between the TypeScript emitter and the Clojure runtime. Bot
   "continuation": null
 }
 ```
-- **Paths:** arrays of **wire** names, applied to the decoded-but-not-key-mapped JSON. This lets the paging engine in core work without the model codec.
+- **Paths:** arrays of canonical **wire** names. JSON supplies them directly; the descriptor codec projects XML element/attribute names into the same wire keys before paging extracts the collection and marker. Paths do not include the XML root or array item tags.
 - **Next link:**
   - `next-link-op` null means GET the next link as-is, carrying the same headers.
   - Otherwise it names the operation that fetches the next page.
@@ -185,7 +189,7 @@ A TypeRef is a JSON object with a `kind`:
 | `float32`, `float64` | | Double |
 | `decimal` | | BigDecimal |
 | `bytes` | `encoding`: `base64`, `base64url`, `binary` | byte[] (binary: InputStream on responses) |
-| `datetime` | `encoding`: `rfc3339`, `rfc7231`, `unix-timestamp`; `wire-type`: `integer` (only with `unix-timestamp`, required there) | `java.time.Instant` |
+| `datetime` | `encoding`: `rfc3339`, `rfc3339-fixed-width`, `rfc7231`, `unix-timestamp`; `wire-type`: `integer` (only with `unix-timestamp`, required there) | `java.time.Instant` |
 | `date` | | `java.time.LocalDate` |
 | `time` | | `java.time.LocalTime` |
 | `duration` | `encoding`: `iso8601`, `seconds`, `milliseconds`; `wire-type`: `integer`, `float` (only with `seconds`/`milliseconds`, required there) | `java.time.Duration` |
@@ -248,6 +252,7 @@ Numeric encodings carry the JSON number family of the TCGC `wireType` in
   allows integer types for `unixTimestamp`. Encoders write whole seconds,
   floored.
 - Other encodings never have `wire-type`. See [ADR 0008](adr/0008-wire-serde.md).
+- `rfc3339-fixed-width` writes UTC with exactly seven fractional digits, truncating finer precision. Reads accept the same inputs as `rfc3339`.
 
 ## 9. Type
 - **Model:**
@@ -264,6 +269,10 @@ Numeric encodings carry the JSON number family of the TCGC `wireType` in
   - `properties` includes inherited properties, flattened by the emitter, so the codec never walks `base`.
   - `discriminator.property` is a property `name`; the codec reads its `wire` from `properties`. Polymorphic decode: read the wire discriminator, then look up `subtypes`, falling back to this type.
   - `additional-properties`: extra wire keys not in `properties` are kept with **string keys** and decoded per this TypeRef. When it is null, unknown keys are still kept as string keys, decoded as `unknown`.
+  - XML bodies can specify `xml: {"name": "RootElement"}` on a model; otherwise the model name is used at the document root. A property can specify `xml: {"name": "Element", "attribute": true}`; by default it is a child element named by `wire`. Attribute values are scalar.
+  - Array properties use a wrapper element by default. `item-name` overrides the item element name; otherwise it comes from the item model's XML/model name, or `item` for scalars. With `unwrapped: true`, the item elements appear directly as siblings, named by `item-name` or the property XML name. Dictionaries use a wrapper with child elements named by their string keys. Dictionary keys must be valid XML names.
+  - A scalar property with `xml: {"unwrapped": true}` supplies the model element's text instead of a child element. A model can have one such property alongside scalar attributes, but no child elements. For example, `<Prefix Encoded="true">%20</Prefix>` projects to `{"encoded": "true", "content": "%20"}` before scalar conversion. An empty element supplies an empty string; omitting the element omits the enclosing property. The codec does not interpret the `Encoded` flag or percent-decode the text.
+  - XML metadata does not change JSON keys, `:keys :wire`, or Malli forms. See [ADR 0039](adr/0039-storage-xml.md) for scope and limits.
   - ARM `properties` envelopes are **not flattened**: `{:properties {:provisioning-state "Succeeded"}}`. TCGC/`x-ms-client-flatten` is ignored in v0.
 - **Enum:**
   ```json
@@ -280,6 +289,7 @@ Numeric encodings carry the JSON number family of the TCGC `wireType` in
   - Declared response headers are available in `(meta result)` under `:cloazure/headers`, keyed by header `name`.
   - The full `{:status :headers}` response is available in `(meta result)` under `:cloazure/response`.
   - Metadata is attached when the result supports it, including maps and vectors. Strings, byte arrays and streams carry no metadata; use `:return :response` to get the full response.
+  - When the operation declares a header collection, `:return :response` also carries decoded `:cloazure/headers` metadata on the response wrapper, including for bodyless responses.
 
 ## 11. Fixtures (WC.2 deliverable)
 Hand-written, schema-valid descriptors under `spec/descriptor/fixtures/`. Runtime work items use these before the emitter exists; the emitter's golden outputs must later produce the same constructs.
@@ -293,6 +303,7 @@ Hand-written, schema-valid descriptors under `spec/descriptor/fixtures/`. Runtim
 | `arm-resource-group-mini.json` | ARM: `subscription-id` client param, `allow-reserved` path param, `location`/`azure-async-operation` LRO, `properties` envelope, `dict` tags |
 | `polymorphic.json` | discriminator, subtypes, inherited properties |
 | `codec-edge-cases.json` | `additional-properties`, unknown props, `nullable`, every datetime/bytes/duration encoding and `wire-type`, spread body, binary body, naming like `e-tag` |
+| `storage-xml.json` | XML element/attribute mappings, wrapped and unwrapped arrays, metadata dictionaries, fixed-width datetimes, `x-ms-version`, constant query, XML body continuation |
 
 Each fixture has a companion `*.examples.edn` with request map → expected wire HTTP request, and wire HTTP response → expected result. The codec and client tests are table-driven from these, so the two sides agree byte for byte.
 
