@@ -1,0 +1,680 @@
+{
+  "Entries": [
+    {
+      "RequestUri": "https://sanitized-vault.vault.azure.net/keys/pilot-primary/create?api-version=2026-04-01",
+      "RequestMethod": "POST",
+      "RequestHeaders": {
+        "Accept": "application/json",
+        "Authorization": "Sanitized",
+        "Connection": "Upgrade",
+        "Content-Length": "57",
+        "Content-Type": "application/json",
+        "HTTP2-Settings": "AAEAAEAAAAIAAAAAAAMAAAAAAAQBAAAAAAUAAEAAAAYABgAA",
+        "Upgrade": "h2c",
+        "User-Agent": "azsdk-clj-keyvault.keys/dev (Clojure 1.12.0; JVM 21.0.13.1; Windows 11)",
+        "x-ms-client-request-id": "Sanitized"
+      },
+      "RequestBody": {
+        "key_ops": [
+          "sign",
+          "verify"
+        ],
+        "key_size": 2048,
+        "kty": "RSA"
+      },
+      "StatusCode": 200,
+      "ResponseHeaders": {
+        "Cache-Control": "no-cache",
+        "Content-Length": "704",
+        "Content-Type": "application/json; charset=utf-8",
+        "Date": "Thu, 24 Dec 2026 18:08:11 GMT",
+        "Expires": "-1",
+        "Pragma": "no-cache",
+        "Strict-Transport-Security": "max-age=31536000;includeSubDomains",
+        "X-Content-Type-Options": "nosniff",
+        "x-ms-client-request-id": "Sanitized",
+        "x-ms-keyvault-rbac-assignment-id": "b5120756737d5d15b40c55b1efdaafc1",
+        "x-ms-keyvault-region": "westus2",
+        "x-ms-keyvault-service-version": "1.9.4024.1",
+        "x-ms-request-id": "Sanitized"
+      },
+      "ResponseBody": {
+        "key": {
+          "kid": "https://sanitized-vault.vault.azure.net/keys/pilot-primary/2b2bd88d846c47f9b150c443ca9bbc2d",
+          "kty": "RSA",
+          "key_ops": [
+            "sign",
+            "verify"
+          ],
+          "n": "x1RX5qie1X6KFOqeLHUY8qcyebvFNbi_biTcpovtnHNjcTXnEhvFHtptczNnbcDpXyzrZjF8Ongd1QuK9URg3xii6J7IwbQxOuBlYDhrkc7ufW21gtfnpq2h1_YJxpYodsUuGWzRDiaYejOJyRiYINyYP2Rni91HxWhwWw_BZMKZI07ceqdFHun-D8hJde_fznle9BD3PSmsiX_0bTwoFAJ1gTOXQzbdw_Vf8bkS8Sz3BZEelNIMT24ZZwO4R5Etx4kDShlUD5QZPWqYkj39Ui7JmX44ab7tuYnU2BpGZTmhIa8tr1zwk4ELqp8249xP4Pe271dCafyNm2vC_DfG-Q",
+          "e": "AQAB"
+        },
+        "attributes": {
+          "enabled": true,
+          "key_size": 2048,
+          "created": 1798135691,
+          "updated": 1798135691,
+          "recoveryLevel": "CustomizedRecoverable+Purgeable",
+          "recoverableDays": 7,
+          "exportable": false,
+          "hsmPlatform": "0"
+        }
+      }
+    },
+    {
+      "RequestUri": "https://sanitized-vault.vault.azure.net/keys/pilot-primary/create?api-version=2026-04-01",
+      "RequestMethod": "POST",
+      "RequestHeaders": {
+        "Accept": "application/json",
+        "Authorization": "Sanitized",
+        "Connection": "Upgrade",
+        "Content-Length": "57",
+        "Content-Type": "application/json",
+        "HTTP2-Settings": "AAEAAEAAAAIAAAAAAAMAAAAAAAQBAAAAAAUAAEAAAAYABgAA",
+        "Upgrade": "h2c",
+        "User-Agent": "azsdk-clj-keyvault.keys/dev (Clojure 1.12.0; JVM 21.0.13.1; Windows 11)",
+        "x-ms-client-request-id": "Sanitized"
+      },
+      "RequestBody": {
+        "key_ops": [
+          "sign",
+          "verify"
+        ],
+        "key_size": 2048,
+        "kty": "RSA"
+      },
+      "StatusCode": 200,
+      "ResponseHeaders": {
+        "Cache-Control": "no-cache",
+        "Content-Length": "704",
+        "Content-Type": "application/json; charset=utf-8",
+        "Date": "Thu, 24 Dec 2026 18:08:11 GMT",
+        "Expires": "-1",
+        "Pragma": "no-cache",
+        "Strict-Transport-Security": "max-age=31536000;includeSubDomains",
+        "X-Content-Type-Options": "nosniff",
+        "x-ms-client-request-id": "Sanitized",
+        "x-ms-keyvault-rbac-assignment-id": "b5120756737d5d15b40c55b1efdaafc1",
+        "x-ms-keyvault-region": "westus2",
+        "x-ms-keyvault-service-version": "1.9.4024.1",
+        "x-ms-request-id": "Sanitized"
+      },
+      "ResponseBody": {
+        "key": {
+          "kid": "https://sanitized-vault.vault.azure.net/keys/pilot-primary/5a475a9cec03425db5df92c681d156cb",
+          "kty": "RSA",
+          "key_ops": [
+            "sign",
+            "verify"
+          ],
+          "n": "o1mO5djk2Za6JgEbLoPGkd4JwSm59wA8Pp-Q5c_UnNkX6Pos8RqxBJ_h9RSghVdvpNiYcjGGW9WChnv06TlomxgrLMz8mTKT1Gt8g-Ia8EE04-qlYNi4LQLW9ZcKAM_DkxJ_yWPh9_PGDh_iH626dCSGhGLD9QDzwumsnZ0v5AX4QmcEBBAWr9dLvYqs973z_dzD3Q2DVWfcofMNNg0jX-e_EfqDDRaGA0fQr2uP--yLzAobtA2id5f2K8wvrpV2Vkx4-PdL2L6LoZQnOfOb4ACGMpO7j7o0VuUpmlEwgMilKGkyOrOkOhd2t0h6dtwRLpd9URkdPILf6_gCqGMFGQ",
+          "e": "AQAB"
+        },
+        "attributes": {
+          "enabled": true,
+          "key_size": 2048,
+          "created": 1798135692,
+          "updated": 1798135692,
+          "recoveryLevel": "CustomizedRecoverable+Purgeable",
+          "recoverableDays": 7,
+          "exportable": false,
+          "hsmPlatform": "0"
+        }
+      }
+    },
+    {
+      "RequestUri": "https://sanitized-vault.vault.azure.net/keys/pilot-secondary/create?api-version=2026-04-01",
+      "RequestMethod": "POST",
+      "RequestHeaders": {
+        "Accept": "application/json",
+        "Authorization": "Sanitized",
+        "Connection": "Upgrade",
+        "Content-Length": "57",
+        "Content-Type": "application/json",
+        "HTTP2-Settings": "AAEAAEAAAAIAAAAAAAMAAAAAAAQBAAAAAAUAAEAAAAYABgAA",
+        "Upgrade": "h2c",
+        "User-Agent": "azsdk-clj-keyvault.keys/dev (Clojure 1.12.0; JVM 21.0.13.1; Windows 11)",
+        "x-ms-client-request-id": "Sanitized"
+      },
+      "RequestBody": {
+        "key_ops": [
+          "sign",
+          "verify"
+        ],
+        "key_size": 2048,
+        "kty": "RSA"
+      },
+      "StatusCode": 200,
+      "ResponseHeaders": {
+        "Cache-Control": "no-cache",
+        "Content-Length": "706",
+        "Content-Type": "application/json; charset=utf-8",
+        "Date": "Thu, 24 Dec 2026 18:08:12 GMT",
+        "Expires": "-1",
+        "Pragma": "no-cache",
+        "Strict-Transport-Security": "max-age=31536000;includeSubDomains",
+        "X-Content-Type-Options": "nosniff",
+        "x-ms-client-request-id": "Sanitized",
+        "x-ms-keyvault-rbac-assignment-id": "b5120756737d5d15b40c55b1efdaafc1",
+        "x-ms-keyvault-region": "westus2",
+        "x-ms-keyvault-service-version": "1.9.4024.1",
+        "x-ms-request-id": "Sanitized"
+      },
+      "ResponseBody": {
+        "key": {
+          "kid": "https://sanitized-vault.vault.azure.net/keys/pilot-secondary/ea0133d99dbf4a9792504c3b7be31e57",
+          "kty": "RSA",
+          "key_ops": [
+            "sign",
+            "verify"
+          ],
+          "n": "upx-J8o7idO9XSg43yFqLqtZlo_96l1uizX7UF5Nt6IYW6h8uuXG863u1lDsSwG2m2p3xgyUZzkT3aGxC_fxIGBj2v9nYxgDR5IEQx7qaYZ0brlWCT6Jo7304jU2cxlmHjPPWgQNqd0rM9R6hFhbsuhfyM7FTKza0UWvJVBxqMdcnep_JYwh6V7udQQNooDQJ966DxiyZiCFsxQNw3n5S1rDupu6ZCZHLLQuG5CGt8FaiIBWark2zfJ8y4Yzv0ZFtmuilZwbY0sUbO7LNPXjWT6bMMrBDbjuWXdvDokN127UqE9lK8cRqEbZwgMpIqC94sh4gwwS1ZUNWCgXqgwJzQ",
+          "e": "AQAB"
+        },
+        "attributes": {
+          "enabled": true,
+          "key_size": 2048,
+          "created": 1798135693,
+          "updated": 1798135693,
+          "recoveryLevel": "CustomizedRecoverable+Purgeable",
+          "recoverableDays": 7,
+          "exportable": false,
+          "hsmPlatform": "0"
+        }
+      }
+    },
+    {
+      "RequestUri": "https://sanitized-vault.vault.azure.net/keys/pilot-primary/2b2bd88d846c47f9b150c443ca9bbc2d?api-version=2026-04-01",
+      "RequestMethod": "GET",
+      "RequestHeaders": {
+        "Accept": "application/json",
+        "Authorization": "Sanitized",
+        "Connection": "Upgrade",
+        "Content-Length": "0",
+        "HTTP2-Settings": "AAEAAEAAAAIAAAAAAAMAAAAAAAQBAAAAAAUAAEAAAAYABgAA",
+        "Upgrade": "h2c",
+        "User-Agent": "azsdk-clj-keyvault.keys/dev (Clojure 1.12.0; JVM 21.0.13.1; Windows 11)",
+        "x-ms-client-request-id": "Sanitized"
+      },
+      "RequestBody": null,
+      "StatusCode": 200,
+      "ResponseHeaders": {
+        "Cache-Control": "no-cache",
+        "Content-Length": "704",
+        "Content-Type": "application/json; charset=utf-8",
+        "Date": "Thu, 24 Dec 2026 18:08:12 GMT",
+        "Expires": "-1",
+        "Pragma": "no-cache",
+        "Strict-Transport-Security": "max-age=31536000;includeSubDomains",
+        "X-Content-Type-Options": "nosniff",
+        "x-ms-client-request-id": "Sanitized",
+        "x-ms-keyvault-rbac-assignment-id": "b5120756737d5d15b40c55b1efdaafc1",
+        "x-ms-keyvault-region": "westus2",
+        "x-ms-keyvault-service-version": "1.9.4024.1",
+        "x-ms-request-id": "Sanitized"
+      },
+      "ResponseBody": {
+        "key": {
+          "kid": "https://sanitized-vault.vault.azure.net/keys/pilot-primary/2b2bd88d846c47f9b150c443ca9bbc2d",
+          "kty": "RSA",
+          "key_ops": [
+            "sign",
+            "verify"
+          ],
+          "n": "x1RX5qie1X6KFOqeLHUY8qcyebvFNbi_biTcpovtnHNjcTXnEhvFHtptczNnbcDpXyzrZjF8Ongd1QuK9URg3xii6J7IwbQxOuBlYDhrkc7ufW21gtfnpq2h1_YJxpYodsUuGWzRDiaYejOJyRiYINyYP2Rni91HxWhwWw_BZMKZI07ceqdFHun-D8hJde_fznle9BD3PSmsiX_0bTwoFAJ1gTOXQzbdw_Vf8bkS8Sz3BZEelNIMT24ZZwO4R5Etx4kDShlUD5QZPWqYkj39Ui7JmX44ab7tuYnU2BpGZTmhIa8tr1zwk4ELqp8249xP4Pe271dCafyNm2vC_DfG-Q",
+          "e": "AQAB"
+        },
+        "attributes": {
+          "enabled": true,
+          "key_size": 2048,
+          "created": 1798135691,
+          "updated": 1798135691,
+          "recoveryLevel": "CustomizedRecoverable+Purgeable",
+          "recoverableDays": 7,
+          "exportable": false,
+          "hsmPlatform": "0"
+        }
+      }
+    },
+    {
+      "RequestUri": "https://sanitized-vault.vault.azure.net/keys/pilot-primary/?api-version=2026-04-01",
+      "RequestMethod": "GET",
+      "RequestHeaders": {
+        "Accept": "application/json",
+        "Authorization": "Sanitized",
+        "Connection": "Upgrade",
+        "Content-Length": "0",
+        "HTTP2-Settings": "AAEAAEAAAAIAAAAAAAMAAAAAAAQBAAAAAAUAAEAAAAYABgAA",
+        "Upgrade": "h2c",
+        "User-Agent": "azsdk-clj-keyvault.keys/dev (Clojure 1.12.0; JVM 21.0.13.1; Windows 11)",
+        "x-ms-client-request-id": "Sanitized"
+      },
+      "RequestBody": null,
+      "StatusCode": 200,
+      "ResponseHeaders": {
+        "Cache-Control": "no-cache",
+        "Content-Length": "704",
+        "Content-Type": "application/json; charset=utf-8",
+        "Date": "Thu, 24 Dec 2026 18:08:12 GMT",
+        "Expires": "-1",
+        "Pragma": "no-cache",
+        "Strict-Transport-Security": "max-age=31536000;includeSubDomains",
+        "X-Content-Type-Options": "nosniff",
+        "x-ms-client-request-id": "Sanitized",
+        "x-ms-keyvault-rbac-assignment-id": "b5120756737d5d15b40c55b1efdaafc1",
+        "x-ms-keyvault-region": "westus2",
+        "x-ms-keyvault-service-version": "1.9.4024.1",
+        "x-ms-request-id": "Sanitized"
+      },
+      "ResponseBody": {
+        "key": {
+          "kid": "https://sanitized-vault.vault.azure.net/keys/pilot-primary/5a475a9cec03425db5df92c681d156cb",
+          "kty": "RSA",
+          "key_ops": [
+            "sign",
+            "verify"
+          ],
+          "n": "o1mO5djk2Za6JgEbLoPGkd4JwSm59wA8Pp-Q5c_UnNkX6Pos8RqxBJ_h9RSghVdvpNiYcjGGW9WChnv06TlomxgrLMz8mTKT1Gt8g-Ia8EE04-qlYNi4LQLW9ZcKAM_DkxJ_yWPh9_PGDh_iH626dCSGhGLD9QDzwumsnZ0v5AX4QmcEBBAWr9dLvYqs973z_dzD3Q2DVWfcofMNNg0jX-e_EfqDDRaGA0fQr2uP--yLzAobtA2id5f2K8wvrpV2Vkx4-PdL2L6LoZQnOfOb4ACGMpO7j7o0VuUpmlEwgMilKGkyOrOkOhd2t0h6dtwRLpd9URkdPILf6_gCqGMFGQ",
+          "e": "AQAB"
+        },
+        "attributes": {
+          "enabled": true,
+          "key_size": 2048,
+          "created": 1798135692,
+          "updated": 1798135692,
+          "recoveryLevel": "CustomizedRecoverable+Purgeable",
+          "recoverableDays": 7,
+          "exportable": false,
+          "hsmPlatform": "0"
+        }
+      }
+    },
+    {
+      "RequestUri": "https://sanitized-vault.vault.azure.net/keys?api-version=2026-04-01&maxresults=1",
+      "RequestMethod": "GET",
+      "RequestHeaders": {
+        "Accept": "application/json",
+        "Authorization": "Sanitized",
+        "Connection": "Upgrade",
+        "Content-Length": "0",
+        "HTTP2-Settings": "AAEAAEAAAAIAAAAAAAMAAAAAAAQBAAAAAAUAAEAAAAYABgAA",
+        "Upgrade": "h2c",
+        "User-Agent": "azsdk-clj-keyvault.keys/dev (Clojure 1.12.0; JVM 21.0.13.1; Windows 11)",
+        "x-ms-client-request-id": "Sanitized"
+      },
+      "RequestBody": null,
+      "StatusCode": 200,
+      "ResponseHeaders": {
+        "Cache-Control": "no-cache",
+        "Content-Length": "394",
+        "Content-Type": "application/json; charset=utf-8",
+        "Date": "Thu, 24 Dec 2026 18:08:13 GMT",
+        "Expires": "-1",
+        "Pragma": "no-cache",
+        "Strict-Transport-Security": "max-age=31536000;includeSubDomains",
+        "X-Content-Type-Options": "nosniff",
+        "x-ms-client-request-id": "Sanitized",
+        "x-ms-keyvault-rbac-assignment-id": "b5120756737d5d15b40c55b1efdaafc1",
+        "x-ms-keyvault-region": "westus2",
+        "x-ms-keyvault-service-version": "1.9.4024.1",
+        "x-ms-request-id": "Sanitized"
+      },
+      "ResponseBody": {
+        "value": [
+          {
+            "kid": "https://sanitized-vault.vault.azure.net/keys/pilot-primary",
+            "attributes": {
+              "enabled": true,
+              "key_size": 2048,
+              "created": 1798135692,
+              "updated": 1798135692,
+              "recoveryLevel": "CustomizedRecoverable+Purgeable",
+              "recoverableDays": 7,
+              "exportable": false,
+              "hsmPlatform": "0"
+            }
+          }
+        ],
+        "nextLink": "https://sanitized-vault.vault.azure.net:443/keys?api-version=2026-04-01&$skiptoken=Sanitized&maxresults=1"
+      }
+    },
+    {
+      "RequestUri": "https://sanitized-vault.vault.azure.net/keys?api-version=2026-04-01&$skiptoken=Sanitized&maxresults=1",
+      "RequestMethod": "GET",
+      "RequestHeaders": {
+        "Accept": "application/json",
+        "Authorization": "Sanitized",
+        "Connection": "Upgrade",
+        "Content-Length": "0",
+        "HTTP2-Settings": "AAEAAEAAAAIAAAAAAAMAAAAAAAQBAAAAAAUAAEAAAAYABgAA",
+        "Upgrade": "h2c",
+        "User-Agent": "azsdk-clj-keyvault.keys/dev (Clojure 1.12.0; JVM 21.0.13.1; Windows 11)",
+        "x-ms-client-request-id": "Sanitized"
+      },
+      "RequestBody": null,
+      "StatusCode": 200,
+      "ResponseHeaders": {
+        "Cache-Control": "no-cache",
+        "Content-Length": "293",
+        "Content-Type": "application/json; charset=utf-8",
+        "Date": "Thu, 24 Dec 2026 18:08:13 GMT",
+        "Expires": "-1",
+        "Pragma": "no-cache",
+        "Strict-Transport-Security": "max-age=31536000;includeSubDomains",
+        "X-Content-Type-Options": "nosniff",
+        "x-ms-client-request-id": "Sanitized",
+        "x-ms-keyvault-rbac-assignment-id": "b5120756737d5d15b40c55b1efdaafc1",
+        "x-ms-keyvault-region": "westus2",
+        "x-ms-keyvault-service-version": "1.9.4024.1",
+        "x-ms-request-id": "Sanitized"
+      },
+      "ResponseBody": {
+        "value": [
+          {
+            "kid": "https://sanitized-vault.vault.azure.net/keys/pilot-secondary",
+            "attributes": {
+              "enabled": true,
+              "key_size": 2048,
+              "created": 1798135693,
+              "updated": 1798135693,
+              "recoveryLevel": "CustomizedRecoverable+Purgeable",
+              "recoverableDays": 7,
+              "exportable": false,
+              "hsmPlatform": "0"
+            }
+          }
+        ],
+        "nextLink": null
+      }
+    },
+    {
+      "RequestUri": "https://sanitized-vault.vault.azure.net/keys/pilot-primary/versions?api-version=2026-04-01&maxresults=1",
+      "RequestMethod": "GET",
+      "RequestHeaders": {
+        "Accept": "application/json",
+        "Authorization": "Sanitized",
+        "Connection": "Upgrade",
+        "Content-Length": "0",
+        "HTTP2-Settings": "AAEAAEAAAAIAAAAAAAMAAAAAAAQBAAAAAAUAAEAAAAYABgAA",
+        "Upgrade": "h2c",
+        "User-Agent": "azsdk-clj-keyvault.keys/dev (Clojure 1.12.0; JVM 21.0.13.1; Windows 11)",
+        "x-ms-client-request-id": "Sanitized"
+      },
+      "RequestBody": null,
+      "StatusCode": 200,
+      "ResponseHeaders": {
+        "Cache-Control": "no-cache",
+        "Content-Length": "450",
+        "Content-Type": "application/json; charset=utf-8",
+        "Date": "Thu, 24 Dec 2026 18:08:13 GMT",
+        "Expires": "-1",
+        "Pragma": "no-cache",
+        "Strict-Transport-Security": "max-age=31536000;includeSubDomains",
+        "X-Content-Type-Options": "nosniff",
+        "x-ms-client-request-id": "Sanitized",
+        "x-ms-keyvault-rbac-assignment-id": "b5120756737d5d15b40c55b1efdaafc1",
+        "x-ms-keyvault-region": "westus2",
+        "x-ms-keyvault-service-version": "1.9.4024.1",
+        "x-ms-request-id": "Sanitized"
+      },
+      "ResponseBody": {
+        "value": [
+          {
+            "kid": "https://sanitized-vault.vault.azure.net/keys/pilot-primary/2b2bd88d846c47f9b150c443ca9bbc2d",
+            "attributes": {
+              "enabled": true,
+              "key_size": 2048,
+              "created": 1798135691,
+              "updated": 1798135691,
+              "recoveryLevel": "CustomizedRecoverable+Purgeable",
+              "recoverableDays": 7,
+              "exportable": false,
+              "hsmPlatform": "0"
+            }
+          }
+        ],
+        "nextLink": "https://sanitized-vault.vault.azure.net:443/keys/pilot-primary/versions?api-version=2026-04-01&$skiptoken=Sanitized&maxresults=1"
+      }
+    },
+    {
+      "RequestUri": "https://sanitized-vault.vault.azure.net/keys/pilot-primary/versions?api-version=2026-04-01&$skiptoken=Sanitized&maxresults=1",
+      "RequestMethod": "GET",
+      "RequestHeaders": {
+        "Accept": "application/json",
+        "Authorization": "Sanitized",
+        "Connection": "Upgrade",
+        "Content-Length": "0",
+        "HTTP2-Settings": "AAEAAEAAAAIAAAAAAAMAAAAAAAQBAAAAAAUAAEAAAAYABgAA",
+        "Upgrade": "h2c",
+        "User-Agent": "azsdk-clj-keyvault.keys/dev (Clojure 1.12.0; JVM 21.0.13.1; Windows 11)",
+        "x-ms-client-request-id": "Sanitized"
+      },
+      "RequestBody": null,
+      "StatusCode": 200,
+      "ResponseHeaders": {
+        "Cache-Control": "no-cache",
+        "Content-Length": "324",
+        "Content-Type": "application/json; charset=utf-8",
+        "Date": "Thu, 24 Dec 2026 18:08:14 GMT",
+        "Expires": "-1",
+        "Pragma": "no-cache",
+        "Strict-Transport-Security": "max-age=31536000;includeSubDomains",
+        "X-Content-Type-Options": "nosniff",
+        "x-ms-client-request-id": "Sanitized",
+        "x-ms-keyvault-rbac-assignment-id": "b5120756737d5d15b40c55b1efdaafc1",
+        "x-ms-keyvault-region": "westus2",
+        "x-ms-keyvault-service-version": "1.9.4024.1",
+        "x-ms-request-id": "Sanitized"
+      },
+      "ResponseBody": {
+        "value": [
+          {
+            "kid": "https://sanitized-vault.vault.azure.net/keys/pilot-primary/5a475a9cec03425db5df92c681d156cb",
+            "attributes": {
+              "enabled": true,
+              "key_size": 2048,
+              "created": 1798135692,
+              "updated": 1798135692,
+              "recoveryLevel": "CustomizedRecoverable+Purgeable",
+              "recoverableDays": 7,
+              "exportable": false,
+              "hsmPlatform": "0"
+            }
+          }
+        ],
+        "nextLink": null
+      }
+    },
+    {
+      "RequestUri": "https://sanitized-vault.vault.azure.net/keys/pilot-primary/2b2bd88d846c47f9b150c443ca9bbc2d/sign?api-version=2026-04-01",
+      "RequestMethod": "POST",
+      "RequestHeaders": {
+        "Accept": "application/json",
+        "Authorization": "Sanitized",
+        "Connection": "Upgrade",
+        "Content-Length": "28",
+        "Content-Type": "application/json",
+        "HTTP2-Settings": "AAEAAEAAAAIAAAAAAAMAAAAAAAQBAAAAAAUAAEAAAAYABgAA",
+        "Upgrade": "h2c",
+        "User-Agent": "azsdk-clj-keyvault.keys/dev (Clojure 1.12.0; JVM 21.0.13.1; Windows 11)",
+        "x-ms-client-request-id": "Sanitized"
+      },
+      "RequestBody": {
+        "alg": "RS256",
+        "value": "AA"
+      },
+      "StatusCode": 200,
+      "ResponseHeaders": {
+        "Cache-Control": "no-cache",
+        "Content-Length": "114",
+        "Content-Type": "application/json; charset=utf-8",
+        "Date": "Thu, 24 Dec 2026 18:08:14 GMT",
+        "Expires": "-1",
+        "Pragma": "no-cache",
+        "Strict-Transport-Security": "max-age=31536000;includeSubDomains",
+        "X-Content-Type-Options": "nosniff",
+        "x-ms-client-request-id": "Sanitized",
+        "x-ms-keyvault-rbac-assignment-id": "b5120756737d5d15b40c55b1efdaafc1",
+        "x-ms-keyvault-region": "westus2",
+        "x-ms-keyvault-service-version": "1.9.4024.1",
+        "x-ms-request-id": "Sanitized"
+      },
+      "ResponseBody": {
+        "kid": "https://sanitized-vault.vault.azure.net/keys/pilot-primary/2b2bd88d846c47f9b150c443ca9bbc2d",
+        "value": "AA"
+      }
+    },
+    {
+      "RequestUri": "https://sanitized-vault.vault.azure.net/keys/pilot-primary/2b2bd88d846c47f9b150c443ca9bbc2d/verify?api-version=2026-04-01",
+      "RequestMethod": "POST",
+      "RequestHeaders": {
+        "Accept": "application/json",
+        "Authorization": "Sanitized",
+        "Connection": "Upgrade",
+        "Content-Length": "42",
+        "Content-Type": "application/json",
+        "HTTP2-Settings": "AAEAAEAAAAIAAAAAAAMAAAAAAAQBAAAAAAUAAEAAAAYABgAA",
+        "Upgrade": "h2c",
+        "User-Agent": "azsdk-clj-keyvault.keys/dev (Clojure 1.12.0; JVM 21.0.13.1; Windows 11)",
+        "x-ms-client-request-id": "Sanitized"
+      },
+      "RequestBody": {
+        "alg": "RS256",
+        "digest": "AA",
+        "value": "AA"
+      },
+      "StatusCode": 200,
+      "ResponseHeaders": {
+        "Cache-Control": "no-cache",
+        "Content-Length": "14",
+        "Content-Type": "application/json; charset=utf-8",
+        "Date": "Thu, 24 Dec 2026 18:08:14 GMT",
+        "Expires": "-1",
+        "Pragma": "no-cache",
+        "Strict-Transport-Security": "max-age=31536000;includeSubDomains",
+        "X-Content-Type-Options": "nosniff",
+        "x-ms-client-request-id": "Sanitized",
+        "x-ms-keyvault-rbac-assignment-id": "b5120756737d5d15b40c55b1efdaafc1",
+        "x-ms-keyvault-region": "westus2",
+        "x-ms-keyvault-service-version": "1.9.4024.1",
+        "x-ms-request-id": "Sanitized"
+      },
+      "ResponseBody": {
+        "value": true
+      }
+    },
+    {
+      "RequestUri": "https://sanitized-vault.vault.azure.net/keys/pilot-primary?api-version=2026-04-01",
+      "RequestMethod": "DELETE",
+      "RequestHeaders": {
+        "Accept": "application/json",
+        "Authorization": "Sanitized",
+        "Connection": "Upgrade",
+        "Content-Length": "0",
+        "HTTP2-Settings": "AAEAAEAAAAIAAAAAAAMAAAAAAAQBAAAAAAUAAEAAAAYABgAA",
+        "Upgrade": "h2c",
+        "User-Agent": "azsdk-clj-keyvault.keys/dev (Clojure 1.12.0; JVM 21.0.13.1; Windows 11)",
+        "x-ms-client-request-id": "Sanitized"
+      },
+      "RequestBody": null,
+      "StatusCode": 200,
+      "ResponseHeaders": {
+        "Cache-Control": "no-cache",
+        "Content-Length": "842",
+        "Content-Type": "application/json; charset=utf-8",
+        "Date": "Thu, 24 Dec 2026 18:08:14 GMT",
+        "Expires": "-1",
+        "Pragma": "no-cache",
+        "Strict-Transport-Security": "max-age=31536000;includeSubDomains",
+        "X-Content-Type-Options": "nosniff",
+        "x-ms-client-request-id": "Sanitized",
+        "x-ms-keyvault-rbac-assignment-id": "b5120756737d5d15b40c55b1efdaafc1",
+        "x-ms-keyvault-region": "westus2",
+        "x-ms-keyvault-service-version": "1.9.4024.1",
+        "x-ms-request-id": "Sanitized"
+      },
+      "ResponseBody": {
+        "recoveryId": "https://sanitized-vault.vault.azure.net/deletedkeys/pilot-primary",
+        "deletedDate": 1798135694,
+        "scheduledPurgeDate": 1798740494,
+        "key": {
+          "kid": "https://sanitized-vault.vault.azure.net/keys/pilot-primary/5a475a9cec03425db5df92c681d156cb",
+          "kty": "RSA",
+          "key_ops": [
+            "sign",
+            "verify"
+          ],
+          "n": "o1mO5djk2Za6JgEbLoPGkd4JwSm59wA8Pp-Q5c_UnNkX6Pos8RqxBJ_h9RSghVdvpNiYcjGGW9WChnv06TlomxgrLMz8mTKT1Gt8g-Ia8EE04-qlYNi4LQLW9ZcKAM_DkxJ_yWPh9_PGDh_iH626dCSGhGLD9QDzwumsnZ0v5AX4QmcEBBAWr9dLvYqs973z_dzD3Q2DVWfcofMNNg0jX-e_EfqDDRaGA0fQr2uP--yLzAobtA2id5f2K8wvrpV2Vkx4-PdL2L6LoZQnOfOb4ACGMpO7j7o0VuUpmlEwgMilKGkyOrOkOhd2t0h6dtwRLpd9URkdPILf6_gCqGMFGQ",
+          "e": "AQAB"
+        },
+        "attributes": {
+          "enabled": true,
+          "key_size": 2048,
+          "created": 1798135692,
+          "updated": 1798135692,
+          "recoveryLevel": "CustomizedRecoverable+Purgeable",
+          "recoverableDays": 7,
+          "exportable": false,
+          "hsmPlatform": "0"
+        }
+      }
+    },
+    {
+      "RequestUri": "https://sanitized-vault.vault.azure.net/keys/pilot-secondary?api-version=2026-04-01",
+      "RequestMethod": "DELETE",
+      "RequestHeaders": {
+        "Accept": "application/json",
+        "Authorization": "Sanitized",
+        "Connection": "Upgrade",
+        "Content-Length": "0",
+        "HTTP2-Settings": "AAEAAEAAAAIAAAAAAAMAAAAAAAQBAAAAAAUAAEAAAAYABgAA",
+        "Upgrade": "h2c",
+        "User-Agent": "azsdk-clj-keyvault.keys/dev (Clojure 1.12.0; JVM 21.0.13.1; Windows 11)",
+        "x-ms-client-request-id": "Sanitized"
+      },
+      "RequestBody": null,
+      "StatusCode": 200,
+      "ResponseHeaders": {
+        "Cache-Control": "no-cache",
+        "Content-Length": "846",
+        "Content-Type": "application/json; charset=utf-8",
+        "Date": "Thu, 24 Dec 2026 18:08:14 GMT",
+        "Expires": "-1",
+        "Pragma": "no-cache",
+        "Strict-Transport-Security": "max-age=31536000;includeSubDomains",
+        "X-Content-Type-Options": "nosniff",
+        "x-ms-client-request-id": "Sanitized",
+        "x-ms-keyvault-rbac-assignment-id": "b5120756737d5d15b40c55b1efdaafc1",
+        "x-ms-keyvault-region": "westus2",
+        "x-ms-keyvault-service-version": "1.9.4024.1",
+        "x-ms-request-id": "Sanitized"
+      },
+      "ResponseBody": {
+        "recoveryId": "https://sanitized-vault.vault.azure.net/deletedkeys/pilot-secondary",
+        "deletedDate": 1798135694,
+        "scheduledPurgeDate": 1798740494,
+        "key": {
+          "kid": "https://sanitized-vault.vault.azure.net/keys/pilot-secondary/ea0133d99dbf4a9792504c3b7be31e57",
+          "kty": "RSA",
+          "key_ops": [
+            "sign",
+            "verify"
+          ],
+          "n": "upx-J8o7idO9XSg43yFqLqtZlo_96l1uizX7UF5Nt6IYW6h8uuXG863u1lDsSwG2m2p3xgyUZzkT3aGxC_fxIGBj2v9nYxgDR5IEQx7qaYZ0brlWCT6Jo7304jU2cxlmHjPPWgQNqd0rM9R6hFhbsuhfyM7FTKza0UWvJVBxqMdcnep_JYwh6V7udQQNooDQJ966DxiyZiCFsxQNw3n5S1rDupu6ZCZHLLQuG5CGt8FaiIBWark2zfJ8y4Yzv0ZFtmuilZwbY0sUbO7LNPXjWT6bMMrBDbjuWXdvDokN127UqE9lK8cRqEbZwgMpIqC94sh4gwwS1ZUNWCgXqgwJzQ",
+          "e": "AQAB"
+        },
+        "attributes": {
+          "enabled": true,
+          "key_size": 2048,
+          "created": 1798135693,
+          "updated": 1798135693,
+          "recoveryLevel": "CustomizedRecoverable+Purgeable",
+          "recoverableDays": 7,
+          "exportable": false,
+          "hsmPlatform": "0"
+        }
+      }
+    }
+  ],
+  "Variables": {}
+}

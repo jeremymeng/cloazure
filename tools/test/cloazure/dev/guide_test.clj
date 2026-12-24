@@ -52,13 +52,18 @@
    emitter has them."
   {"README.md" ["keyvault.secrets/7.6.json" "arm.resources/2025-04-01.json"]
    "docs/services/keyvault-secrets.md" ["keyvault.secrets/7.6.json"]
+   "docs/services/keyvault-keys.md" []
+   "docs/services/keyvault-certificates.md" []
    "docs/services/appconfig.md" ["appconfig/2026-04-01.json"]
    "docs/services/storage-queue.md" []
    "docs/services/storage-fileshare.md" []
    "docs/services/storage-blob.md" []
    "docs/services/storage-datalake.md" []
    "docs/services/arm-resources.md" ["arm.resources/2025-04-01.json"]
-   "docs/services/loadtesting.md" []})
+   "docs/services/loadtesting.md" []
+   "docs/services/monitor-query-metrics.md" []
+   "docs/services/monitor-query-logs.md" []
+   "docs/services/document-intelligence.md" []})
 
 (deftest guides-compile-against-the-current-api
   (is (= (set (keys guides))

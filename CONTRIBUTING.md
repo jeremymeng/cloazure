@@ -182,8 +182,8 @@ immutable, so a release needs the maintainer's go-ahead.
    Each worker must run exactly its one test; output lines are prefixed with
    the service, and subscription and tenant IDs are redacted. It then
    verifies cleanup: no `cloazure*` resource groups, subscription deployments
-   or soft-deleted Key Vaults, App Configuration stores or Cognitive Services
-   accounts may be left. It ends with a per-service summary and `PASSED` or
+   or soft-deleted Key Vaults, App Configuration stores, Cognitive Services
+   accounts or Log Analytics workspaces may be left. It ends with a per-service summary and `PASSED` or
    `FAILED`; release only after `PASSED`.
    `clojure -M:live-gate` without `--jars` runs the same tests against the
    sources. `--full` runs every `^:live` test instead (including the broader

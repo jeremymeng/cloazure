@@ -84,16 +84,16 @@
               "--location" location "--output" "none")
       (await-deleted-state lookup false))))
 
-(defn with-vault
+(defn with-test-vault
   "Deploys an isolated Key Vault, calls f with its endpoint and credential,
    then deletes the test group and purges only the vault it owned."
-  [f]
+  [service group-suffix f]
   (let [subscription (subscription)
         location (or (System/getenv "CLOAZURE_TEST_LOCATION") "westus2")
         _ (when-not (re-matches #"[a-z0-9]+" location)
             (throw (ex-info "CLOAZURE_TEST_LOCATION must be an Azure region name" {})))
         id (str/replace (str (UUID/randomUUID)) "-" "")
-        group (str "cloazure-test-kvsecrets-" (subs id 0 16))
+        group (str "cloazure-test-" group-suffix "-" (subs id 0 16))
         vault (str "cloazurekv" (subs id 0 14))
         endpoint (str "https://" vault ".vault.azure.net")
         credential (identity/azure-cli-credential {:subscription subscription :process-timeout-ms 30000})
@@ -106,8 +106,8 @@
       (az-cli "group" "create" "--subscription" subscription "--name" group "--location" location
               "--tags" "purpose=cloazure-live-test" "--output" "none")
       (let [url (az-cli "deployment" "group" "create" "--subscription" subscription
-                        "--resource-group" group "--name" "cloazure-kvsecrets"
-                        "--template-file" (str (io/file "services" "keyvault-secrets" "test-resources.bicep"))
+                        "--resource-group" group "--name" (str "cloazure-" group-suffix)
+                        "--template-file" (str (io/file "services" service "test-resources.bicep"))
                         "--parameters" (str "testPrincipalId=" principal) (str "vaultName=" vault)
                         "--query" "properties.outputs.keyvaultUrl.value" "--output" "tsv")]
         (vreset! deployed? true)
@@ -127,3 +127,8 @@
               (if-let [^Throwable original @failed]
                 (.addSuppressed original cleanup-error)
                 (throw cleanup-error)))))))))
+
+(defn with-vault
+  "Runs f with an isolated vault configured for the Secrets pilot."
+  [f]
+  (with-test-vault "keyvault-secrets" "kvsecrets" f))

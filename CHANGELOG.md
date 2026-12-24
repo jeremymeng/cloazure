@@ -11,11 +11,36 @@ section, and uses it as the GitHub release notes. See
 
 ### Features Added
 
+- Azure Monitor Metrics Query (`monitor.query-metrics`, API `2024-02-01`)
+  through the generic client with Microsoft Entra ID: multi-resource metric
+  queries against a regional endpoint, with dimension filters and time series.
+- Azure Monitor Logs Query (`monitor.query-logs`, API `v1`) through the
+  generic client with Microsoft Entra ID: workspace, resource and batch KQL
+  queries returning result tables, with statistics and partial errors.
+- Azure AI Document Intelligence (`documentintelligence`, API `2024-11-30`)
+  through the generic client with Microsoft Entra ID: analyze prebuilt models
+  from a URL, base64 JSON or raw binary, and poll for the decoded result.
+- Azure Key Vault Keys (`keyvault.keys`, API `2026-04-01`) through the
+  generic client with Microsoft Entra ID: create and list key versions,
+  sign and verify digests, and delete disposable keys.
+- Azure Key Vault Certificates (`keyvault.certificates`, API `2026-04-01`)
+  through the generic client with Microsoft Entra ID: create a self-signed
+  certificate, wait for issuance, read the public certificate and its
+  versions, and delete the disposable certificate.
+- Experimental `cloazure.descriptor.facade.alpha` tool: generate static
+  wrapper namespaces over the dynamic client from a pinned descriptor, for
+  IDE completion, hover with request and result shapes, and clj-kondo arity
+  checks. Its namespace and output format may change or be removed.
+
 ### Breaking Changes
 
 ### Bugs Fixed
 
 ### Other Changes
+
+- The default cloazure-descriptors release is now `2026.12.14`, which adds
+  `keyvault.certificates` and includes `keyvault.keys`, `documentintelligence`,
+  and both Azure Monitor Query descriptors.
 
 ## 0.1.0-alpha.2 (2026-12-21)
 
