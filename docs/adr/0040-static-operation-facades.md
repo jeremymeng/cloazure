@@ -1,6 +1,6 @@
-# 0038. Generate static operation facades over dynamic clients
+# ADR 0040: Generate static operation facades over dynamic clients
 
-**Status:** Accepted
+**Status:** Experimental
 
 ## Context
 
@@ -24,9 +24,14 @@ runtime `explore` and request functions.
 
 ## Decision
 
-Generate source-level declarations only, with an opt-in `-T` tool that
-customers run in their own projects for the services and API versions they
-pin. They commit the generated source to their repositories and regenerate it
+Generate source-level declarations only, with an experimental, opt-in `-T`
+tool, `cloazure.descriptor.facade.alpha`, that customers run in their own
+projects for the services and API versions they pin. Following the `.alpha`
+convention of `clojure.spec.alpha` and `tools.deps.alpha`, the namespace, its
+options and its output may change or be removed while we learn from use; a
+stable version would get a new namespace rather than change this one in
+place. It stays in `cloazure-descriptor` rather than a separate artifact.
+Customers commit the generated source to their repositories and regenerate it
 when the pin changes. cloazure does not publish, ship in any jar, or maintain
 generated facades for any service.
 
@@ -37,12 +42,12 @@ docstrings, and required and optional top-level request keys. Output is
 deterministic, so regenerating from the same pin is byte-identical.
 
 Each file records its service, API version, descriptor repository and commit,
-SHA-256, and an output `:format-version`. The format version is the
-compatibility promise for generated source: within one version, wrappers keep
-the `[client]`, `[client request]` and `[client request opts]` arities and
-their metadata, and call only the public `invoke`, `items`, and `pages` APIs,
-with the last two emitted only for declared paging. Any change to that
-contract bumps the version. There are no new generated async or LRO APIs.
+SHA-256, and an output `:format-version`, so users can tell which format a
+file uses. While the tool is alpha this is not a compatibility promise: the
+format and generator, including wrapper arities and metadata, may change
+between releases, and users regenerate after upgrading. Generated wrappers
+call only the public `invoke`, `items`, and `pages` APIs, with the last two
+emitted only for declared paging. There are no new generated async or LRO APIs.
 Request construction, codecs, policies, paging, and polling remain entirely
 runtime responsibilities.
 

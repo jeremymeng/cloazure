@@ -83,9 +83,13 @@ clj-kondo --lint "$(clojure -Spath)" --dependencies --copy-configs --skip-lint
 The hook only declares the namespace; it doesn't know a descriptor's
 operations, so misspelled operation names are not reported.
 
-## Static operation facades
+## Static operation facades (alpha)
 
-`cloazure.descriptor.facade` is an opt-in tool you run in your own project.
+`cloazure.descriptor.facade.alpha` is an experimental, opt-in tool you run in
+your own project. Following the `.alpha` convention of `clojure.spec.alpha`
+and `tools.deps.alpha`, the namespace, its options and its output may change
+or be removed; a stable version would get a new namespace.
+
 It writes ordinary Clojure wrapper functions for the services and API
 versions you pin, so editors get completion, docstrings, go-to-definition and
 clj-kondo arity checks. You commit the generated source to your repository
@@ -95,11 +99,11 @@ maintain generated facades for any service.
 ### Running the tool
 
 Add a tool alias to your `deps.edn`, using the `cloazure-descriptor` version
-that provides `cloazure.descriptor.facade`:
+that provides `cloazure.descriptor.facade.alpha`:
 
 ```edn
 :facade {:deps {io.github.jeremymeng/cloazure-descriptor {:mvn/version "<version>"}}
-         :ns-default cloazure.descriptor.facade}
+         :ns-default cloazure.descriptor.facade.alpha}
 ```
 
 Then generate one namespace per service/version:
@@ -146,11 +150,9 @@ or construct a client. For async and polling, use the client API directly.
 
 Each file starts with a do-not-edit line, then an EDN provenance map:
 `:service`, `:api-version`, `:descriptors-repo`, `:commit`, `:sha256` and
-`:format-version`. The format version is a compatibility promise: within one
-`:format-version`, generated wrappers keep the client-first arities above,
-carry `:cloazure.client/op` and `:cloazure.client/wrapper` metadata (plus
-`:deprecated` where the descriptor marks it), and call only the public
-`invoke`, `items` and `pages` APIs. Source generated under a format version
-keeps working with later cloazure releases that support that version. A
-change to any of these bumps the format version. See
-[ADR 0038](../../docs/adr/0038-static-operation-facades.md).
+`:format-version`. The format version tells you which output format a file
+uses. While the tool is alpha, the format and the generator may change between
+cloazure releases, including the wrapper arities and metadata; regenerate
+after upgrading and review the diff. The wrappers call only the public
+`invoke`, `items` and `pages` APIs. See
+[ADR 0040](../../docs/adr/0040-static-operation-facades.md).

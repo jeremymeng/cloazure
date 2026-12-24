@@ -4,7 +4,7 @@
             [clojure.test :refer [deftest is testing]]
             [cloazure.descriptor :as descriptor]
             [cloazure.descriptor.cache :as cache]
-            [cloazure.descriptor.facade :as facade]
+            [cloazure.descriptor.facade.alpha :as facade]
             [cloazure.descriptor.fetch :as fetch]
             [cloazure.descriptor.prefetch :as prefetch]
             [cloazure.descriptor.resolve :as resolve]
