@@ -76,8 +76,10 @@ require test-run review; the framework must not silently treat them as success.
 Keep proxy defaults, add explicit credential/cookie header sanitizers, GUID
 and vault host redaction across URI/headers/text, credential query/form
 redaction, and JSON token/secret/value/vault-name field redaction. Default
-`value` sanitization intentionally sacrifices non-secret scalar values for
-safety. Additional sanitizers are additive and recording-scoped.
+`value` sanitization intentionally sacrifices non-secret string and numeric
+values for safety. JSON booleans remain typed so results such as Key Vault
+signature verification replay correctly. Additional sanitizers are additive
+and recording-scoped.
 
 For arbitrary test-created secret literals and resource names use `:secrets`.
 Replace raw, JSON-escaped, and URL/form-encoded representations with a stable

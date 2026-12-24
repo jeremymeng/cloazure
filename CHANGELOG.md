@@ -20,6 +20,9 @@ section, and uses it as the GitHub release notes. See
 - Azure AI Document Intelligence (`documentintelligence`, API `2024-11-30`)
   through the generic client with Microsoft Entra ID: analyze prebuilt models
   from a URL, base64 JSON or raw binary, and poll for the decoded result.
+- Azure Key Vault Keys (`keyvault.keys`, API `2026-04-01`) through the
+  generic client with Microsoft Entra ID: create and list key versions,
+  sign and verify digests, and delete disposable keys.
 - Experimental `cloazure.descriptor.facade.alpha` tool: generate static
   wrapper namespaces over the dynamic client from a pinned descriptor, for
   IDE completion, hover with request and result shapes, and clj-kondo arity
@@ -31,8 +34,9 @@ section, and uses it as the GitHub release notes. See
 
 ### Other Changes
 
-- The default cloazure-descriptors release is now `2026.12.12`, which adds
-  `documentintelligence` and includes `monitor.query-metrics` and `monitor.query-logs`.
+- The default cloazure-descriptors release is now `2026.12.13`, which adds
+  `keyvault.keys` and includes `documentintelligence` and both Azure Monitor
+  Query descriptors.
 
 ## 0.1.0-alpha.2 (2026-12-21)
 

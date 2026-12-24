@@ -52,6 +52,7 @@
    emitter has them."
   {"README.md" ["keyvault.secrets/7.6.json" "arm.resources/2025-04-01.json"]
    "docs/services/keyvault-secrets.md" ["keyvault.secrets/7.6.json"]
+   "docs/services/keyvault-keys.md" []
    "docs/services/appconfig.md" ["appconfig/2026-04-01.json"]
    "docs/services/storage-queue.md" []
    "docs/services/storage-fileshare.md" []

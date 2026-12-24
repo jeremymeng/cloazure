@@ -65,6 +65,8 @@
   so the Free-tier limit of one store per subscription can't bite."
   [{:label "keyvault-secrets" :namespaces '[cloazure.keyvault-secrets.pilot-test
                                             cloazure.keyvault-secrets.guide-test]}
+   {:label "keyvault-keys" :namespaces '[cloazure.keyvault-keys.pilot-test
+                                         cloazure.keyvault-keys.guide-test]}
    {:label "appconfig" :namespaces '[cloazure.appconfig.pilot-test
                                      cloazure.appconfig.guide-test]}
    {:label "storage-queue" :namespaces '[cloazure.storage-queue.pilot-test
