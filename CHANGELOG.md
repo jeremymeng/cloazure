@@ -19,8 +19,8 @@ section, and uses it as the GitHub release notes. See
   queries returning result tables, with statistics and partial errors.
 - Experimental `cloazure.descriptor.facade.alpha` tool: generate static
   wrapper namespaces over the dynamic client from a pinned descriptor, for
-  IDE completion and clj-kondo arity checks. Its namespace and output format
-  may change or be removed.
+  IDE completion, hover with request and result shapes, and clj-kondo arity
+  checks. Its namespace and output format may change or be removed.
 
 ### Breaking Changes
 

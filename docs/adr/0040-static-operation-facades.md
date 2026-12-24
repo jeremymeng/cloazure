@@ -37,8 +37,14 @@ generated facades for any service.
 
 The tool reads a pinned descriptor with the same index and SHA-256
 verification as `prefetch`, and also checks the descriptor's service and API
-version. It writes ordinary client-first `defn`s with operation metadata,
-docstrings, and required and optional top-level request keys. Output is
+version. It writes ordinary client-first `defn`s with operation metadata and
+docstrings derived from the descriptor at generation time. Docstrings list
+the required and optional top-level request keys, the keys and types of
+model-valued request keys, expanded to a bounded depth with read-only
+properties omitted, and a summary of the success result: the model's
+top-level keys, the item type for `.items` and `.pages`, or `nil` for
+bodiless responses. Sections are capped and point to `doc` for full shapes,
+so hover stays readable for large models. Output is
 deterministic, so regenerating from the same pin is byte-identical.
 
 Each file records its service, API version, descriptor repository and commit,

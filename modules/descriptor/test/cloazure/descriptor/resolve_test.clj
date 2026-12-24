@@ -386,6 +386,42 @@
         (doseq [file (reverse (file-seq root))]
           (io/delete-file file))))))
 
+(deftest facade-docstrings-bound-their-shapes
+  (let [string {:kind :string}
+        ref (fn [type-name] {:kind :ref :name type-name})
+        model (fn [type-name & properties]
+                {:kind :model :name type-name
+                 :properties (mapv (fn [[property-name type required]]
+                                     {:name property-name :wire (name property-name) :type type :required required})
+                                   properties)})
+        operation (fn [op body-type]
+                    {:name op :client :c :http {:method :post :path "/x"} :responses [{:status [204]}]
+                     :body {:mode :param :param {:name :body :required true :type body-type}}})
+        descriptor {:clients {:c {:endpoint {:params []}}}
+                    :types {:Node (model :Node [:id string true] [:child (ref :Node)] [:color (ref :Color)] [:deep (ref :A)])
+                            :Color {:kind :enum :name :Color :values (mapv #(hash-map :value (str "c" %)) (range 8))}
+                            :A (model :A [:b (ref :B)])
+                            :B (model :B [:c (ref :C)])
+                            :C (model :C [:x string])
+                            :Big (apply model :Big (for [i (range 25)] [(keyword (str "p" i)) string]))}
+                    :cloazure/index {:operation-params
+                                     (into {} (for [[op type-name] {:make :Node :big :Big}]
+                                                [op {:by-name {:body {:name :body :required true :type (ref type-name)}}}]))}}
+        doc (fn [op type-name] (#'facade/docstring descriptor op (operation op (ref type-name)) :invoke))]
+    (is (str/includes? (doc :make :Node)
+                       (str "  Request shapes (:kebab keys):\n"
+                            "    :body Node\n"
+                            "      :id string, required\n"
+                            "      :child Node\n"
+                            "      :color Color enum, one of \"c0\", \"c1\", \"c2\", \"c3\", \"c4\", \"c5\", ...\n"
+                            "      :deep A\n"
+                            "        :b B\n\n"
+                            "  Result: nil; the response has no body.")))
+    (let [lines (str/split-lines (doc :big :Big))
+          shape (take-while (complement str/blank?) (rest (drop-while #(not= "  Request shapes (:kebab keys):" %) lines)))]
+      (is (= 21 (count shape)))
+      (is (= "    ..." (last shape))))))
+
 (deftest ^:integration released-key-vault-facade-records-its-pin
   (let [root (temp-dir)]
     (try

@@ -153,6 +153,29 @@
          (select-keys (meta #'kv/set-secret) [:cloazure.client/op :cloazure.client/wrapper])))
   (is (str/includes? (:doc (meta #'kv/set-secret)) "Required request keys: [:parameters :secret-name]")))
 
+(deftest static-key-vault-facade-docstrings-show-shapes
+  (testing "nested request keys, without read-only properties"
+    (let [doc (:doc (meta #'kv/set-secret))]
+      (is (str/includes? doc (str "  Request shapes (:kebab keys):\n"
+                                  "    :parameters SecretSetParameters\n"
+                                  "      :value string, required\n"
+                                  "      :tags map of string\n"
+                                  "      :content-type string\n"
+                                  "      :secret-attributes SecretAttributes\n"
+                                  "        :enabled boolean\n"
+                                  "        :not-before date-time\n"
+                                  "        :expires date-time\n\n")))
+      (is (not (str/includes? doc ":recovery-level")))))
+  (testing "the result's top-level keys"
+    (is (str/includes? (:doc (meta #'kv/get-secret))
+                       (str "  Result (:kebab keys): SecretBundle\n"
+                            "    :value string\n"
+                            "    :id string\n"
+                            "    :content-type string\n"
+                            "    :attributes SecretAttributes\n"))))
+  (is (str/includes? (:doc (meta #'kv-items/get-secrets)) "Each item (:kebab keys): SecretItem"))
+  (is (str/includes? (:doc (meta #'kv/get-secret)) "(cloazure.client/doc client :get-secret)")))
+
 (deftest header-collections-without-a-body
   (let [descriptor (-> (load/from-file (io/file fixtures "storage-xml.json"))
                        (assoc-in [:operations :list-items :responses 0 :type] nil))

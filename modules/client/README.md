@@ -141,10 +141,33 @@ same pin gives byte-identical output.
 `kv` is any compatible client with the operation in scope, including clients
 from `with-defaults` or `sub-client`. Each wrapper takes `[client]`,
 `[client request]` or `[client request opts]` and forwards the request map and
-options unchanged. Docstrings list the top-level request keys for the default
-`:kebab` key style; the client still encodes and validates the request.
-Requiring the namespace does not resolve a descriptor, make a network request
-or construct a client. For async and polling, use the client API directly.
+options unchanged. Requiring the namespace does not resolve a descriptor, make
+a network request or construct a client. For async and polling, use the
+client API directly.
+
+### Docstrings
+
+Generated docstrings show request and response shapes, so editor hover
+(for example clojure-lsp) shows what to pass and what comes back, in the
+default `:kebab` key style:
+
+- The service docs, HTTP method and path, and the required and optional
+  top-level request keys.
+- Request shapes: for each top-level key holding a model, such as
+  `set-secret`'s `:parameters`, its keys and types, marking the ones you must
+  supply. Read-only properties are left out, since the client drops them.
+  Nested models are expanded two levels deep; deeper or recursive models
+  appear by name.
+- The result: the success body's model and its top-level keys and types, or
+  `nil` for responses without a body. `.items` wrappers describe each item,
+  and `.pages` wrappers describe each page and its item type.
+- Types read as `string`, `boolean`, `date-time`, `seq of X`, `map of X`,
+  model names, or enum values (up to six).
+
+Each section is capped at 20 lines. The client still encodes and validates
+the request, and `(cloazure.client/doc client :op)` describes every
+parameter, with full Malli schemas when `cloazure.malli` is on the classpath.
+While the tool is alpha, the docstring layout may change.
 
 ### Output format
 

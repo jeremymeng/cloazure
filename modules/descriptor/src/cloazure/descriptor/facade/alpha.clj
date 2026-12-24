@@ -17,10 +17,10 @@
 
 (def format-version
   "Output format version recorded in each generated header, so generated
-   source shows which format it uses. While this namespace is alpha the
-   format may change; this version identifies it, but isn't a stability
-   promise (ADR 0040)."
-  1)
+   source shows which format it uses. Version 2 adds request and result
+   shapes to docstrings. While this namespace is alpha the format may change;
+   this version identifies it, but isn't a stability promise (ADR 0040)."
+  2)
 
 (defn- request-keys
   [descriptor {:keys [name client]}]
@@ -30,23 +30,163 @@
     (reduce (fn [keys {:keys [name required client-param in] :as param}]
               (if (or (contains? param :constant) (< 1 (get counts name)))
                 keys
-                (update keys
-                        (if (and required (not client-param) (not= :endpoint in)
-                                 (not (contains? param :default)))
-                          :required :optional)
-                        conj name)))
-            {:required (sorted-set) :optional (sorted-set)}
+                (-> keys
+                    (update (if (and required (not client-param) (not= :endpoint in)
+                                     (not (contains? param :default)))
+                              :required :optional)
+                            conj name)
+                    (assoc-in [:params name] param))))
+            {:required (sorted-set) :optional (sorted-set) :params {}}
             params)))
 
+;; Shapes -----------------------------------------------------------------------
+
+(def ^:private max-depth
+  "Model nesting rendered under a top-level request key; deeper models, and
+   models already on the path, appear by name only."
+  2)
+
+(def ^:private max-section-lines 20)
+
+(def ^:private max-enum-values 6)
+
+(def ^:private scalar-labels
+  {:string "string" :boolean "boolean" :int32 "int32" :int64 "int64" :safeint "safeint"
+   :uint64 "uint64" :integer "integer" :float32 "float32" :float64 "float64"
+   :decimal "decimal" :datetime "date-time" :date "date" :time "time"
+   :duration "duration" :unknown "any JSON" :bytes "bytes"})
+
+(defn- definition
+  [descriptor type-name]
+  (get-in descriptor [:types type-name]))
+
+(defn- enum-label
+  [type-name {:keys [values extensible]}]
+  (let [shown (map (comp pr-str :value) (take max-enum-values values))]
+    (str (name type-name) " enum, " (if extensible "known values " "one of ")
+         (str/join ", " (cond-> (vec shown) (< max-enum-values (count values)) (conj "..."))))))
+
+(defn- type-label
+  [descriptor {:keys [kind] :as type-ref}]
+  (or (scalar-labels kind)
+      (case kind
+        :array (str "seq of " (type-label descriptor (:items type-ref)))
+        :dict (str "map of " (type-label descriptor (:values type-ref)))
+        :nullable (str (type-label descriptor (:type type-ref)) " or nil")
+        :constant (pr-str (:value type-ref))
+        :union (str/join " or " (distinct (map #(type-label descriptor %) (:variants type-ref))))
+        :ref (let [type-def (definition descriptor (:name type-ref))]
+               (if (= :enum (:kind type-def))
+                 (enum-label (:name type-ref) type-def)
+                 (name (:name type-ref))))
+        (name kind))))
+
+(defn- nested-model
+  "The model a type holds, looking through arrays, maps and nil, or nil."
+  [descriptor {:keys [kind] :as type-ref}]
+  (case kind
+    :ref (let [type-def (definition descriptor (:name type-ref))]
+           (when (= :model (:kind type-def)) type-def))
+    :array (nested-model descriptor (:items type-ref))
+    :dict (nested-model descriptor (:values type-ref))
+    :nullable (nested-model descriptor (:type type-ref))
+    nil))
+
+(defn- property-lines
+  "[depth text] lines for a model's properties in the client's :kebab keys.
+   Request shapes omit read-only properties, which the codec drops, and mark
+   the properties a caller must supply."
+  [descriptor model mode depth limit path]
+  (for [{:keys [name type required read-only]} (:properties model)
+        :when (not (and (= :request mode) read-only))
+        :let [nested (nested-model descriptor type)
+              required? (and (= :request mode) required (not= :constant (:kind type)))]
+        line (cons [depth (str name " " (type-label descriptor type) (when required? ", required"))]
+                   (when (and nested (< depth limit) (not (contains? path (:name nested))))
+                     (property-lines descriptor nested mode (inc depth) limit (conj path (:name nested)))))]
+    line))
+
+(defn- section
+  "Indents and caps a section's lines."
+  [header lines]
+  (let [rendered (map (fn [[depth text]] (str (apply str (repeat (* 2 (inc depth)) " ")) text)) lines)]
+    (str "\n\n  " header
+         (apply str (map #(str "\n  " %) (take max-section-lines rendered)))
+         (when (< max-section-lines (count rendered))
+           "\n    ..."))))
+
+(defn- request-section
+  [descriptor {:keys [required optional params]}]
+  (let [lines (for [k (concat required optional)
+                    :let [{:keys [type]} (get params k)
+                          model (nested-model descriptor type)]
+                    :when model
+                    line (cons [0 (str k " " (type-label descriptor type))]
+                               (property-lines descriptor model :request 1 max-depth #{(:name model)}))]
+                line)]
+    (when (seq lines)
+      (section "Request shapes (:kebab keys):" lines))))
+
+(defn- model-section
+  "A header naming type-ref's label, then its model's top-level keys."
+  [descriptor header type-ref]
+  (let [model (nested-model descriptor type-ref)]
+    (section (str header (type-label descriptor type-ref))
+             (when model (property-lines descriptor model :response 0 0 #{(:name model)})))))
+
+(defn- result-type
+  "The single decoded body type of an operation's responses, the statuses of
+   its bodiless responses, and whether bodies have several types."
+  [{:keys [responses]}]
+  (let [types (distinct (keep :type responses))]
+    {:type (when (= 1 (count types)) (first types))
+     :several? (< 1 (count types))
+     :bodiless (vec (mapcat :status (remove :type responses)))}))
+
+(defn- item-type
+  "The item type at the paging :item-path of a page body type, or nil."
+  [descriptor page-type item-path]
+  (let [field (reduce (fn [type-ref wire]
+                        (if-let [model (when (#{:ref :nullable} (:kind type-ref))
+                                         (nested-model descriptor type-ref))]
+                          (or (:type (some #(when (= wire (:wire %)) %) (:properties model)))
+                              (reduced nil))
+                          (reduced nil)))
+                      page-type item-path)]
+    (when (= :array (:kind field)) (:items field))))
+
+(defn- result-section
+  [descriptor operation kind]
+  (let [{:keys [type several? bodiless]} (result-type operation)
+        items (when type (item-type descriptor type (get-in operation [:paging :item-path])))]
+    (case kind
+      :invoke (cond
+                type (str (model-section descriptor "Result (:kebab keys): " type)
+                          (when (seq bodiless)
+                            (str "\n  nil for status " (str/join ", " bodiless) ", which has no body.")))
+                several? "\n\n  Result: one of several response body types."
+                :else "\n\n  Result: nil; the response has no body.")
+      :items (if items
+               (model-section descriptor "Each item (:kebab keys): " items)
+               "\n\n  Each item: a decoded page item.")
+      :pages (str "\n\n  Each page: {:items [item ...], :continuation string or nil, :body "
+                  (if type (type-label descriptor type) "decoded page") "}"
+                  (when items
+                    (subs (model-section descriptor "Item (:kebab keys): " items) 1))))))
+
 (defn- docstring
-  [descriptor op {:keys [docs http deprecated] :as operation}]
-  (let [{:keys [required optional]} (request-keys descriptor operation)]
+  [descriptor op {:keys [docs http deprecated] :as operation} kind]
+  (let [{:keys [required optional] :as request} (request-keys descriptor operation)]
     (str (or (not-empty docs) (str "Invokes " op "."))
          "\n\n  " (.toUpperCase (name (:method http)) Locale/ROOT) " " (:path http)
          (when deprecated "\n\n  Deprecated by the service.")
          "\n\n  Required request keys: " (pr-str (vec required))
          "\n  Optional request keys: " (pr-str (vec optional))
-         "\n  Keys use the client's default :kebab style.")))
+         "\n  Keys use the client's default :kebab style."
+         (request-section descriptor request)
+         (result-section descriptor operation kind)
+         "\n\n  For full parameter details, and schemas with cloazure.malli, see"
+         "\n  (cloazure.client/doc client " op ").")))
 
 (defn- source-string
   [text]
@@ -63,7 +203,7 @@
     (str "\n(clojure.core/defn ^{:cloazure.client/op " op " :cloazure.client/wrapper " kind
          (when (:deprecated operation) " :deprecated true")
          "} " operation-name "\n"
-         "  " (source-string (docstring descriptor op operation)) "\n"
+         "  " (source-string (docstring descriptor op operation kind)) "\n"
          "  ([client]\n"
          "   " call "{}}))\n"
          "  ([client request]\n"
