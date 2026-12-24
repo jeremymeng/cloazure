@@ -128,7 +128,7 @@ The [service guides](#supported-services) continue from here.
 
 Any TypeSpec-described service can be compiled into a descriptor. These are
 published in [cloazure-descriptors](https://github.com/jeremymeng/cloazure-descriptors)
-releases and tested live against Azure:
+releases, with service guides and live tests in this repository:
 
 | Service | `:service` | API versions | Guide |
 |---|---|---|---|
@@ -142,9 +142,10 @@ releases and tested live against Azure:
 | Load Testing (data plane) | `loadtesting` | 2022-11-01, 2026-04-01 | [docs/services/loadtesting.md](docs/services/loadtesting.md) |
 | Monitor Metrics Query | `monitor.query-metrics` | 2024-02-01 | [docs/services/monitor-query-metrics.md](docs/services/monitor-query-metrics.md) |
 | Monitor Logs Query | `monitor.query-logs` | v1 | [docs/services/monitor-query-logs.md](docs/services/monitor-query-logs.md) |
+| Azure AI Document Intelligence | `documentintelligence` | 2024-11-30 | [docs/services/document-intelligence.md](docs/services/document-intelligence.md) |
 
 `descriptor/load-descriptor` uses the release that this version of cloazure
-pins (currently `2026.12.11`). Pass `:ref` to use another release tag, branch
+pins (currently `2026.12.12`). Pass `:ref` to use another release tag, branch
 or commit, for example `{:service "loadtesting" :api-version "2026-04-01"
 :ref "2026.12.3"}`.
 
@@ -324,7 +325,8 @@ the metadata key, and a `(fn [this request] ...)` returning a future as its valu
   [ARM Resources](docs/services/arm-resources.md),
   [Load Testing](docs/services/loadtesting.md),
   [Monitor Metrics Query](docs/services/monitor-query-metrics.md),
-  [Monitor Logs Query](docs/services/monitor-query-logs.md).
+  [Monitor Logs Query](docs/services/monitor-query-logs.md), and
+  [Azure AI Document Intelligence](docs/services/document-intelligence.md).
 - [`docs/demo.clj`](docs/demo.clj): a REPL walkthrough of three services on
   disposable resources.
 - Module READMEs: [client](modules/client/README.md),

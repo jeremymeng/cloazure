@@ -83,6 +83,8 @@
                                                  cloazure.monitor-query-metrics.guide-test]}
    {:label "monitor-query-logs" :namespaces '[cloazure.monitor-query-logs.pilot-test
                                               cloazure.monitor-query-logs.guide-test]}
+   {:label "document-intelligence" :namespaces '[cloazure.document-intelligence.pilot-test
+                                                 cloazure.document-intelligence.guide-test]}
    {:label "contentsafety" :namespaces '[cloazure.contentsafety.pilot-test]}
    {:label "client" :namespaces '[cloazure.client-live-test]}
    {:label "modules" :namespaces '[cloazure.core.policies.bearer-token-live-test

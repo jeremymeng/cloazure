@@ -1,0 +1,254 @@
+{
+  "Entries": [
+    {
+      "RequestUri": "https://sanitized-document.cognitiveservices.azure.com/documentintelligence/documentModels/prebuilt-read:analyze?stringIndexType=unicodeCodePoint&locale=en-US&api-version=2024-11-30&pages=1",
+      "RequestMethod": "POST",
+      "RequestHeaders": {
+        "Authorization": "Sanitized",
+        "Connection": "Upgrade",
+        "Content-Length": "624",
+        "Content-Type": "application/pdf",
+        "HTTP2-Settings": "AAEAAEAAAAIAAAAAAAMAAAAAAAQBAAAAAAUAAEAAAAYABgAA",
+        "Upgrade": "h2c",
+        "User-Agent": "azsdk-clj-documentintelligence/dev (Clojure 1.12.0; JVM 21.0.13.1; Windows 11)",
+        "x-ms-client-request-id": "Sanitized"
+      },
+      "RequestBody": "JVBERi0xLjUKMSAwIG9iago8PCAvVHlwZSAvQ2F0YWxvZyAvUGFnZXMgMiAwIFIgPj4KZW5kb2JqCjIgMCBvYmoKPDwgL1R5cGUgL1BhZ2VzIC9LaWRzIFszIDAgUl0gL0NvdW50IDEgPj4KZW5kb2JqCjMgMCBvYmoKPDwgL1R5cGUgL1BhZ2UgL1BhcmVudCAyIDAgUiAvTWVkaWFCb3ggWzAgMCA2MTIgNzkyXSAvUmVzb3VyY2VzIDw8IC9Gb250IDw8IC9GMSA0IDAgUiA+PiA+PiAvQ29udGVudHMgNSAwIFIgPj4KZW5kb2JqCjQgMCBvYmoKPDwgL1R5cGUgL0ZvbnQgL1N1YnR5cGUgL1R5cGUxIC9CYXNlRm9udCAvSGVsdmV0aWNhID4+CmVuZG9iago1IDAgb2JqCjw8IC9MZW5ndGggNTYgPj4Kc3RyZWFtCkJUIC9GMSAyNCBUZiA3MiA3MjAgVGQgKENsb2F6dXJlIGRvY3VtZW50IHNhbXBsZSkgVGogRVQKZW5kc3RyZWFtCmVuZG9iago2IDAgb2JqCjw8IC9UeXBlIC9YUmVmIC9TaXplIDcgL1Jvb3QgMSAwIFIgL1cgWzEgMiAyXSAvRmlsdGVyIC9BU0NJSUhleERlY29kZSAvTGVuZ3RoIDcyID4+CnN0cmVhbQowMDAwMDBGRkZGMDEwMDA5MDAwMDAxMDAzQTAwMDAwMTAwNzMwMDAwMDEwMEYxMDAwMDAxMDEzNzAwMDAwMTAxQTAwMDAwPgplbmRzdHJlYW0KZW5kb2JqCnN0YXJ0eHJlZgo0MTYKJSVFT0YK",
+      "StatusCode": 202,
+      "ResponseHeaders": {
+        "apim-request-id": "00000000-0000-0000-0000-000000000000",
+        "Content-Length": "0",
+        "Date": "Thu, 24 Dec 2026 17:26:59 GMT",
+        "Operation-Location": "https://sanitized-document.cognitiveservices.azure.com/documentintelligence/documentModels/prebuilt-read/analyzeResults/00000000-0000-0000-0000-000000000000?api-version=2024-11-30",
+        "Server": "istio-envoy",
+        "Strict-Transport-Security": "max-age=31536000; includeSubDomains; preload",
+        "X-Content-Type-Options": "nosniff",
+        "x-envoy-upstream-service-time": "84",
+        "x-ms-region": "West US 2"
+      },
+      "ResponseBody": null
+    },
+    {
+      "RequestUri": "https://sanitized-document.cognitiveservices.azure.com/documentintelligence/documentModels/prebuilt-read/analyzeResults/00000000-0000-0000-0000-000000000000?api-version=2024-11-30",
+      "RequestMethod": "GET",
+      "RequestHeaders": {
+        "Authorization": "Sanitized",
+        "Connection": "Upgrade",
+        "Content-Length": "0",
+        "HTTP2-Settings": "AAEAAEAAAAIAAAAAAAMAAAAAAAQBAAAAAAUAAEAAAAYABgAA",
+        "Upgrade": "h2c",
+        "User-Agent": "azsdk-clj-documentintelligence/dev (Clojure 1.12.0; JVM 21.0.13.1; Windows 11)",
+        "x-ms-client-request-id": "Sanitized"
+      },
+      "RequestBody": null,
+      "StatusCode": 200,
+      "ResponseHeaders": {
+        "apim-request-id": "00000000-0000-0000-0000-000000000000",
+        "Content-Length": "106",
+        "Content-Type": "application/json; charset=utf-8",
+        "Date": "Thu, 24 Dec 2026 17:27:00 GMT",
+        "Retry-After": "1",
+        "Server": "istio-envoy",
+        "Strict-Transport-Security": "max-age=31536000; includeSubDomains; preload",
+        "X-Content-Type-Options": "nosniff",
+        "x-envoy-upstream-service-time": "20",
+        "x-ms-region": "West US 2"
+      },
+      "ResponseBody": {
+        "status": "running",
+        "createdDateTime": "2026-12-24T17:26:59Z",
+        "lastUpdatedDateTime": "2026-12-24T17:26:59Z"
+      }
+    },
+    {
+      "RequestUri": "https://sanitized-document.cognitiveservices.azure.com/documentintelligence/documentModels/prebuilt-read/analyzeResults/00000000-0000-0000-0000-000000000000?api-version=2024-11-30",
+      "RequestMethod": "GET",
+      "RequestHeaders": {
+        "Authorization": "Sanitized",
+        "Connection": "Upgrade",
+        "Content-Length": "0",
+        "HTTP2-Settings": "AAEAAEAAAAIAAAAAAAMAAAAAAAQBAAAAAAUAAEAAAAYABgAA",
+        "Upgrade": "h2c",
+        "User-Agent": "azsdk-clj-documentintelligence/dev (Clojure 1.12.0; JVM 21.0.13.1; Windows 11)",
+        "x-ms-client-request-id": "Sanitized"
+      },
+      "RequestBody": null,
+      "StatusCode": 200,
+      "ResponseHeaders": {
+        "apim-request-id": "00000000-0000-0000-0000-000000000000",
+        "Content-Length": "106",
+        "Content-Type": "application/json; charset=utf-8",
+        "Date": "Thu, 24 Dec 2026 17:27:01 GMT",
+        "Retry-After": "1",
+        "Server": "istio-envoy",
+        "Strict-Transport-Security": "max-age=31536000; includeSubDomains; preload",
+        "X-Content-Type-Options": "nosniff",
+        "x-envoy-upstream-service-time": "9",
+        "x-ms-region": "West US 2"
+      },
+      "ResponseBody": {
+        "status": "running",
+        "createdDateTime": "2026-12-24T17:26:59Z",
+        "lastUpdatedDateTime": "2026-12-24T17:26:59Z"
+      }
+    },
+    {
+      "RequestUri": "https://sanitized-document.cognitiveservices.azure.com/documentintelligence/documentModels/prebuilt-read/analyzeResults/00000000-0000-0000-0000-000000000000?api-version=2024-11-30",
+      "RequestMethod": "GET",
+      "RequestHeaders": {
+        "Authorization": "Sanitized",
+        "Connection": "Upgrade",
+        "Content-Length": "0",
+        "HTTP2-Settings": "AAEAAEAAAAIAAAAAAAMAAAAAAAQBAAAAAAUAAEAAAAYABgAA",
+        "Upgrade": "h2c",
+        "User-Agent": "azsdk-clj-documentintelligence/dev (Clojure 1.12.0; JVM 21.0.13.1; Windows 11)",
+        "x-ms-client-request-id": "Sanitized"
+      },
+      "RequestBody": null,
+      "StatusCode": 200,
+      "ResponseHeaders": {
+        "apim-request-id": "00000000-0000-0000-0000-000000000000",
+        "Content-Length": "1183",
+        "Content-Type": "application/json; charset=utf-8",
+        "Date": "Thu, 24 Dec 2026 17:27:02 GMT",
+        "Server": "istio-envoy",
+        "Strict-Transport-Security": "max-age=31536000; includeSubDomains; preload",
+        "X-Content-Type-Options": "nosniff",
+        "x-envoy-upstream-service-time": "66",
+        "x-ms-region": "West US 2"
+      },
+      "ResponseBody": {
+        "status": "succeeded",
+        "createdDateTime": "2026-12-24T17:26:59Z",
+        "lastUpdatedDateTime": "2026-12-24T17:27:01Z",
+        "analyzeResult": {
+          "apiVersion": "2024-11-30",
+          "modelId": "prebuilt-read",
+          "stringIndexType": "unicodeCodePoint",
+          "content": "Cloazure document sample",
+          "pages": [
+            {
+              "pageNumber": 1,
+              "angle": 0.30261069536209106,
+              "width": 8.5,
+              "height": 11,
+              "unit": "inch",
+              "words": [
+                {
+                  "content": "Cloazure",
+                  "polygon": [
+                    0.9996,
+                    0.7375,
+                    2.3192,
+                    0.7405,
+                    2.3234,
+                    1.0369,
+                    0.9997,
+                    1.0257
+                  ],
+                  "confidence": 0.995,
+                  "span": {
+                    "offset": 0,
+                    "length": 8
+                  }
+                },
+                {
+                  "content": "document",
+                  "polygon": [
+                    2.4313,
+                    0.7406,
+                    3.8833,
+                    0.7418,
+                    3.8924,
+                    1.062,
+                    2.4358,
+                    1.0383
+                  ],
+                  "confidence": 0.996,
+                  "span": {
+                    "offset": 9,
+                    "length": 8
+                  }
+                },
+                {
+                  "content": "sample",
+                  "polygon": [
+                    3.9852,
+                    0.7418,
+                    5.0713,
+                    0.7417,
+                    5.0713,
+                    1.0885,
+                    3.9946,
+                    1.0644
+                  ],
+                  "confidence": 0.995,
+                  "span": {
+                    "offset": 18,
+                    "length": 6
+                  }
+                }
+              ],
+              "lines": [
+                {
+                  "content": "Cloazure document sample",
+                  "polygon": [
+                    0.998,
+                    0.7352,
+                    5.0666,
+                    0.74,
+                    5.0666,
+                    1.0838,
+                    0.998,
+                    1.0456
+                  ],
+                  "spans": [
+                    {
+                      "offset": 0,
+                      "length": 24
+                    }
+                  ]
+                }
+              ],
+              "spans": [
+                {
+                  "offset": 0,
+                  "length": 24
+                }
+              ]
+            }
+          ],
+          "paragraphs": [
+            {
+              "spans": [
+                {
+                  "offset": 0,
+                  "length": 24
+                }
+              ],
+              "boundingRegions": [
+                {
+                  "pageNumber": 1,
+                  "polygon": [
+                    0.998,
+                    0.7352,
+                    5.067,
+                    0.74,
+                    5.0666,
+                    1.0838,
+                    0.9976,
+                    1.079
+                  ]
+                }
+              ],
+              "content": "Cloazure document sample"
+            }
+          ],
+          "styles": [],
+          "contentFormat": "text"
+        }
+      }
+    }
+  ],
+  "Variables": {}
+}
