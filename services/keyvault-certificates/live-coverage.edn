@@ -1,0 +1,2 @@
+#{:create-certificate :get-certificate-operation :get-certificate
+  :get-certificate-versions :delete-certificate-operation :delete-certificate}

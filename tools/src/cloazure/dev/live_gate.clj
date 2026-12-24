@@ -67,6 +67,8 @@
                                             cloazure.keyvault-secrets.guide-test]}
    {:label "keyvault-keys" :namespaces '[cloazure.keyvault-keys.pilot-test
                                          cloazure.keyvault-keys.guide-test]}
+   {:label "keyvault-certificates" :namespaces '[cloazure.keyvault-certificates.pilot-test
+                                                 cloazure.keyvault-certificates.guide-test]}
    {:label "appconfig" :namespaces '[cloazure.appconfig.pilot-test
                                      cloazure.appconfig.guide-test]}
    {:label "storage-queue" :namespaces '[cloazure.storage-queue.pilot-test
