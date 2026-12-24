@@ -134,6 +134,7 @@ releases, with service guides and live tests in this repository:
 |---|---|---|---|
 | Key Vault Secrets | `keyvault.secrets` | 7.5, 7.6, 2025-07-01, 2026-04-01 and previews | [docs/services/keyvault-secrets.md](docs/services/keyvault-secrets.md) |
 | Key Vault Keys | `keyvault.keys` | 2026-04-01 | [docs/services/keyvault-keys.md](docs/services/keyvault-keys.md) |
+| Key Vault Certificates | `keyvault.certificates` | 2026-04-01 | [docs/services/keyvault-certificates.md](docs/services/keyvault-certificates.md) |
 | App Configuration (Microsoft Entra ID auth) | `appconfig` | 2023-11-01, 2024-09-01, 2026-04-01 and 2026-05-01-preview | [docs/services/appconfig.md](docs/services/appconfig.md) |
 | Queue Storage (Microsoft Entra ID auth) | `storage.queue` | 2026-04-06 | [docs/services/storage-queue.md](docs/services/storage-queue.md) |
 | File Share Storage (Microsoft Entra ID auth) | `storage.file-share` | 2026-06-06, 2026-10-06, 2026-12-06, 2027-03-07 | [docs/services/storage-fileshare.md](docs/services/storage-fileshare.md) |
@@ -146,7 +147,7 @@ releases, with service guides and live tests in this repository:
 | Azure AI Document Intelligence | `documentintelligence` | 2024-11-30 | [docs/services/document-intelligence.md](docs/services/document-intelligence.md) |
 
 `descriptor/load-descriptor` uses the release that this version of cloazure
-pins (currently `2026.12.13`). Pass `:ref` to use another release tag, branch
+pins (currently `2026.12.14`). Pass `:ref` to use another release tag, branch
 or commit, for example `{:service "loadtesting" :api-version "2026-04-01"
 :ref "2026.12.3"}`.
 
