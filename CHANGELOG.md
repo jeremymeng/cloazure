@@ -7,7 +7,17 @@ release, set its date here; the release workflow publishes only a dated
 section, and uses it as the GitHub release notes. See
 [Releasing](CONTRIBUTING.md#releasing).
 
-## 0.1.0-alpha.3 (Unreleased)
+## 0.1.0-alpha.4 (Unreleased)
+
+### Features Added
+
+### Breaking Changes
+
+### Bugs Fixed
+
+### Other Changes
+
+## 0.1.0-alpha.3 (2026-12-24)
 
 ### Features Added
 
@@ -31,10 +41,6 @@ section, and uses it as the GitHub release notes. See
   wrapper namespaces over the dynamic client from a pinned descriptor, for
   IDE completion, hover with request and result shapes, and clj-kondo arity
   checks. Its namespace and output format may change or be removed.
-
-### Breaking Changes
-
-### Bugs Fixed
 
 ### Other Changes
 
