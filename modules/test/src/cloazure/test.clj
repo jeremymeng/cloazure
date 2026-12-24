@@ -269,6 +269,10 @@
     (anomaly/incorrect! "allow-only-regex requires a nonblank pattern"))
   (str "(?s)\\A(?!" pattern "\\z).*\\z"))
 
+(def non-boolean-value-path
+  "JSONPath selecting value properties, except JSON booleans such as Key Vault verify results."
+  "$..[?(@.value !== true && @.value !== false)].value")
+
 (def default-sanitizers
   "Recording-scoped additions to the proxy defaults. Covers credential headers,
    GUIDs (including subscription IDs), public/sovereign vault hosts, credential
@@ -291,7 +295,8 @@
      (general-regex-sanitizer
       {:regex "(?i)(?:[?&]|^)(?:sig|token|access_token|refresh_token|client_secret|secret|password|api[-_]?key)=(?<secret>[^&\\s\"'<>]*)"
        :group-for-replace "secret"})]
-    (for [key ["value" "access_token" "refresh_token" "id_token" "client_secret"
+    [(body-key-sanitizer {:json-path non-boolean-value-path})]
+    (for [key ["access_token" "refresh_token" "id_token" "client_secret"
                "secret" "password" "token" "accessToken" "refreshToken" "clientSecret"
                "vaultName" "vault_name"]]
       (body-key-sanitizer {:json-path (str "$.." key)})))))

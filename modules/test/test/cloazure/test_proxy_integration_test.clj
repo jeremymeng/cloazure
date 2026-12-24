@@ -73,7 +73,10 @@
                                                      "etag" "opaque_etag-1"
                                                      "nested" {"id" "unrelated-sensitive-id"
                                                                "name" "unrelated-sensitive-name"
-                                                               "etag" "not an etag"}
+                                                               "etag" "not an etag"
+                                                               "value" "nested-value-private"}
+                                                     "checks" [{"value" true} {"value" false}
+                                                               {"value" "true"}]
                                                      "uri" (str "https://" vault ".vault.azure.net/" subscription)
                                                      "vaultName" "bare-vault-name-private"
                                                      "access_token" "response-token-private"
@@ -109,7 +112,9 @@
                               ["Entries" 0 "ResponseBody"])]
              (is (= "https://sanitized-vault.vault.azure.net/secrets/pilot-sample" (get body "id")))
              (is (= "Sanitized" (get-in body ["nested" "id"])))
-             (is (= "Sanitized" (get body "value"))))
+             (is (= "Sanitized" (get body "value")))
+             (is (= "Sanitized" (get-in body ["nested" "value"])))
+             (is (= [true false "Sanitized"] (mapv #(get % "value") (get body "checks")))))
            (sut/call-with-recording
             proxy (assoc opts :mode :record :recording-file "app-config.json"
                          :sanitizers
@@ -125,7 +130,8 @@
            (let [entry (get-in (json/decode (slurp (io/file directory "app-config.json"))) ["Entries" 0])
                  body (get entry "ResponseBody")]
              (is (= ["pilot/sample" "pilot-sample" "opaque_etag-1"] (mapv #(get body %) ["key" "name" "etag"])))
-             (is (= {"id" "Sanitized" "name" "Sanitized" "etag" "Sanitized"} (get body "nested")))
+             (is (= {"id" "Sanitized" "name" "Sanitized" "etag" "Sanitized" "value" "Sanitized"}
+                    (get body "nested")))
              (is (= "Sanitized" (get body "value")))
              (is (= "https://private-store.azconfig.io/operations?snapshot=pilot-sample&api-version=2026-04-01"
                     (operation-location entry))))

@@ -1,0 +1,1 @@
+#{:create-key :get-key :get-keys :get-key-versions :sign :verify :delete-key}
