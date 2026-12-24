@@ -4,6 +4,7 @@
             [clojure.test :refer [deftest is testing]]
             [cloazure.descriptor :as descriptor]
             [cloazure.descriptor.cache :as cache]
+            [cloazure.descriptor.facade.alpha :as facade]
             [cloazure.descriptor.fetch :as fetch]
             [cloazure.descriptor.prefetch :as prefetch]
             [cloazure.descriptor.resolve :as resolve]
@@ -331,6 +332,112 @@
       #(is (= [:cognitect.anomalies/incorrect :descriptor-mismatch]
               (reason (fn [] (descriptor/load-descriptor {:service "keyvault.secrets" :api-version "7.6" :fetch? false
                                                           :cache-dir (temp-dir)}))))))))
+
+(def ^:private facade-golden-root
+  "Checked-in golden output, on the client test classpath so the client tests
+   can require it."
+  (io/file "modules" "client" "test"))
+
+(def ^:private facade-golden-opts
+  {:service "keyvault.secrets" :api-version "7.6" :ref "2026.12.0" :descriptors-repo repo
+   :namespace 'cloazure.facade-fixture.keyvault.secrets.v7-6})
+
+(defn- generate-facade
+  "Generates the golden facade from the local Key Vault Secrets 7.6 golden
+   descriptor, served by a fixture repository, then calls (f result opts)."
+  [overrides f]
+  (let [kv-7-6 (golden "keyvault.secrets" "7.6")
+        files {(str tag-commit "/index.json") (index-json [["keyvault.secrets" "7.6" kv-7-6]])
+               (str tag-commit "/descriptors/keyvault.secrets/7.6.json") kv-7-6}
+        opts (merge facade-golden-opts {:cache-dir (temp-dir)} overrides)]
+    (with-server {:refs (constantly [["refs/tags/2026.12.0" tag-commit]]) :files (constantly files)}
+      (fn [_ _] (f (facade/generate opts) opts)))))
+
+(defn regenerate-facade-golden!
+  "Rewrites the golden facade after an intended change to the generator or
+   to the 7.6 golden descriptor."
+  []
+  (generate-facade {:source-root (str facade-golden-root)} (fn [result _] result)))
+
+(deftest facade-generation-matches-the-golden-and-is-byte-stable
+  (let [root (temp-dir)]
+    (try
+      (generate-facade
+       {:source-root (str root)}
+       (fn [{:keys [commit sha256 files]} opts]
+         (is (= [tag-commit (cache/sha256-hex (golden "keyvault.secrets" "7.6"))] [commit sha256]))
+         (is (= '[cloazure.facade-fixture.keyvault.secrets.v7-6
+                  cloazure.facade-fixture.keyvault.secrets.v7-6.items
+                  cloazure.facade-fixture.keyvault.secrets.v7-6.pages]
+                (mapv :namespace files)))
+         (is (= [:written :written :written] (mapv :status files)))
+         (doseq [{:keys [file]} files
+                 :let [relative (str (.relativize (.toPath root) (.toPath (io/file file))))]]
+           (is (= (seq (cache/read-bytes (io/file facade-golden-root relative)))
+                  (seq (cache/read-bytes (io/file file))))
+               (str relative " differs from the golden; if intended, run (regenerate-facade-golden!)")))
+         (let [output (fn [entries] (mapv #(vec (cache/read-bytes (io/file (:file %)))) entries))
+               expected (output files)
+               cached (assoc opts :fetch? false)]
+           (is (= [:unchanged :unchanged :unchanged] (mapv :status (:files (facade/generate cached)))))
+           (doseq [{:keys [file]} files] (io/delete-file file))
+           (is (= expected (output (:files (facade/generate cached))))))))
+      (finally
+        (doseq [file (reverse (file-seq root))]
+          (io/delete-file file))))))
+
+(deftest facade-docstrings-bound-their-shapes
+  (let [string {:kind :string}
+        ref (fn [type-name] {:kind :ref :name type-name})
+        model (fn [type-name & properties]
+                {:kind :model :name type-name
+                 :properties (mapv (fn [[property-name type required]]
+                                     {:name property-name :wire (name property-name) :type type :required required})
+                                   properties)})
+        operation (fn [op body-type]
+                    {:name op :client :c :http {:method :post :path "/x"} :responses [{:status [204]}]
+                     :body {:mode :param :param {:name :body :required true :type body-type}}})
+        descriptor {:clients {:c {:endpoint {:params []}}}
+                    :types {:Node (model :Node [:id string true] [:child (ref :Node)] [:color (ref :Color)] [:deep (ref :A)])
+                            :Color {:kind :enum :name :Color :values (mapv #(hash-map :value (str "c" %)) (range 8))}
+                            :A (model :A [:b (ref :B)])
+                            :B (model :B [:c (ref :C)])
+                            :C (model :C [:x string])
+                            :Big (apply model :Big (for [i (range 25)] [(keyword (str "p" i)) string]))}
+                    :cloazure/index {:operation-params
+                                     (into {} (for [[op type-name] {:make :Node :big :Big}]
+                                                [op {:by-name {:body {:name :body :required true :type (ref type-name)}}}]))}}
+        doc (fn [op type-name] (#'facade/docstring descriptor op (operation op (ref type-name)) :invoke))]
+    (is (str/includes? (doc :make :Node)
+                       (str "  Request shapes (:kebab keys):\n"
+                            "    :body Node\n"
+                            "      :id string, required\n"
+                            "      :child Node\n"
+                            "      :color Color enum, one of \"c0\", \"c1\", \"c2\", \"c3\", \"c4\", \"c5\", ...\n"
+                            "      :deep A\n"
+                            "        :b B\n\n"
+                            "  Result: nil; the response has no body.")))
+    (let [lines (str/split-lines (doc :big :Big))
+          shape (take-while (complement str/blank?) (rest (drop-while #(not= "  Request shapes (:kebab keys):" %) lines)))]
+      (is (= 21 (count shape)))
+      (is (= "    ..." (last shape))))))
+
+(deftest ^:integration released-key-vault-facade-records-its-pin
+  (let [root (temp-dir)]
+    (try
+      (let [{:keys [files]} (facade/generate {:service "keyvault.secrets" :api-version "7.6" :ref "2026.12.4"
+                                              :namespace 'myapp.keyvault.secrets.v7-6
+                                              :source-root (str root)})]
+        (is (= 3 (count files)))
+        (doseq [{:keys [file]} files]
+          (is (= {:api-version "7.6" :commit "fc2b5d871a4a6276c944f8aad0673b0a8f4e77c3d1f3113ab88bc722182ceb99"
+                  :descriptors-repo "jeremymeng/cloazure-descriptors" :format-version facade/format-version
+                  :service "keyvault.secrets"
+                  :sha256 "959c9640d8748911efddcdeefa7fc40f6023303d630b7935d6ba6e9de8fc5d48"}
+                 (read-string (subs (second (str/split-lines (slurp file))) 3))))))
+      (finally
+        (doseq [file (reverse (file-seq root))]
+          (io/delete-file file))))))
 
 (deftest ^:integration resolves-the-default-release-from-github
   (let [cache-dir (temp-dir)

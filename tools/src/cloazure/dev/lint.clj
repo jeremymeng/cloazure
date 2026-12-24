@@ -4,7 +4,8 @@
     clojure -M:lint       clj-kondo, reflection warnings in module src/,
                           services/*/test and docs/demo.clj, cljfmt check
                           (.cljfmt.edn) over modules, services/*/test, tools,
-                          build.clj and docs/demo.clj
+                          build.clj and docs/demo.clj, plus an :invalid-arity
+                          check against the golden generated facade
     clojure -M:lint fix   rewrite misformatted files with cljfmt"
   (:require [cljfmt.config :as config]
             [cljfmt.core :as cljfmt]
@@ -66,6 +67,26 @@
     (kondo/print! results)
     (zero? (+ (or error 0) (or warning 0)))))
 
+(def ^:private facade-fixture "modules/client/test/cloazure/facade_fixture")
+
+(defn- facade-arity-check
+  "Lints a consumer of the golden generated facade: kondo must accept the
+   three client-first arities and report a call without a client."
+  []
+  (let [consumer (str "(ns facade-consumer (:require [cloazure.facade-fixture.keyvault.secrets.v7-6 :as kv]))\n"
+                      "(kv/get-secret nil)\n"
+                      "(kv/get-secret nil {})\n"
+                      "(kv/get-secret nil {} {})\n"
+                      "(kv/get-secret)\n")
+        result (with-in-str consumer
+                 (kondo/run! {:lint [facade-fixture "-"] :filename "facade_consumer.clj"}))
+        findings (filter #(#{:error :warning} (:level %)) (:findings result))]
+    (if (= [{:type :invalid-arity :row 5}] (mapv #(select-keys % [:type :row]) findings))
+      true
+      (do (println "Expected only :invalid-arity on line 5 of the facade consumer")
+          (kondo/print! result)
+          false))))
+
 (defn- file->ns
   [^File root ^File f]
   (-> (str (.relativize (.toPath root) (.toPath f)))
@@ -114,6 +135,7 @@
 (defn- check
   []
   (let [kondo-ok? (run-kondo)
+        facade-ok? (facade-arity-check)
         reflection (reflection-warnings)
         unformatted (misformatted-files)]
     (doseq [warning reflection]
@@ -122,7 +144,7 @@
     (doseq [f unformatted]
       (println "Needs formatting (run clojure -M:lint fix):" (str f)))
     (println "cljfmt misformatted files:" (count unformatted))
-    (and kondo-ok? (empty? reflection) (empty? unformatted))))
+    (and kondo-ok? facade-ok? (empty? reflection) (empty? unformatted))))
 
 (defn- fix
   []

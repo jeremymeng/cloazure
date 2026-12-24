@@ -17,6 +17,10 @@ section, and uses it as the GitHub release notes. See
 - Azure Monitor Logs Query (`monitor.query-logs`, API `v1`) through the
   generic client with Microsoft Entra ID: workspace, resource and batch KQL
   queries returning result tables, with statistics and partial errors.
+- Experimental `cloazure.descriptor.facade.alpha` tool: generate static
+  wrapper namespaces over the dynamic client from a pinned descriptor, for
+  IDE completion, hover with request and result shapes, and clj-kondo arity
+  checks. Its namespace and output format may change or be removed.
 
 ### Breaking Changes
 
